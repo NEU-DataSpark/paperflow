@@ -14,8 +14,17 @@ e-limits-missing:
   errors: [E-LIMITS]
 e-status-note-missing:
   errors: [E-STATUS-NOTE]
-e-src-web-no-snapshot:
+e-src-web-no-accessed:
   errors: [E-SRC-WEB]
+  note: "a web source has a url but no `accessed` date. A web source without `url` is also E-SRC-WEB"
+w-src-link-only:
+  errors: []
+  warnings: [W-SRC-LINK-ONLY]
+  note: "a web source with `url` and `accessed` but no stored copy is allowed (D24, D26); E-QUOTE is skipped for it"
+e-verified-link-only:
+  errors: [E-VERIFIED]
+  warnings: [W-SRC-LINK-ONLY]
+  note: "a source with no stored copy cannot be marked `verified`, even by a person"
 e-hash-data-mismatch:
   errors: [E-HASH-DATA]
 e-id-dup:

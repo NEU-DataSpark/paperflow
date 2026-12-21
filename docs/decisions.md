@@ -2,7 +2,7 @@
 
 Status: 2026-12-20. This records the decisions made so far, the changes to the research structure spec, and the open items. A copy of the draft spec is in [`spec/SPEC.md`](spec/SPEC.md) (v0.1, from `docs/research-structure/` in `aicr-asr-research`). Section numbers below refer to it.
 
-"Decided" means the project owner said so explicitly. "Proposed" means it was suggested but not yet confirmed, and must be confirmed before implementation.
+"Decided" means the project owner said so explicitly. "Proposed" means it was suggested but not yet confirmed, and must be confirmed before implementation. Nothing is proposed at the moment.
 
 ## 1. Scope
 
@@ -29,7 +29,7 @@ Paperflow is a repository made of a TypeScript command-line tool (the CLI) and a
 | D2 | **The CLI does not build products** | Remove the `builder` field, `study build`, `study derive` and incremental builds from the spec (§8.1, §11, §15 step 3). The producer writes the product envelope itself; the CLI only validates it |
 | D3 | **Data format is free** | The spec has three layers. The fixed core (directories, IDs, metadata, reference edges, hashes, status, `limits`) is validated strictly. The free payload (`raw/`, `derived/`, product output files) only has its path and hash registered. The optional convention (`kind`, `columns`, `key`, `{{cell:...}}`) is validated only when declared (columns exist, keys are unique, cited cells exist), and **is not used to compute conclusions** |
 | D4 | Rendering moves out of Paperflow | A free data format cannot be rendered uniformly. The rendering rules in §9 become a contract for renderers, and rendering is implemented elsewhere |
-| D5 | The runtime is Node, published to npm, `npx paperflow` is supported | `engines.node` in `package.json` is provisionally `>=22`, see Q2 |
+| D5 | The runtime is Node, published to npm as `@neu-dataspark/paperflow`, and `npx @neu-dataspark/paperflow` is supported | `engines.node` in `package.json` is provisionally `>=22`, see Q2. The installed command is still `paperflow` (the `bin` name). See D20 |
 | D6 | **No single-file binary (exe)** | Users are assumed to have a Node runtime. Distribution is only through npm and `npx`. (`vp pack --exe` was tried and works, but is not used) |
 | D7 | pnpm is the package manager and Vite Plus (`vp`) is the build tool | Same as the other frontends in this monorepo. `packageManager` is pinned to `pnpm@12.16.1` |
 | D8 | License Apache-2.0, copyright NEU DataSpark | Already in `LICENSE` and `NOTICE` |
@@ -44,16 +44,25 @@ Paperflow is a repository made of a TypeScript command-line tool (the CLI) and a
 | D17 | **The CLI generates a study overview and relationship graphs programmatically from existing data** | `paperflow readme` generates the overview `README.md`. `paperflow graph` generates the relationship graph of all objects (Mermaid, `.mmd`) or an SVG. They read only object metadata, never product contents, and the output is deterministic (objects sorted by ID, no timestamps), so the same input gives byte-identical output. See 3.4 |
 | D18 | **The overview SVG is a product of the study and part of the report** | The overview diagram is registered as a product (`kind: study-overview`, `purpose: context`, `tests: []`, output role `image`) and the report section embeds it with `{product: P-002, as: image}`. So it has an envelope, `limits` and hashes like any other product, and it appears in the relationship graph. It is produced with `paperflow graph --format svg --out <file in the product>`. The CLI only writes the file; the producer writes the envelope (D2, G10). See 3.4 |
 | D19 | **All repository content is in English** | Documentation, code, comments, commit messages, pull request text, CLI output and error messages, fixtures, and the demo. This is also written in `AGENTS.md` |
+| D20 | **The npm package name is `@neu-dataspark/paperflow`** (was Q1) | Checked on public npm on 2026-12-20: the unscoped name `paperflow` is taken by an unrelated package (a PDF API). The scoped name is free. The project owner decided to use the scope `@neu-dataspark`. The scope is not registered yet, and the project owner will register it. `publishConfig.access` is `public` because scoped packages are private by default |
+| D21 | **YAML library `yaml`, schema library `zod`** (was Q4) | `zod` exports JSON Schema for the common definitions in section 1 |
+| D22 | **Minimum Node version is 22** (was Q2) | `engines.node` is `>=22` |
+| D23 | **This repository is authoritative over the spec copy** (was Q5) | `docs/decisions.md` and the code take precedence. `docs/spec/SPEC.md` is background and is not kept in sync |
+| D24 | **Cited PDFs and web snapshots are stored in the study repository when they can be; otherwise the source is a hyperlink** (was part of Q6) | The reference library does not restrict the metadata format (no required CSL-JSON or BibTeX). What a link-only source means for validation is open, see Q8 |
+| D25 | **Skills do not name a CLI version** | Skills and the CLI are released together at the same version, so no mapping is needed |
+| D26 | **Command-line parsing uses `commander`** (was Q3) | Chosen by the project owner. About 207 KB unpacked, no dependencies |
+| D27 | **The command-line contract in 3.1 is confirmed** | `--json` output for Skills and CI, the exit codes, `registry.json` as a cache outside git, and `verify --offline`. `registry.json` is at `.paperflow/registry.json`, and `.paperflow/` is ignored by git |
+| D28 | **A web source may be link-only** (was Q8) | A web source needs `url` and `accessed`; without either it is `E-SRC-WEB`. With no stored copy (`copy`) it is allowed, but reports `W-SRC-LINK-ONLY`. `E-QUOTE` is skipped for it, and it cannot be `verified` (`E-VERIFIED`), even by a person. This replaces the spec rule that a web source must have a snapshot |
 
 ## 3. Specification details
 
-### 3.1 Command-line contract (proposed, to be confirmed)
+### 3.1 Command-line contract (confirmed, D27)
 
 Skills and CI both depend on it, so it is fixed first:
 
 - Every command supports `--json`. Each issue has a stable code (`E-REF` and so on), an object ID and a file location.
 - Exit codes: `0` no issues, `1` validation errors, `2` command-line usage error, `3` internal error or not implemented yet. Already in `src/exit-codes.ts`.
-- `registry.json` is a cache and is not in git. It is written atomically (write a temporary file, then rename).
+- `registry.json` is a cache at `.paperflow/registry.json` and is not in git. It is written atomically (write a temporary file, then rename).
 - Offline mode: when `raw` is in external storage and not on this machine, `verify --offline` only checks the hashes recorded in git and clearly marks the result as "not checked".
 
 ### 3.2 Format of the hypothesis verdict (D12, D14)
@@ -96,6 +105,12 @@ What the CLI checks:
 | G9 | What counts as a "bare number" for `E-NUMBER` | Arabic digits in prose. Headings, IDs, code spans and `{{literal: ...}}` are exempt. Numerals written as words are not checked |
 | G10 | Who writes the product envelope | The producer. An optional `paperflow seal P-003` may be added later; it only reads the output files and fills in the hash fields, and produces no content |
 
+### 3.3a Changes to the source error codes (D28)
+
+- `E-SRC-WEB`: a web source has no `url` or no `accessed` date (the spec also said "or no snapshot"; that part is dropped).
+- `W-SRC-LINK-ONLY` (new): a source has no stored copy.
+- `E-VERIFIED`: `verified.status` is `verified` and `by` is `llm-draft` or the source has no stored copy.
+
 ### 3.4 Overview, overview diagram and relationship graph (D17)
 
 - `paperflow readme --out-dir <dir> [--check]` writes two files into the directory: `README.md` (the study overview, embedding the overview-diagram product) and `graph.mmd` (the complete relationship graph).
@@ -117,7 +132,7 @@ What the CLI checks:
 
 Every step of the research chain is iterated by an LLM, so Skills are the main way in. They guide the LLM to produce objects in the agreed structure, run `paperflow validate --json` in a loop and fix the reported issues until it passes.
 
-Draft list of Skills: register a reference (extract the `quote` and run `E-QUOTE`), draft a hypothesis and its decision rule, design a product (`kind`, column roles, `limits`), draft a report section (numbers are written only as references), judge a hypothesis and record it as in 3.2, read the `status` output, and migrate an existing project. They are proposed to be packaged as a Skill Kit and declared in `skillKits` of `.hagicode/project.yaml`. How Skills versions map to CLI versions is not decided.
+Draft list of Skills: register a reference (extract the `quote` and run `E-QUOTE`), draft a hypothesis and its decision rule, design a product (`kind`, column roles, `limits`), draft a report section (numbers are written only as references), judge a hypothesis and record it as in 3.2, read the `status` output, and migrate an existing project. They are proposed to be packaged as a Skill Kit and declared in `skillKits` of `.hagicode/project.yaml`. Skills and the CLI are released together, so a Skill does not name a CLI version (D25).
 
 The `skills/` directory is created once the CLI has commands to call.
 
@@ -125,12 +140,13 @@ The `skills/` directory is created once the CLI has commands to call.
 
 | # | Item | Notes |
 | --- | --- | --- |
-| Q1 | npm package name | `paperflow` for now. The intranet npm mirror cannot be reached from this machine, so it was not confirmed whether the name is taken on public npm. If it is taken, use a scoped name |
-| Q2 | Minimum Node version | `>=22` for now. It depends on whether a newer API is used |
-| Q3 | Command-line argument parsing | A dependency-free hand-written dispatcher for now. Decide on a library once there are more commands. A library affects `npx` start-up time and package size |
-| Q4 | YAML library and schema library | Proposed `yaml` plus `zod` (zod can export JSON Schema). Confirm at implementation step 1 |
-| Q5 | Ownership of the spec copy | `docs/spec/` is a copy now. Which side is authoritative later, and how the two are kept in sync |
-| Q6 | The other open items in spec §17 | Where the root directory lives, where the cited PDFs and web snapshots go, the metadata format (CSL-JSON or BibTeX), the numbering range, language, privacy |
+| Q1 | ~~npm package name~~ | Resolved by D20. Still to do: the project owner registers the `@neu-dataspark` scope (npm organisation) before the first publish |
+| Q2 | ~~Minimum Node version~~ | Resolved by D22 |
+| Q3 | ~~Command-line argument parsing~~ | Resolved by D26 |
+| Q4 | ~~YAML library and schema library~~ | Resolved by D21 |
+| Q5 | ~~Ownership of the spec copy~~ | Resolved by D23 |
+| Q6 | The other open items in spec §17 | Storage and metadata format are decided (D24). Still open: where the root directory lives, the numbering range, privacy. Language is covered by D19 |
+| Q8 | ~~Link-only sources~~ | Resolved by D28 |
 | Q7 | Intranet npm mirror | `pnpm install` could not reach the intranet mirror `truenas.local` from the sandbox, so the skeleton's dependencies were installed from public npm. The lockfile contains no mirror address (checked). On a machine that can reach the intranet mirror, `pnpm install --frozen-lockfile` should reproduce it, but this has not been verified |
 
 ## 6. Implementation order
@@ -141,7 +157,7 @@ Adjusted from spec §15. Each step is accepted against the example in `paperflow
 | --- | --- | --- |
 | 0 | Skeleton (done): `vp` toolchain, `--help`, `--version`, exit-code contract, tests | `pnpm typecheck`, `pnpm test`, `pnpm check` and `pnpm build` pass |
 | 1 | Scan all objects, write `registry.json`, report duplicate IDs, dangling references and disallowed edges | `tests/fixtures/e-ref-dangling`, `e-ref-kind-bad-edge` and `e-id-dup` give the matching error codes |
-| 2 | Reference library and data manifest: hash checks, web snapshots, quote matching | `e-src-web-no-snapshot`, `e-hash-data-mismatch`; the three web sources in `paperflow-demo` pass |
+| 2 | Reference library and data manifest: hash checks, web snapshots, quote matching | `e-src-web-no-accessed`, `w-src-link-only`, `e-verified-link-only`, `e-hash-data-mismatch`; the three web sources in `paperflow-demo` pass |
 | 3 | Product envelope validation: `limits`, `status`, stale detection | `e-limits-missing`, `e-status-note-missing`, `w-stale-rule-changed` |
 | 4 | Hypotheses: freeze hash, `freeze`, verdict record validation | The five verdict records in `paperflow-demo` are complete; `e-rule-frozen-changed`, `e-verdict-invalid`, `w-evidence-partial` |
 | 5 | Query commands: `get`, `ls`, `refs`, `used-by`, `trace`, `impact`, plus `readme` and `graph` | A number in the report can be traced to its product, data, rule, hypothesis and references. The output of `readme` and `graph` (`README.md`, `graph.mmd`, and the overview diagram from `graph --format svg`) is byte-identical to `expected/` and `products/P-002/overview.svg` in `paperflow-demo` |

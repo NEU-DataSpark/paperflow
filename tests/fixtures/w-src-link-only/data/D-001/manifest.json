@@ -1,0 +1,11 @@
+{
+  "schema_version": "1.0",
+  "files": [
+    {
+      "path": "raw/t.csv",
+      "sha256": "01a90a081d6971b86840c3fcaa8df879ab940529e676216b603a9d5ea5db45c7",
+      "bytes": 8
+    }
+  ],
+  "dir_sha256": "d4e3598fa82e34513221a1294fd08d75fe5547531cdb11a70548d1694bb2254e"
+}
