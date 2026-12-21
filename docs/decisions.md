@@ -226,7 +226,7 @@ One rule changed while doing the acceptance run: `W-ORPHAN-D` no longer fires fo
 | Q5 | ~~Ownership of the spec copy~~ | Resolved by D23 |
 | Q6 | The other open items in spec §17 | Storage and metadata format are decided (D24). Still open: where the root directory lives, the numbering range, privacy. Language is covered by D19 |
 | Q8 | ~~Link-only sources~~ | Resolved by D28 |
-| Q9 | Binding the Skills to a Skill Kit | The first plan was to declare a Kit in `skillKits` of `.hagicode/project.yaml`. Only built-in Kits load from that declaration; a Kit made from a skill base does not, and an unknown id is written but does nothing. So `.hagicode/project.yaml` is not changed yet. To decide: register `skills/paperflow` as a skill base or ship the Kit with HagiCode |
+| Q9 | ~~Binding the Skills to a Skill Kit~~ | Out of scope for this repository: the project owner handles how the Skills are published. `.hagicode/project.yaml` is not changed here |
 | Q7 | Intranet npm mirror | `pnpm install` could not reach the intranet mirror `truenas.local` from the sandbox, so the skeleton's dependencies were installed from public npm. The lockfile contains no mirror address (checked). On a machine that can reach the intranet mirror, `pnpm install --frozen-lockfile` should reproduce it, but this has not been verified |
 
 ## 6. Implementation order
