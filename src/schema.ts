@@ -8,6 +8,7 @@ export const SUPPORTED_MAJOR = "1"
 const idOf = (prefix: string) => z.string().regex(new RegExp(`^${prefix}-\\d{3,}$`), `must look like ${prefix}-001`)
 export const sourceId = idOf("S")
 export const hypothesisId = idOf("H")
+export const questionId = idOf("Q")
 export const datasetId = idOf("D")
 export const productId = idOf("P")
 export const sectionId = z.string().regex(/^R-\d+(\.\d+)*$/, "must look like R-1 or R-3.2")
@@ -82,7 +83,6 @@ export const HypothesisSchema = z.looseObject({
       }),
     )
     .default([]),
-  data_needs: z.array(z.string()).default([]),
   expects: z.array(z.string()).default([]),
   report_slot: z.string().optional(),
   decision_rule: z
@@ -92,10 +92,14 @@ export const HypothesisSchema = z.looseObject({
       frozen_sha256: z.string().optional(),
       frozen_by: z.string().optional(),
       frozen_version: z.number().int().min(1).optional(),
+      /** The questions the hypothesis is split into. Freezing the rule freezes this list. */
+      questions: z.array(z.string()).default([]),
       tests: z
         .array(
           z.looseObject({
             id: z.string(),
+            /** The question this test belongs to. */
+            question: z.string(),
             product: z.string(),
             where: z.record(z.string(), scalar).default({}),
             field: z.string(),
@@ -120,6 +124,23 @@ export const HypothesisSchema = z.looseObject({
     .optional(),
 })
 
+/** One question a hypothesis is split into: something that can be studied and answered on its own, with its own data. */
+export const QuestionSchema = z.looseObject({
+  id: questionId,
+  schema_version: version,
+  title: z.string().min(1),
+  /** The question in full, as it was agreed with the people who read the study. */
+  question: z.string().min(1),
+  /** The hypothesis this question belongs to. */
+  hypothesis: z.string(),
+  /** How the question will be studied: the method, in plain language, as it was discussed. */
+  approach: z.string().optional(),
+  drafted_by: z.string().optional(),
+  status: z.enum(["active", "retired"]).default("active"),
+  superseded_by: z.string().optional(),
+  data_needs: z.array(z.string()).default([]),
+})
+
 const Column = z.looseObject({
   name: z.string(),
   type: z.enum(["string", "int", "float", "bool", "date"]),
@@ -135,7 +156,8 @@ export const DatasetSchema = z.looseObject({
   title: z.string().min(1),
   status: z.enum(["active", "retired"]).default("active"),
   superseded_by: z.string().optional(),
-  serves: z.array(z.string()).default([]),
+  /** Datasets this one is derived from (for example the raw recordings that several datasets share). */
+  derived_from: z.array(z.string()).default([]),
   method: z
     .looseObject({
       protocol: z.string().optional(),
@@ -184,6 +206,7 @@ export const ProductRegistrySchema = z.looseObject({
         superseded_by: z.string().optional(),
         inputs: z.array(z.string()).default([]),
         rules: z.array(ruleRef).default([]),
+        answers: z.array(z.string()).default([]),
         tests: z.array(z.string()).default([]),
         params: z.record(z.string(), z.unknown()).optional(),
         builder: z.string().optional(),
@@ -200,6 +223,8 @@ export const ProductSchema = z.looseObject({
   purpose: z.string().optional(),
   title: z.string().min(1),
   question: z.string().min(1),
+  /** The questions this product answers. A product may combine the results of several questions. */
+  answers: z.array(z.string()).default([]),
   tests: z.array(z.string()),
   inputs: z.array(z.looseObject({ ref: z.string(), sha256: z.string() })),
   rules: z.array(z.looseObject({ name: z.string(), version: z.number().int(), sha256: z.string() })),
@@ -237,6 +262,7 @@ export const ReportSchema = z.looseObject({
 export type StudyConfig = z.infer<typeof StudySchema>
 export type Source = z.infer<typeof SourceSchema>
 export type Hypothesis = z.infer<typeof HypothesisSchema>
+export type Question = z.infer<typeof QuestionSchema>
 export type Dataset = z.infer<typeof DatasetSchema>
 export type Manifest = z.infer<typeof ManifestSchema>
 export type Rule = z.infer<typeof RuleSchema>

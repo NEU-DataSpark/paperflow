@@ -4,6 +4,9 @@
   "kind": "table",
   "title": "t",
   "question": "q?",
+  "answers": [
+    "Q-002"
+  ],
   "tests": [
     "H-001"
   ],

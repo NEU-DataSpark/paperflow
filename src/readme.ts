@@ -26,6 +26,7 @@ export function renderReadme(model: Model): string {
       [
         ["Source", String(model.sources.length)],
         ["Hypothesis", String(model.hypotheses.length)],
+        ["Question", String(model.questions.length)],
         ["Dataset", String(model.datasets.length)],
         ["Rule", String(model.rules.length)],
         ["Product", String(model.products.length)],
@@ -36,18 +37,23 @@ export function renderReadme(model: Model): string {
     `The complete graph of every reference, including rules and report links, is in [graph.mmd](graph.mmd) (Mermaid), where arrows point from the object that refers to the object it refers to.`,
     "## Hypotheses",
     table(
-      ["ID", "Title", "Recorded verdict", "Basis", "Data", "Products"],
-      model.hypotheses.map((h) => [h.id, h.title, h.verdict ?? "-", list([...new Set(h.basis.map((b) => b.source))]), list(h.data), list(h.products)]),
+      ["ID", "Title", "Recorded verdict", "Basis", "Questions", "Products"],
+      model.hypotheses.map((h) => [h.id, h.title, h.verdict ?? "-", list([...new Set(h.basis.map((b) => b.source))]), list(h.questions), list(h.products)]),
+    ),
+    "## Questions",
+    table(
+      ["ID", "Hypothesis", "Question", "Data", "Answered by"],
+      model.questions.map((q) => [q.id, q.hypothesis, q.question, list(q.data), list(q.products)]),
     ),
     "## Datasets",
     table(
-      ["ID", "Title", "Status", "Serves", "Rules"],
-      model.datasets.map((d) => [d.id, d.title, d.status, list(d.serves), list(d.rules)]),
+      ["ID", "Title", "Status", "Questions", "Derived from", "Rules"],
+      model.datasets.map((d) => [d.id, d.title, d.status, list(d.questions), list(d.derivedFrom), list(d.rules)]),
     ),
     "## Products",
     table(
-      ["ID", "Title", "Kind", "Status", "Inputs", "Tests"],
-      model.products.map((p) => [p.id, p.title, p.kind, p.status, list(p.inputs), list(p.tests)]),
+      ["ID", "Title", "Kind", "Status", "Inputs", "Answers", "Tests"],
+      model.products.map((p) => [p.id, p.title, p.kind, p.status, list(p.inputs), list(p.answers), list(p.tests)]),
     ),
     "## Rules",
     table(

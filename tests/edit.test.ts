@@ -94,13 +94,17 @@ describe("link and unlink", () => {
   it("keeps validate passing for each kind of reference", () => {
     const dir = copyOf("valid-minimal")
     exec(["new", "hypothesis", dir, "--title", "Another"])
+    exec(["new", "question", dir, "--title", "A second question", "--hypothesis", "H-002"])
+    exec(["new", "dataset", dir, "--title", "Derived data"])
     exec(["new", "product", dir])
     exec(["new", "rule", dir, "--name", "metrics"])
     for (const args of [
-      ["H-002", "D-001"],
+      ["Q-002", "D-001"],
+      ["Q-002", "H-002"],
+      ["P-002", "Q-002"],
       ["H-002", "P-002"],
       ["H-002", "R-1"],
-      ["D-001", "H-002"],
+      ["D-002", "D-001"],
       ["D-001", "metrics"],
       ["metrics", "S-001"],
       ["P-002", "H-002"],
@@ -116,10 +120,20 @@ describe("link and unlink", () => {
     expect(read(dir, "data/D-001/dataset.yaml")).toContain("metrics@1")
   })
 
+  it("refuses to link a question to a hypothesis that has no decision rule yet", () => {
+    const dir = copyOf("valid-minimal")
+    exec(["new", "hypothesis", dir, "--title", "Another"])
+    exec(["new", "question", dir, "--title", "A second question", "--hypothesis", "H-002"])
+    const result = exec(["link", "H-002", "Q-002", dir])
+    expect(result.exit).toBe(EXIT.USAGE)
+    expect(result.err).toContain("no decision_rule")
+    expect(errors(dir)).toEqual([])
+  })
+
   it("does nothing when the reference is already there", () => {
     const dir = copyOf("valid-minimal")
     const before = read(dir, "hypotheses/H-001.yaml")
-    expect(json(["link", "H-001", "D-001", dir]).status).toBe("unchanged")
+    expect(json(["link", "H-001", "Q-001", dir]).status).toBe("unchanged")
     expect(read(dir, "hypotheses/H-001.yaml")).toBe(before)
   })
 
@@ -239,7 +253,7 @@ describe("retire", () => {
     const dir = copyOf("valid-minimal")
     exec(["new", "dataset", dir, "--title", "Better data"])
     const result = json(["retire", "D-001", dir, "--superseded-by", "D-002"])
-    expect(result).toMatchObject({ retired: true, changed: true, superseded_by: "D-002", stillUsedBy: ["H-001", "P-001"] })
+    expect(result).toMatchObject({ retired: true, changed: true, superseded_by: "D-002", stillUsedBy: ["P-001", "Q-001"] })
     expect(read(dir, "data/D-001/dataset.yaml")).toContain("superseded_by: D-002")
     expect(json(["retire", "D-001", dir, "--superseded-by", "D-002"]).changed).toBe(false)
   })

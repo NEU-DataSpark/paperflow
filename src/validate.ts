@@ -113,6 +113,7 @@ export function validateStudy(dir: string): Validation {
 
   checkReferences(study, log, reg, edges)
   checkSources(study, log, edges)
+  checkQuestions(study, log)
   checkDatasets(study, log)
   const stale = checkProducts(study, log, edges)
   checkHypotheses(study, log, stale)
@@ -192,9 +193,40 @@ function checkDatasets(study: Study, log: IssueLog): void {
       }
       if (dirSha256(manifest.files) !== manifest.dir_sha256) log.add("E-HASH-DATA", dataset.id, manifestRel, "dir_sha256 does not match the file list of the manifest")
     }
-    // `serves` here and `data_needs` in a hypothesis declare the same relation from both ends, so either one counts.
-    const needed = study.hypotheses.some((h) => h.data.data_needs.includes(dataset.id))
-    if (dataset.data.status !== "retired" && dataset.data.serves.length === 0 && !needed) log.add("W-ORPHAN-D", dataset.id, dataset.file, "the dataset serves no hypothesis")
+    // A dataset is used when a question needs it or another dataset is derived from it.
+    const used = study.questions.some((q) => q.data.data_needs.includes(dataset.id)) || study.datasets.some((d) => d.data.derived_from.includes(dataset.id))
+    if (dataset.data.status !== "retired" && !used) log.add("W-ORPHAN-D", dataset.id, dataset.file, "no question needs this dataset and no dataset is derived from it")
+    if (derivesFromItself(study, dataset.id)) log.add("E-DERIVE-CYCLE", dataset.id, dataset.file, "the dataset is derived from itself, directly or through other datasets")
+  }
+}
+
+/** True when following `derived_from` from the dataset leads back to it. */
+function derivesFromItself(study: Study, id: string): boolean {
+  const seen = new Set<string>()
+  const stack = [...(study.datasets.find((d) => d.id === id)?.data.derived_from ?? [])]
+  while (stack.length > 0) {
+    const next = stack.pop()!
+    if (next === id) return true
+    if (seen.has(next)) continue
+    seen.add(next)
+    stack.push(...(study.datasets.find((d) => d.id === next)?.data.derived_from ?? []))
+  }
+  return false
+}
+
+/** The questions a product answers, from its declared lineage and its envelope. */
+const answeredBy = (product: ProductObject): string[] => [...new Set([...(product.declared?.answers ?? []), ...(product.envelope?.data.answers ?? [])])]
+
+/** Questions are what a hypothesis is split into, so each hypothesis needs some, and each question needs its own data and a product that answers it. */
+function checkQuestions(study: Study, log: IssueLog): void {
+  const active = study.questions.filter((q) => q.data.status !== "retired")
+  for (const h of study.hypotheses) {
+    if (h.data.lifecycle === "retired") continue
+    if (!active.some((q) => q.data.hypothesis === h.id)) log.add("W-NO-QUESTION", h.id, h.file, "the hypothesis is not split into any question")
+  }
+  for (const q of active) {
+    if (q.data.data_needs.length === 0) log.add("W-Q-NO-DATA", q.id, q.file, "the question needs no dataset")
+    if (!study.products.some((p) => answeredBy(p).includes(q.id))) log.add("W-Q-NO-PRODUCT", q.id, q.file, "no product answers this question")
   }
 }
 
@@ -302,7 +334,8 @@ function checkHypotheses(study: Study, log: IssueLog, stale: readonly StaleProdu
     if (!d.basis.some((b) => b.role === "counterexample" || b.role === "baseline")) log.add("W-NO-COUNTER", h.id, h.file, "`basis` has no counterexample or baseline source")
 
     if (rule) {
-      for (const id of d.data_needs) {
+      const needs = new Set(study.questions.filter((q) => q.data.hypothesis === h.id).flatMap((q) => q.data.data_needs))
+      for (const id of [...needs].sort()) {
         const collected = study.datasets.find((x) => x.id === id)?.data.collected_at
         if (collected && isLate(rule.frozen_at, collected)) log.add("W-RULE-LATE", h.id, h.file, `the rule was frozen (${rule.frozen_at}) after ${id} was collected (${collected})`)
       }
@@ -348,15 +381,29 @@ function checkRuleTests(study: Study, log: IssueLog, h: Loaded<Hypothesis>): voi
   const rule = h.data.decision_rule
   if (!rule) return
   const ids = new Set<string>()
+  const listed = new Set(rule.questions)
+  for (const id of [...listed].sort()) {
+    const owner = study.questions.find((q) => q.id === id)?.data.hypothesis
+    if (owner !== undefined && owner !== h.id) log.add("E-RULE-TEST", h.id, h.file, `\`decision_rule.questions\` lists ${id}, which belongs to ${owner}`)
+  }
+  for (const q of study.questions) {
+    if (q.data.hypothesis === h.id && q.data.status !== "retired" && !listed.has(q.id))
+      log.add("E-RULE-TEST", h.id, h.file, `\`decision_rule.questions\` does not list ${q.id}, a question of ${h.id}: add it, bump \`version\` and freeze the rule again`)
+  }
   for (const test of rule.tests) {
     if (ids.has(test.id)) log.add("E-RULE-TEST", h.id, h.file, `test ${test.id} is defined twice`)
     ids.add(test.id)
+    if (!listed.has(test.question)) log.add("E-RULE-TEST", h.id, h.file, `test ${test.id} belongs to question ${test.question}, which is not in \`decision_rule.questions\``)
     const product = study.products.find((p) => p.id === test.product)
+    if (product && listed.has(test.question) && !answeredBy(product).includes(test.question)) log.add("E-RULE-TEST", h.id, h.file, `test ${test.id}: ${test.product} does not answer ${test.question}`)
     const columns = product?.envelope?.data.columns?.map((c) => c.name)
     if (!product) continue // a dangling product is reported as E-REF
     if (!columns) continue // not built yet, so there are no columns to check
     if (!columns.includes(test.field)) log.add("E-RULE-TEST", h.id, h.file, `test ${test.id}: ${test.product} has no column ${test.field}`)
     for (const key of Object.keys(test.where)) if (!columns.includes(key)) log.add("E-RULE-TEST", h.id, h.file, `test ${test.id}: ${test.product} has no column ${key} to select rows with`)
+  }
+  for (const id of [...listed].sort()) {
+    if (study.questions.some((q) => q.id === id) && !rule.tests.some((t) => t.question === id)) log.add("W-Q-NO-TEST", h.id, h.file, `no test of the decision rule belongs to question ${id}`)
   }
   for (const [name, combine] of [
     ["support_if", rule.support_if],

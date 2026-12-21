@@ -4,17 +4,18 @@ title: "x is positive"
 lifecycle: registered
 registered_at: 2026-12-20
 basis: []
-data_needs: [D-001]
 expects: [P-999]
 report_slot: R-1
 decision_rule:
   version: 1
   frozen_at: 2026-12-20
-  frozen_sha256: f9cfdb1baf4b5522ccb655722261ea81c72c9173fbbe444734799c8f602cb53c
+  frozen_sha256: f4b13d816fb24ca16b27de30e1f0ad754b060e26189149f3eb3e91ef7ae5f7db
   frozen_by: llm
   frozen_version: 1
+  questions:
+    - Q-001
   tests:
-    - {id: T1, product: P-001, where: {k: a}, field: v, op: ">", value: 0}
+    - {id: T1, question: Q-001, product: P-001, where: {k: a}, field: v, op: ">", value: 0}
   support_if: {all: [T1]}
   refute_if: {any: []}
 changes:

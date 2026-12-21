@@ -37,7 +37,11 @@ describe("status stages", () => {
   })
 
   it("stops at the data when no dataset is declared or its manifest is empty", () => {
-    expect(after("hypotheses/H-001.yaml", (t) => t.replace("data_needs: [D-001]", "data_needs: []")).hypotheses[0]).toMatchObject({ stage: "data", skill: "design-product" })
+    expect(after("questions/Q-001.yaml", (t) => t.replace(/data_needs:\n {2}- D-001\n/, "data_needs: []\n")).hypotheses[0]).toMatchObject({
+      stage: "data",
+      skill: "design-product",
+      reason: "no dataset is declared for Q-001",
+    })
     const view = after("data/D-001/manifest.json", (t) => t.replace(/"files": \[[\s\S]*?\n {2}\]/, '"files": []'))
     expect(view.hypotheses[0]).toMatchObject({ stage: "data", reason: "no data recorded in the manifest of D-001" })
   })

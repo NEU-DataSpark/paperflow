@@ -14,7 +14,15 @@ const ids = (objects: { id: string }[]) => objects.map((o) => o.id)
 describe("ls and get", () => {
   it("lists objects sorted by kind and then ID", () => {
     const { body } = json(["ls", minimal])
-    expect(body.objects.map((o: { kind: string; id: string }) => `${o.kind}:${o.id}`)).toEqual(["source:S-001", "hypothesis:H-001", "dataset:D-001", "rule:r", "product:P-001", "section:R-1"])
+    expect(body.objects.map((o: { kind: string; id: string }) => `${o.kind}:${o.id}`)).toEqual([
+      "source:S-001",
+      "hypothesis:H-001",
+      "question:Q-001",
+      "dataset:D-001",
+      "rule:r",
+      "product:P-001",
+      "section:R-1",
+    ])
   })
 
   it("filters by kind and rejects an unknown kind", () => {
@@ -43,7 +51,7 @@ describe("refs and used-by", () => {
   it("lists what an object refers to", () => {
     const { body } = json(["refs", "H-001", minimal])
     expect(body.refs).toContainEqual(expect.objectContaining({ id: "P-001", kind: "product", rel: "expects" }))
-    expect(body.refs).toContainEqual(expect.objectContaining({ id: "D-001", kind: "dataset", rel: "data_needs" }))
+    expect(body.refs).toContainEqual(expect.objectContaining({ id: "Q-001", kind: "question", rel: "rule-question" }))
   })
 
   it("lists what refers to an object", () => {
@@ -60,7 +68,7 @@ describe("refs and used-by", () => {
 describe("trace and impact", () => {
   it("traces an object to what it relies on", () => {
     const { body } = json(["trace", "P-001", minimal])
-    expect(ids(body.objects)).toEqual(["S-001", "H-001", "D-001", "r"])
+    expect(ids(body.objects)).toEqual(["S-001", "H-001", "Q-001", "D-001", "r"])
   })
 
   it("traces a cell and reads its value", () => {
@@ -76,9 +84,9 @@ describe("trace and impact", () => {
   })
 
   it("shows what a change affects", () => {
-    expect(ids(json(["impact", "D-001", minimal]).body.objects)).toEqual(["H-001", "P-001", "R-1"])
+    expect(ids(json(["impact", "D-001", minimal]).body.objects)).toEqual(["H-001", "Q-001", "P-001", "R-1"])
     // D-001 cites S-001 in its method, so a change to the source reaches the data and everything built on it
-    expect(ids(json(["impact", "S-001", minimal]).body.objects)).toEqual(["H-001", "D-001", "P-001", "R-1"])
+    expect(ids(json(["impact", "S-001", minimal]).body.objects)).toEqual(["H-001", "Q-001", "D-001", "P-001", "R-1"])
   })
 
   it("gives the same output on every run", () => {
@@ -115,6 +123,27 @@ describe.skipIf(skipDemo)("queries on the demo", () => {
 
   it("shows that a change to a rule reaches every hypothesis and the report", () => {
     const { body } = json(["impact", "equality", DEMO_DIR])
-    expect(ids(body.objects)).toEqual(["H-001", "H-002", "H-003", "H-004", "H-005", "D-001", "D-002", "D-003", "D-004", "D-005", "P-001", "R-1"])
+    expect(ids(body.objects)).toEqual([
+      "H-001",
+      "H-002",
+      "H-003",
+      "H-004",
+      "H-005",
+      "Q-001",
+      "Q-002",
+      "Q-003",
+      "Q-004",
+      "Q-005",
+      "Q-006",
+      "D-001",
+      "D-002",
+      "D-003",
+      "D-004",
+      "D-005",
+      "D-006",
+      "P-001",
+      "P-002",
+      "R-1",
+    ])
   })
 })

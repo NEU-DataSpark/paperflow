@@ -159,7 +159,7 @@ export function initCommand(dir: string, options: EditOptions, io: Io): ExitCode
 // ------------------------------------------------------------------- new
 
 const CSL_TYPES: Record<string, string> = { paper: "article-journal", web: "webpage", dataset: "dataset", document: "document", standard: "standard", other: "document" }
-const NEW_KINDS = ["source", "hypothesis", "dataset", "rule", "product", "section"] as const
+const NEW_KINDS = ["source", "hypothesis", "question", "dataset", "rule", "product", "section"] as const
 const PRODUCT_KINDS = ["stat", "table", "chart", "matrix", "text"]
 
 function writeNew(study: Study, file: string, content: string): void {
@@ -205,10 +205,31 @@ export function newCommand(kind: string, dir: string, options: EditOptions, io: 
       if (!need("--title", title)) return EXIT.USAGE
       const id = nextId(study, "hypothesis")
       const file = `hypotheses/${id}.yaml`
+      writeNew(study, file, yaml({ id, schema_version: "1.0", drafted_by: String(options.by ?? "llm"), title, statement: "", prediction: "", lifecycle: "draft", basis: [], expects: [], changes: [] }))
+      Object.assign(created, { id, files: [file] })
+      break
+    }
+    case "question": {
+      if (!need("--title", title)) return EXIT.USAGE
+      const hypothesis = options.hypothesis === undefined ? undefined : String(options.hypothesis)
+      if (!need("--hypothesis", hypothesis)) return EXIT.USAGE
+      if (!study.hypotheses.some((h) => h.id === hypothesis)) return usage(io, `there is no hypothesis '${hypothesis}' in this study`)
+      const id = nextId(study, "question")
+      const file = `questions/${id}.yaml`
       writeNew(
         study,
         file,
-        yaml({ id, schema_version: "1.0", drafted_by: String(options.by ?? "llm"), title, statement: "", prediction: "", lifecycle: "draft", basis: [], data_needs: [], expects: [], changes: [] }),
+        yaml({
+          id,
+          schema_version: "1.0",
+          drafted_by: String(options.by ?? "llm"),
+          title,
+          question: options.question === undefined ? title : String(options.question),
+          hypothesis,
+          approach: options.approach === undefined ? "" : String(options.approach),
+          status: "active",
+          data_needs: [],
+        }),
       )
       Object.assign(created, { id, files: [file] })
       break
@@ -226,7 +247,7 @@ export function newCommand(kind: string, dir: string, options: EditOptions, io: 
           schema_version: "1.0",
           title,
           status: "active",
-          serves: [],
+          derived_from: [],
           method: { protocol: "method.md", cites: [] },
           runs: "runs.csv",
           raw: { storage: "git", readonly: true },
@@ -255,7 +276,7 @@ export function newCommand(kind: string, dir: string, options: EditOptions, io: 
       if (!PRODUCT_KINDS.includes(productKind)) return usage(io, `unknown product kind '${productKind}'; use ${PRODUCT_KINDS.join(", ")}`)
       const id = nextId(study, "product")
       const file = "products/products.yaml"
-      editYaml(study.root, file, (doc) => addToList(doc, ["products"], { id, kind: productKind, inputs: [], rules: [], tests: [] }))
+      editYaml(study.root, file, (doc) => addToList(doc, ["products"], { id, kind: productKind, inputs: [], rules: [], answers: [], tests: [] }))
       Object.assign(created, { id, files: [file] })
       break
     }
@@ -284,14 +305,17 @@ interface LinkRule {
 /** The reference `from` -> `to` is declared in `from` (the first object). Only this one field is edited; the inverse declaration is left alone. */
 const LINKS: Record<string, LinkRule> = {
   "hypothesis>source": { path: ["basis"], style: "basis" },
-  "hypothesis>dataset": { path: ["data_needs"], style: "id" },
+  "hypothesis>question": { path: ["decision_rule", "questions"], style: "id" },
   "hypothesis>product": { path: ["expects"], style: "id" },
   "hypothesis>section": { path: ["report_slot"], style: "scalar" },
-  "dataset>hypothesis": { path: ["serves"], style: "id" },
+  "question>hypothesis": { path: ["hypothesis"], style: "scalar" },
+  "question>dataset": { path: ["data_needs"], style: "id" },
+  "dataset>dataset": { path: ["derived_from"], style: "id" },
   "dataset>source": { path: ["method", "cites"], style: "cite" },
   "dataset>rule": { path: ["derive", "rules"], style: "rule" },
   "rule>source": { path: ["cites"], style: "cite" },
   "product>hypothesis": { path: ["tests"], style: "id" },
+  "product>question": { path: ["answers"], style: "id" },
   "product>dataset": { path: ["inputs"], style: "id" },
   "product>rule": { path: ["rules"], style: "rule" },
   "section>hypothesis": { path: ["answers"], style: "id" },
@@ -341,6 +365,10 @@ export function linkCommand(from: string, to: string, dir: string, options: Edit
   const { study, rule, path } = resolved
   const role = options.role === undefined ? undefined : String(options.role)
   if (rule.style === "basis" && (role === undefined || !(BASIS_ROLES as readonly string[]).includes(role))) return usage(io, `a basis needs --role: ${BASIS_ROLES.join(", ")}`)
+
+  // The list of questions lives inside the decision rule, which has required fields of its own: it is written first, by hand.
+  if (path.includes("decision_rule") && !isMap(parseDocument(readFileSync(join(study.root, resolved.from.file), "utf8")).get("decision_rule", true)))
+    return usage(io, `${from} has no decision_rule yet; write the decision rule first (see the draft-hypothesis Skill), then link its questions`)
 
   const outcome = editYaml(study.root, resolved.from.file, (doc): "added" | "updated" | false => {
     const entries = listAt(doc, path)

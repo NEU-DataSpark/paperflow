@@ -17,7 +17,23 @@ export interface HypothesisNode {
   /** The recorded verdict status, or undefined when none is recorded. */
   verdict?: string
   basis: { source: string; role: string }[]
+  /** The questions the hypothesis is split into. */
+  questions: string[]
+  /** The datasets its questions need, for convenience. */
   data: string[]
+  products: string[]
+}
+
+export interface QuestionNode {
+  id: string
+  title: string
+  /** The question in full. */
+  question: string
+  hypothesis: string
+  approach: string
+  status: string
+  data: string[]
+  /** The products that answer this question. */
   products: string[]
 }
 
@@ -25,7 +41,9 @@ export interface DatasetNode {
   id: string
   title: string
   status: string
-  serves: string[]
+  /** The questions that need this dataset. */
+  questions: string[]
+  derivedFrom: string[]
   /** Rules as written (`name@version`). */
   rules: string[]
 }
@@ -44,6 +62,8 @@ export interface ProductNode {
   status: string
   inputs: string[]
   rules: string[]
+  /** The questions the product answers. */
+  answers: string[]
   tests: string[]
   purpose?: string
 }
@@ -63,6 +83,7 @@ export interface Model {
   purpose?: string
   sources: SourceNode[]
   hypotheses: HypothesisNode[]
+  questions: QuestionNode[]
   datasets: DatasetNode[]
   rules: RuleNode[]
   products: ProductNode[]
@@ -77,7 +98,14 @@ export function buildModel(study: Study): Model {
   const report = study.report?.data
 
   const datasets: DatasetNode[] = study.datasets
-    .map((d) => ({ id: d.id, title: d.data.title, status: d.data.status, serves: uniqueSorted(d.data.serves), rules: uniqueSorted(d.data.derive?.rules ?? []) }))
+    .map((d) => ({
+      id: d.id,
+      title: d.data.title,
+      status: d.data.status,
+      questions: uniqueSorted(study.questions.filter((q) => q.data.data_needs.includes(d.id)).map((q) => q.id)),
+      derivedFrom: uniqueSorted(d.data.derived_from),
+      rules: uniqueSorted(d.data.derive?.rules ?? []),
+    }))
     .sort((a, b) => cmp(a.id, b.id))
 
   const products: ProductNode[] = study.products.map((p) => ({
@@ -87,9 +115,23 @@ export function buildModel(study: Study): Model {
     status: p.envelope?.data.status ?? "not built",
     inputs: uniqueSorted([...(p.declared?.inputs ?? []), ...(p.envelope?.data.inputs.map((i) => i.ref) ?? [])]),
     rules: uniqueSorted([...(p.declared?.rules ?? []).map((r) => splitRuleRef(r).name), ...(p.envelope?.data.rules.map((r) => r.name) ?? [])]),
+    answers: uniqueSorted([...(p.declared?.answers ?? []), ...(p.envelope?.data.answers ?? [])]),
     tests: uniqueSorted([...(p.declared?.tests ?? []), ...(p.envelope?.data.tests ?? [])]),
     purpose: p.envelope?.data.purpose,
   }))
+
+  const questions: QuestionNode[] = study.questions
+    .map((q) => ({
+      id: q.id,
+      title: q.data.title,
+      question: q.data.question,
+      hypothesis: q.data.hypothesis,
+      approach: q.data.approach ?? "",
+      status: q.data.status,
+      data: uniqueSorted(q.data.data_needs),
+      products: products.filter((p) => p.answers.includes(q.id)).map((p) => p.id),
+    }))
+    .sort((a, b) => cmp(a.id, b.id))
 
   const hypotheses: HypothesisNode[] = study.hypotheses
     .map((h) => ({
@@ -97,7 +139,8 @@ export function buildModel(study: Study): Model {
       title: h.data.title,
       verdict: h.data.verdict?.status,
       basis: [...new Map(h.data.basis.map((b) => [`${b.source}:${b.role}`, { source: b.source, role: b.role }])).values()].sort((a, b) => cmp(a.source, b.source) || cmp(a.role, b.role)),
-      data: uniqueSorted([...h.data.data_needs, ...datasets.filter((d) => d.serves.includes(h.id)).map((d) => d.id)]),
+      questions: uniqueSorted([...questions.filter((q) => q.hypothesis === h.id).map((q) => q.id), ...(h.data.decision_rule?.questions ?? [])]),
+      data: uniqueSorted(questions.filter((q) => q.hypothesis === h.id).flatMap((q) => q.data)),
       products: uniqueSorted([...h.data.expects, ...(h.data.decision_rule?.tests ?? []).map((t) => t.product), ...products.filter((p) => p.tests.includes(h.id)).map((p) => p.id)]),
     }))
     .sort((a, b) => cmp(a.id, b.id))
@@ -135,6 +178,7 @@ export function buildModel(study: Study): Model {
       }))
       .sort((a, b) => cmp(a.id, b.id)),
     hypotheses,
+    questions,
     datasets,
     rules,
     products,

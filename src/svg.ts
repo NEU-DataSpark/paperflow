@@ -1,7 +1,7 @@
 import type { Model } from "./model.ts"
 
-// The study overview diagram, an opt-in output of `paperflow graph`. The Paperflow Viewer draws its own, so a study does not need to keep this image. Five columns from left to right:
-// sources, hypotheses, datasets, products that test a hypothesis, and the report. The same study always gives the same bytes.
+// The study overview diagram, an opt-in output of `paperflow graph`. The Paperflow Viewer draws its own, so a study does not need to keep this image. Six columns from left to right:
+// sources, hypotheses, questions, datasets, products that test a hypothesis, and the report. The same study always gives the same bytes.
 
 const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
 
@@ -17,9 +17,10 @@ const CARD_PAD = 14 // padding inside the report card
 const COLUMNS = {
   sources: { x: MARGIN, w: 176 },
   hypotheses: { x: MARGIN + 176 + GAP, w: 232 },
-  datasets: { x: MARGIN + 176 + GAP + 232 + GAP, w: 196 },
-  products: { x: MARGIN + 176 + GAP + 232 + GAP + 196 + GAP, w: 176 },
-  report: { x: MARGIN + 176 + GAP + 232 + GAP + 196 + GAP + 176 + GAP, w: 244 },
+  questions: { x: MARGIN + 176 + GAP + 232 + GAP, w: 224 },
+  datasets: { x: MARGIN + 176 + GAP + 232 + GAP + 224 + GAP, w: 196 },
+  products: { x: MARGIN + 176 + GAP + 232 + GAP + 224 + GAP + 196 + GAP, w: 176 },
+  report: { x: MARGIN + 176 + GAP + 232 + GAP + 224 + GAP + 196 + GAP + 176 + GAP, w: 244 },
 } as const
 const WIDTH = COLUMNS.report.x + COLUMNS.report.w + MARGIN
 
@@ -109,6 +110,7 @@ function verdictOf(model: Model, id: string): string {
 export function renderSvg(model: Model): string {
   const sources = model.sources
   const hypotheses = model.hypotheses
+  const questions = model.questions
   const datasets = model.datasets
   // Only products that test a hypothesis are drawn; a context product is not.
   const products = model.products.filter((p) => p.tests.length > 0)
@@ -128,7 +130,7 @@ export function renderSvg(model: Model): string {
   })
   const cardRows = cards.reduce((sum, c) => sum + c.rows, 0)
 
-  const gridRows = Math.max(1, sources.length, hypotheses.length, datasets.length, products.length, cardRows)
+  const gridRows = Math.max(1, sources.length, hypotheses.length, questions.length, datasets.length, products.length, cardRows)
   const bottom = TOP + rowsHeight(gridRows)
   const height = bottom + 78
 
@@ -138,6 +140,7 @@ export function renderSvg(model: Model): string {
   }
   const sourceBoxes = place(sources, COLUMNS.sources)
   const hypothesisBoxes = place(hypotheses, COLUMNS.hypotheses)
+  const questionBoxes = place(questions, COLUMNS.questions)
   const datasetBoxes = place(datasets, COLUMNS.datasets)
   const productBoxes = place(products, COLUMNS.products)
   let cardY = startY(cardRows, gridRows)
@@ -155,13 +158,15 @@ export function renderSvg(model: Model): string {
   const byId = (boxes: Box[]) => new Map(boxes.map((b) => [b.id, b]))
   const sourceById = byId(sourceBoxes)
   const hypothesisById = byId(hypothesisBoxes)
+  const questionById = byId(questionBoxes)
   const datasetById = byId(datasetBoxes)
   const productById = byId(productBoxes)
   const cardById = byId(cardBoxes)
   for (const h of hypotheses) {
     for (const b of h.basis) link(sourceById.get(b.source), hypothesisById.get(h.id))
-    for (const d of h.data) link(hypothesisById.get(h.id), datasetById.get(d))
+    for (const q of h.questions) link(hypothesisById.get(h.id), questionById.get(q))
   }
+  for (const q of questions) for (const d of q.data) link(questionById.get(q.id), datasetById.get(d))
   for (const p of products) for (const d of p.inputs) link(datasetById.get(d), productById.get(p.id))
   for (const s of model.sections) for (const p of s.uses) link(productById.get(p), cardById.get(s.id))
 
@@ -169,7 +174,7 @@ export function renderSvg(model: Model): string {
   out.push(
     `<svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH}" height="${height}" viewBox="0 0 ${WIDTH} ${height}" role="img" aria-labelledby="t d" font-family="'Noto Sans CJK SC','PingFang SC','Microsoft YaHei','Segoe UI',Helvetica,Arial,sans-serif">`,
     `<title id="t">${escape(model.title)}</title>`,
-    `<desc id="d">Lineage of the study: sources, hypotheses with their recorded verdicts, datasets, products and the report result.</desc>`,
+    `<desc id="d">Lineage of the study: sources, hypotheses with their recorded verdicts, the questions they are split into, datasets, products and the report result.</desc>`,
     `<rect width="${WIDTH}" height="${height}" fill="#fafafa"/>`,
     `<text x="${MARGIN}" y="40" font-size="22" font-weight="700" fill="#1a1a1a">${escape(model.title)}</text>`,
     `<text x="${MARGIN}" y="62" font-size="12" fill="#555">Study ${escape(model.name)} · from the sources at the start to the recorded result at the end</text>`,
@@ -177,6 +182,7 @@ export function renderSvg(model: Model): string {
   const headers: [string, number][] = [
     ["START: SOURCES", COLUMNS.sources.x],
     ["HYPOTHESES", COLUMNS.hypotheses.x],
+    ["QUESTIONS", COLUMNS.questions.x],
     ["DATA", COLUMNS.datasets.x],
     ["PRODUCTS", COLUMNS.products.x],
     ["RESULT: REPORT", COLUMNS.report.x],
@@ -204,9 +210,10 @@ export function renderSvg(model: Model): string {
 
   sources.forEach((s, i) => node(sourceBoxes[i]!, s.title, 2, `${s.type} · ${s.verified}`))
   hypotheses.forEach((h, i) => node(hypothesisBoxes[i]!, h.title, 3, undefined, h.verdict ?? "untested"))
+  questions.forEach((q, i) => node(questionBoxes[i]!, q.title, 2, q.products.length === 0 ? "no product yet" : `answered by ${q.products.join(", ")}`))
   datasets.forEach((d, i) => {
-    const names = d.rules.map((r) => r)
-    node(datasetBoxes[i]!, d.title, 2, names.length === 0 ? undefined : `${names.length === 1 ? "rule" : "rules"} ${names.join(", ")}`)
+    const facts = [...(d.derivedFrom.length === 0 ? [] : [`from ${d.derivedFrom.join(", ")}`]), ...(d.rules.length === 0 ? [] : [`${d.rules.length === 1 ? "rule" : "rules"} ${d.rules.join(", ")}`])]
+    node(datasetBoxes[i]!, d.title, 2, facts.length === 0 ? undefined : facts.join(" · "))
   })
   products.forEach((p, i) => node(productBoxes[i]!, p.title, 2, `${p.kind} · ${p.status}`))
 

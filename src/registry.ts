@@ -22,6 +22,7 @@ export function buildRegistry(v: Validation): Record<string, unknown> {
   const objects: Record<string, RegistryObject> = {}
   for (const s of study.sources) objects[s.id] = { type: "source", path: s.file, sha256: s.sha256 }
   for (const h of study.hypotheses) objects[h.id] = { type: "hypothesis", path: h.file, sha256: h.sha256 }
+  for (const q of study.questions) objects[q.id] = { type: "question", path: q.file, sha256: q.sha256 }
   for (const d of study.datasets) objects[d.id] = { type: "dataset", path: d.file, sha256: d.sha256 }
   for (const r of study.rules) objects[r.id] = { type: "rule", path: r.file, sha256: r.sha256 }
   for (const p of study.products) objects[p.id] = { type: "product", path: p.envelope?.file ?? "products/products.yaml", sha256: p.envelope?.sha256 ?? "" }

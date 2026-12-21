@@ -7,7 +7,7 @@ import type { Kind, Study } from "./study.ts"
 
 const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
 
-export const KIND_ORDER: Kind[] = ["source", "hypothesis", "dataset", "rule", "product", "section"]
+export const KIND_ORDER: Kind[] = ["source", "hypothesis", "question", "dataset", "rule", "product", "section"]
 
 /** One object of the study as the query commands show it. */
 export interface Entry {
@@ -24,6 +24,7 @@ export function listEntries(study: Study): Entry[] {
   const entries: Entry[] = [
     ...study.sources.map((s) => ({ id: s.id, kind: "source" as const, title: typeof s.data.csl?.title === "string" ? s.data.csl.title : "", file: s.file, data: s.data })),
     ...study.hypotheses.map((h) => ({ id: h.id, kind: "hypothesis" as const, title: h.data.title, file: h.file, data: h.data })),
+    ...study.questions.map((q) => ({ id: q.id, kind: "question" as const, title: q.data.title, file: q.file, data: q.data })),
     ...study.datasets.map((d) => ({ id: d.id, kind: "dataset" as const, title: d.data.title, file: d.file, data: d.data })),
     ...study.rules.map((r) => ({ id: r.id, kind: "rule" as const, title: `version ${r.data.version}`, file: r.file, data: r.data })),
     ...study.products.map((p) => ({
@@ -48,16 +49,19 @@ export interface Related {
 
 /**
  * Dependency edges, from the object that depends on another to the one it depends on.
- * A hypothesis depends on its sources, its data and the products that are evidence for it; a product on its data and rules; a section on what it uses and answers.
+ * A hypothesis depends on its sources, its questions and the products that are evidence for it; a product on its data and rules; a section on what it uses and answers.
  */
 function dependencies(edges: readonly Edge[]): { from: string; to: string }[] {
   const pairs: { from: string; to: string }[] = []
   for (const e of edges) {
     switch (e.rel) {
       case "tests": // a product tests a hypothesis: the hypothesis relies on the product
-      case "serves": // a dataset serves a hypothesis: the hypothesis relies on the dataset
+      case "question-of": // a question belongs to a hypothesis: the hypothesis relies on the question
       case "report_slot": // a hypothesis names its section: the section answers it
         pairs.push({ from: e.to, to: e.from })
+        break
+      case "answers": // a product answers a question: the question relies on the product (a section that answers a hypothesis relies on it instead)
+        pairs.push(e.expects === "question" ? { from: e.to, to: e.from } : { from: e.from, to: e.to })
         break
       default:
         pairs.push({ from: e.from, to: e.to })

@@ -9,7 +9,7 @@ e-ref-dangling:
   errors: [E-REF]
 e-ref-kind-bad-edge:
   errors: [E-REF-KIND]
-  note: "D-001 serves S-001, a source; the allowed target of `serves` is a hypothesis"
+  note: "Q-001 needs S-001, a source; the allowed target of `data_needs` is a dataset"
 e-limits-missing:
   errors: [E-LIMITS]
 e-status-note-missing:

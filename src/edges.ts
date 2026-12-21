@@ -30,12 +30,19 @@ export function collectEdges(study: Study): Edge[] {
   for (const h of study.hypotheses) {
     for (const b of h.data.basis) add(h.id, b.source, "basis", "source", h.file)
     for (const p of h.data.expects) add(h.id, p, "expects", "product", h.file)
-    for (const t of h.data.decision_rule?.tests ?? []) add(h.id, t.product, "rule-test", "product", h.file)
-    for (const d of h.data.data_needs) add(h.id, d, "data_needs", "dataset", h.file)
+    for (const t of h.data.decision_rule?.tests ?? []) {
+      add(h.id, t.product, "rule-test", "product", h.file)
+      add(h.id, t.question, "rule-question", "question", h.file)
+    }
+    for (const q of h.data.decision_rule?.questions ?? []) add(h.id, q, "rule-question", "question", h.file)
     if (h.data.report_slot !== undefined) add(h.id, h.data.report_slot, "report_slot", "section", h.file)
   }
+  for (const q of study.questions) {
+    add(q.id, q.data.hypothesis, "question-of", "hypothesis", q.file)
+    for (const d of q.data.data_needs) add(q.id, d, "data_needs", "dataset", q.file)
+  }
   for (const d of study.datasets) {
-    for (const h of d.data.serves) add(d.id, h, "serves", "hypothesis", d.file)
+    for (const from of d.data.derived_from) add(d.id, from, "derived_from", "dataset", d.file)
     for (const c of d.data.method?.cites ?? []) add(d.id, c.source, "cites", "source", d.file)
     for (const r of d.data.derive?.rules ?? []) add(d.id, splitRuleRef(r).name, "derive-rules", "rule", d.file)
   }
@@ -45,6 +52,7 @@ export function collectEdges(study: Study): Edge[] {
   for (const p of study.products) {
     const file = p.envelope?.file ?? "products/products.yaml"
     for (const h of new Set([...(p.declared?.tests ?? []), ...(p.envelope?.data.tests ?? [])])) add(p.id, h, "tests", "hypothesis", file)
+    for (const q of new Set([...(p.declared?.answers ?? []), ...(p.envelope?.data.answers ?? [])])) add(p.id, q, "answers", "question", file)
     for (const d of new Set([...(p.declared?.inputs ?? []), ...(p.envelope?.data.inputs.map((i) => i.ref) ?? [])])) add(p.id, d, "inputs", "dataset", file)
     for (const r of new Set([...(p.declared?.rules ?? []).map((x) => splitRuleRef(x).name), ...(p.envelope?.data.rules.map((x) => x.name) ?? [])])) add(p.id, r, "rules", "rule", file)
   }

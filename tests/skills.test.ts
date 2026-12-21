@@ -7,7 +7,19 @@ import { EXIT } from "../src/exit-codes.ts"
 import { exec, type Issue } from "./helpers.ts"
 
 const SKILLS = resolve(import.meta.dirname, "../skills/paperflow")
-const SUB_SKILLS = ["guide-study", "register-source", "draft-hypothesis", "design-product", "write-section", "judge-hypothesis", "read-status", "migrate", "write-paper", "revise-paper"]
+const SUB_SKILLS = [
+  "guide-study",
+  "register-source",
+  "draft-hypothesis",
+  "draft-questions",
+  "design-product",
+  "write-section",
+  "judge-hypothesis",
+  "read-status",
+  "migrate",
+  "write-paper",
+  "revise-paper",
+]
 
 const front = (file: string) => {
   const match = /^---\n([\s\S]*?)\n---\n/.exec(readFileSync(file, "utf8"))
@@ -72,15 +84,27 @@ describe("a study built from nothing by following the skills", () => {
 
     // draft-hypothesis: the rule is frozen before the data exists
     pf("new", "hypothesis", dir, "--title", "Multiplication of integers is commutative")
+    pf(
+      "new",
+      "question",
+      dir,
+      "--title",
+      "Do sampled integer pairs commute?",
+      "--hypothesis",
+      "H-001",
+      "--question",
+      "Among random integer pairs, does any pair give different products in the two orders?",
+    )
     pf("new", "dataset", dir, "--title", "Random integer pairs")
     pf("new", "product", dir, "--kind", "table")
     pf("new", "rule", dir, "--name", "exact")
     pf("new", "section", dir, "--title", "Result")
     pf("link", "H-001", "S-001", dir, "--role", "motivates", "--quote", "Addition and multiplication of integers are commutative")
     pf("link", "H-001", "S-001", dir, "--role", "counterexample", "--quote", "Subtraction and division are not commutative")
-    for (const target of ["D-001", "P-001", "R-1"]) pf("link", "H-001", target, dir)
+    for (const target of ["P-001", "R-1"]) pf("link", "H-001", target, dir)
+    pf("link", "Q-001", "D-001", dir)
     pf("link", "D-001", "exact", dir)
-    for (const target of ["exact", "D-001", "H-001"]) pf("link", "P-001", target, dir)
+    for (const target of ["exact", "D-001", "H-001", "Q-001"]) pf("link", "P-001", target, dir)
     edit("hypotheses/H-001.yaml", (t) =>
       t
         .replace("lifecycle: draft", "lifecycle: registered\nregistered_at: 2026-12-20")
@@ -90,9 +114,10 @@ describe("a study built from nothing by following the skills", () => {
             "decision_rule:",
             "  version: 1",
             "  frozen_at: 2026-12-20",
+            "  questions: [Q-001]",
             "  tests:",
-            '    - {id: T1, product: P-001, where: {domain: integer}, field: violations, op: "==", value: 0}',
-            '    - {id: T2, product: P-001, where: {domain: integer}, field: violations, op: ">", value: 0}',
+            '    - {id: T1, question: Q-001, product: P-001, where: {domain: integer}, field: violations, op: "==", value: 0}',
+            '    - {id: T2, question: Q-001, product: P-001, where: {domain: integer}, field: violations, op: ">", value: 0}',
             "  support_if: {all: [T1]}",
             "  refute_if: {any: [T2]}",
             "changes:",
@@ -124,6 +149,7 @@ describe("a study built from nothing by following the skills", () => {
       kind: "table",
       title: "Commutativity check",
       question: "Do sampled pairs give the same product in both orders?",
+      answers: ["Q-001"],
       tests: ["H-001"],
       inputs: [{ ref: "D-001", sha256: "" }],
       rules: [{ name: "exact", version: 1, sha256: "" }],

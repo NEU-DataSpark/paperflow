@@ -1,0 +1,11 @@
+id: Q-001
+schema_version: "1.0"
+drafted_by: llm
+title: x is positive
+question: x is positive
+hypothesis: H-001
+approach: ""
+status: active
+data_needs:
+  - D-001
+  - S-001

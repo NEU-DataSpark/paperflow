@@ -11,6 +11,7 @@ import {
   ManifestSchema,
   ProductRegistrySchema,
   ProductSchema,
+  QuestionSchema,
   ReportSchema,
   RuleSchema,
   SourceSchema,
@@ -21,13 +22,14 @@ import {
   type Manifest,
   type Product,
   type ProductRegistry,
+  type Question,
   type Report,
   type Rule,
   type Source,
   type StudyConfig,
 } from "./schema.ts"
 
-export type Kind = "source" | "hypothesis" | "dataset" | "product" | "section" | "rule"
+export type Kind = "source" | "hypothesis" | "question" | "dataset" | "product" | "section" | "rule"
 
 /** An object file read from the study: its parsed content, where it is and the hash of its bytes. */
 export interface Loaded<T> {
@@ -64,6 +66,7 @@ export interface Study {
   config?: Loaded<StudyConfig>
   sources: Loaded<Source>[]
   hypotheses: Loaded<Hypothesis>[]
+  questions: Loaded<Question>[]
   datasets: DatasetObject[]
   rules: Loaded<Rule>[]
   products: ProductObject[]
@@ -111,7 +114,7 @@ function readObject<T>(study: Study, rel: string, schema: ZodType<T>, id = ""): 
 /** Reads a study directory. Never throws for a malformed study: it records the problem in `issues` and carries on with what it can read. */
 export function loadStudy(dir: string): Study {
   const root = resolve(dir)
-  const study: Study = { root, sources: [], hypotheses: [], datasets: [], rules: [], products: [], sections: [], issues: new IssueLog() }
+  const study: Study = { root, sources: [], hypotheses: [], questions: [], datasets: [], rules: [], products: [], sections: [], issues: new IssueLog() }
 
   if (!isDir(root)) {
     study.issues.add("E-SCHEMA", "", ".", `'${dir}' is not a directory`)
@@ -155,6 +158,16 @@ export function loadStudy(dir: string): Study {
     if (!object) continue
     object.id = object.data.id
     if (claim(object.id, rel)) study.hypotheses.push(object)
+  }
+
+  for (const name of listDir(join(root, "questions"))) {
+    if (!name.endsWith(".yaml")) continue
+    const rel = `questions/${name}`
+    const object = readObject(study, rel, QuestionSchema, name.replace(/\.yaml$/, ""))
+    if (!object) continue
+    object.id = object.data.id
+    if (object.id !== name.replace(/\.yaml$/, "")) study.issues.add("E-SCHEMA", object.id, rel, `the file is named ${name} but the ID is ${object.id}`)
+    if (claim(object.id, rel)) study.questions.push(object)
   }
 
   for (const name of listDir(join(root, "data"))) {
@@ -229,6 +242,7 @@ export function registeredObjects(study: Study): Map<string, Registered> {
   const map = new Map<string, Registered>()
   for (const s of study.sources) map.set(s.id, { kind: "source", id: s.id, file: s.file })
   for (const h of study.hypotheses) map.set(h.id, { kind: "hypothesis", id: h.id, file: h.file })
+  for (const q of study.questions) map.set(q.id, { kind: "question", id: q.id, file: q.file })
   for (const d of study.datasets) map.set(d.id, { kind: "dataset", id: d.id, file: d.file })
   for (const r of study.rules) map.set(r.id, { kind: "rule", id: r.id, file: r.file })
   for (const p of study.products) map.set(p.id, { kind: "product", id: p.id, file: p.envelope?.file ?? "products/products.yaml" })

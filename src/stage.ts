@@ -4,7 +4,7 @@ import type { Study } from "./study.ts"
  * Where a hypothesis stands in the research cycle. The stage is the earliest step that is not finished, read from the records only:
  * it judges nothing about the research, it only says which Skill the work continues with.
  */
-export type Stage = "rule" | "data" | "products" | "verdict" | "report" | "done"
+export type Stage = "questions" | "rule" | "data" | "products" | "verdict" | "report" | "done"
 
 export interface HypothesisStage {
   id: string
@@ -23,6 +23,7 @@ export interface StageView {
 }
 
 const SKILL: Record<Stage, string> = {
+  questions: "draft-questions",
   rule: "draft-hypothesis",
   data: "design-product",
   products: "design-product",
@@ -34,7 +35,7 @@ const SKILL: Record<Stage, string> = {
 /** A section is written once it has an opening sentence and at least one block (a product or a text). */
 const isWritten = (s: Study["sections"][number]): boolean => (s.section.opening ?? "").trim() !== "" && s.section.blocks.length > 0
 
-const ORDER: Stage[] = ["rule", "data", "products", "verdict", "report", "done"]
+const ORDER: Stage[] = ["questions", "rule", "data", "products", "verdict", "report", "done"]
 
 /** Computes the stage of every active hypothesis. `staleProducts` are the IDs of the products that no longer match their data or rules. */
 export function stageView(study: Study, staleProducts: ReadonlySet<string>): StageView {
@@ -44,10 +45,16 @@ export function stageView(study: Study, staleProducts: ReadonlySet<string>): Sta
     .map((h): HypothesisStage => {
       const at = (stage: Stage, reason: string): HypothesisStage => ({ id: h.id, title: h.data.title, stage, skill: SKILL[stage], reason })
       const rule = h.data.decision_rule
+      const questions = study.questions.filter((q) => q.data.hypothesis === h.id && q.data.status !== "retired")
+      if (questions.length === 0) return at("questions", "the hypothesis is not split into questions")
       if (!rule?.frozen_sha256) return at("rule", "the decision rule is not frozen")
+      const unlisted = questions.filter((q) => !rule.questions.includes(q.id)).map((q) => q.id)
+      if (unlisted.length > 0) return at("rule", `the decision rule does not list ${unlisted.join(", ")}`)
 
-      const empty = h.data.data_needs.filter((id) => (study.datasets.find((d) => d.id === id)?.manifest?.files.length ?? 0) === 0)
-      if (h.data.data_needs.length === 0) return at("data", "no dataset is declared")
+      const noData = questions.filter((q) => q.data.data_needs.length === 0).map((q) => q.id)
+      if (noData.length > 0) return at("data", `no dataset is declared for ${noData.join(", ")}`)
+      const needs = [...new Set(questions.flatMap((q) => q.data.data_needs))].sort()
+      const empty = needs.filter((id) => (study.datasets.find((d) => d.id === id)?.manifest?.files.length ?? 0) === 0)
       if (empty.length > 0) return at("data", `no data recorded in the manifest of ${empty.join(", ")}`)
 
       const unbuilt = h.data.expects.filter((id) => {

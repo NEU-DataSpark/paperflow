@@ -54,7 +54,7 @@ describe("registry", () => {
     exec(["validate", dir])
     const text = readFileSync(join(dir, ".paperflow/registry.json"), "utf8")
     const registry = JSON.parse(text)
-    expect(Object.keys(registry.objects)).toEqual(["D-001", "H-001", "P-001", "R-1", "S-001", "r"])
+    expect(Object.keys(registry.objects)).toEqual(["D-001", "H-001", "P-001", "Q-001", "R-1", "S-001", "r"])
     expect(registry.edges).toContainEqual({ from: "H-001", to: "P-001", rel: "expects" })
     expect(registry.verdicts["H-001"].status).toBe("supported")
     expect(text).not.toContain("generated_at")
