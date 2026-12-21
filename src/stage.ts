@@ -31,6 +31,9 @@ const SKILL: Record<Stage, string> = {
   done: "none",
 }
 
+/** A section is written once it has an opening sentence and at least one block (a product or a text). */
+const isWritten = (s: Study["sections"][number]): boolean => (s.section.opening ?? "").trim() !== "" && s.section.blocks.length > 0
+
 const ORDER: Stage[] = ["rule", "data", "products", "verdict", "report", "done"]
 
 /** Computes the stage of every active hypothesis. `staleProducts` are the IDs of the products that no longer match their data or rules. */
@@ -57,8 +60,11 @@ export function stageView(study: Study, staleProducts: ReadonlySet<string>): Sta
       const verdict = h.data.verdict?.status
       if (!verdict || verdict === "untested") return at("verdict", "no verdict is recorded")
 
-      if (!sections.some((s) => s.section.answers.includes(h.id))) return at("report", "no report section answers it")
-      return at("done", "verdict recorded and a report section answers it")
+      const answering = sections.filter((s) => s.section.answers.includes(h.id))
+      if (answering.length === 0) return at("report", "no report section answers it")
+      // `new section` and `link H-00N R-N` leave the opening empty and the blocks out: the section is a slot, not yet a report.
+      if (!answering.some(isWritten)) return at("report", `${answering.map((s) => s.id).join(", ")} answers it but has no opening or no blocks yet`)
+      return at("done", "verdict recorded and a written report section answers it")
     })
     .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
 

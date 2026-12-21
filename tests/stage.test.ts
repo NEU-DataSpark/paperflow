@@ -22,7 +22,7 @@ describe("status stages", () => {
   it("says a finished hypothesis is done and the next step is a new hypothesis", () => {
     const view = stages(copyFixture("valid-minimal"))
     expect(view.next).toBe("next-hypothesis")
-    expect(view.hypotheses).toEqual([{ id: "H-001", title: "x is positive", stage: "done", skill: "none", reason: "verdict recorded and a report section answers it" }])
+    expect(view.hypotheses).toEqual([{ id: "H-001", title: "x is positive", stage: "done", skill: "none", reason: "verdict recorded and a written report section answers it" }])
   })
 
   it("asks for a hypothesis when none is active", () => {
@@ -60,11 +60,19 @@ describe("status stages", () => {
     expect(view.hypotheses[0]).toMatchObject({ stage: "report", skill: "write-section" })
   })
 
+  it("keeps a section that answers the hypothesis but is still empty at the report stage", () => {
+    const empty = after("presentation/report.yaml", (t) => t.replace('opening: "One sentence."', 'opening: ""'))
+    expect(empty.next).toBe("report")
+    expect(empty.hypotheses[0]).toMatchObject({ stage: "report", skill: "write-section", reason: "R-1 answers it but has no opening or no blocks yet" })
+    const noBlocks = after("presentation/report.yaml", (t) => t.replace(/ {4}blocks:\n {6}- \{product: P-001, as: table\}\n?/, "    blocks: []\n"))
+    expect(noBlocks.hypotheses[0]?.stage).toBe("report")
+  })
+
   it("shows the stages in the text output and gives the same output on every run", () => {
     const dir = copyFixture("valid-minimal")
     const text = exec(["status", dir]).out
     expect(text).toContain("Stages (next: next-hypothesis)")
-    expect(text).toContain("  H-001  done  verdict recorded and a report section answers it")
+    expect(text).toContain("  H-001  done  verdict recorded and a written report section answers it")
     expect(exec(["status", dir]).out).toBe(text)
   })
 
