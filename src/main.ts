@@ -2,6 +2,7 @@ import { Command, CommanderError } from "commander"
 
 import pkg from "../package.json" with { type: "json" }
 import { graphCommand, readmeCommand, type GraphOptions, type ReadmeCommandOptions } from "./commands/graph.ts"
+import { getCommand, impactCommand, linksCommand, lsCommand, statusCommand, traceCommand, type QueryOptions } from "./commands/query.ts"
 import { validateCommand } from "./commands/validate.ts"
 import { EXIT, type ExitCode } from "./exit-codes.ts"
 import { stdIo, type Io } from "./io.ts"
@@ -13,13 +14,6 @@ const PLANNED: Record<string, string> = {
   init: "Create the folder skeleton of a study",
   new: "Allocate an ID and write a template for a new object",
   verify: "Check all hashes (manifests, source copies, product outputs)",
-  status: "Show verdicts, stale products, orphaned objects and unverified sources",
-  get: "Show one object",
-  ls: "List objects",
-  refs: "Show what an object refers to",
-  "used-by": "Show what refers to an object",
-  trace: "Trace a number or object back to its sources",
-  impact: "Show what a change to an object affects",
   link: "Add a reference between two objects",
   unlink: "Remove a reference between two objects",
   retire: "Mark an object retired",
@@ -64,6 +58,26 @@ function buildProgram(io: Io, finish: (code: ExitCode) => void): Command {
     .option("--check", "compare with the existing files and exit 1 when they differ; write nothing")
     .option("--json", "print the result as JSON")
     .action((dir: string, options: ReadmeCommandOptions) => finish(readmeCommand(dir, options, io)))
+
+  const root = (cmd: Command) => cmd.argument("[study-dir]", "root of the study", ".").option("--json", "print the result as JSON")
+
+  root(program.command("status").description("Show recorded verdicts, stale products and objects that need attention")).action((dir: string, o: QueryOptions) => finish(statusCommand(dir, o, io)))
+  root(program.command("ls").description("List the objects of a study").option("--kind <kind>", "only this kind: source, hypothesis, dataset, rule, product or section")).action(
+    (dir: string, o: QueryOptions) => finish(lsCommand(dir, o, io)),
+  )
+  root(program.command("get").description("Show the metadata of one object").argument("<id>", "object ID")).action((id: string, dir: string, o: QueryOptions) => finish(getCommand(id, dir, o, io)))
+  root(program.command("refs").description("Show what an object refers to").argument("<id>", "object ID")).action((id: string, dir: string, o: QueryOptions) =>
+    finish(linksCommand("refs", id, dir, o, io)),
+  )
+  root(program.command("used-by").description("Show what refers to an object").argument("<id>", "object ID")).action((id: string, dir: string, o: QueryOptions) =>
+    finish(linksCommand("used-by", id, dir, o, io)),
+  )
+  root(
+    program.command("trace").description("Trace an object or a cell (P-001#key@column) back to its products, data, rules, hypotheses and sources").argument("<target>", "object ID or cell reference"),
+  ).action((target: string, dir: string, o: QueryOptions) => finish(traceCommand(target, dir, o, io)))
+  root(program.command("impact").description("Show what a change to an object affects").argument("<id>", "object ID")).action((id: string, dir: string, o: QueryOptions) =>
+    finish(impactCommand(id, dir, o, io)),
+  )
 
   for (const [name, description] of Object.entries(PLANNED)) {
     program

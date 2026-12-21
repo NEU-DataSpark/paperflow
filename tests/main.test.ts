@@ -32,7 +32,7 @@ describe("run", () => {
 
   it("reports a planned command as not implemented", () => {
     const c = capture()
-    expect(run(["status"], c.io)).toBe(EXIT.INTERNAL)
+    expect(run(["freeze"], c.io)).toBe(EXIT.INTERNAL)
     expect(c.err.join("")).toContain("not implemented")
   })
 })

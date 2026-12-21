@@ -2,7 +2,7 @@
 
 Status: 2026-12-20. This records the decisions made so far, the changes to the research structure spec, and the open items. A copy of the draft spec is in [`spec/SPEC.md`](spec/SPEC.md) (v0.1, from `docs/research-structure/` in `aicr-asr-research`). Section numbers below refer to it.
 
-"Decided" means the project owner said so explicitly. "Proposed" means it was suggested but not yet confirmed, and must be confirmed before implementation. "Implemented, to confirm" means the implementation had to fix a detail the spec leaves open and the project owner has not confirmed it yet. Section 3.6 is in this state; section 3.5 was confirmed.
+"Decided" means the project owner said so explicitly. "Proposed" means it was suggested but not yet confirmed, and must be confirmed before implementation. "Implemented, to confirm" means the implementation had to fix a detail the spec leaves open and the project owner has not confirmed it yet. Sections 3.6 and 3.7 are in this state; section 3.5 was confirmed.
 
 ## 1. Scope
 
@@ -162,6 +162,17 @@ Fixed while implementing `readme` and `graph`. The layout rules of the SVG were 
 | O8 | An empty table in the README | Printed as `None.` |
 | O9 | `--check` | `graph --check` compares with `--out`, or else with the image of the `study-overview` product (svg only). `readme --check` compares both files in `--out-dir`. A missing file counts as different. Neither writes anything |
 
+### 3.7 Query commands (implemented, to confirm)
+
+| # | Detail | Fixed as |
+| --- | --- | --- |
+| Q-a | Kind order and sorting | Output lists objects by kind (source, hypothesis, dataset, rule, product, section) and then by ID. Rules are addressed by their name |
+| Q-b | `refs` and `used-by` | `refs <id>` lists the references declared by the object, `used-by <id>` the references that point to it. Both show the relation (`basis`, `expects`, `data_needs`, `inputs` and so on) and the kind of the other end. Inverse declarations are not folded here: every declaration is listed |
+| Q-c | `trace` | Everything the object relies on, directly or not, by number of references. A hypothesis relies on its sources, data and the products that are evidence for it; a product on its data and rules; a section on what it uses and answers. A product is also traced to the hypotheses it tests. The target may be a cell reference `P-001#key@column`, which also prints the value read from the data table (read only, nothing is computed) |
+| Q-d | `impact` | The reverse of the dependencies above: everything that relies on the object. A change to a rule reaches the datasets and products that use it, the hypotheses they support and the report sections that answer them |
+| Q-e | Exit codes | An ID or cell that does not exist, or an unknown `--kind`, is a usage error (2). A folder that is not a study is 1. `status` exits 1 when `validate` would |
+| Q-f | `status` | Recorded verdicts, stale products, and the warnings about objects that need attention (stale, orphaned, unused, unverified, link-only, no verdict, partial evidence, late rule). It computes no verdict |
+
 ## 4. Skills
 
 Every step of the research chain is iterated by an LLM, so Skills are the main way in. They guide the LLM to produce objects in the agreed structure, run `paperflow validate --json` in a loop and fix the reported issues until it passes.
@@ -194,7 +205,7 @@ Adjusted from spec §15. Each step is accepted against the example in `paperflow
 | 2 (done) | Reference library and data manifest: hash checks, web snapshots, quote matching | `e-src-web-no-accessed`, `w-src-link-only`, `e-verified-link-only`, `e-hash-data-mismatch`; the three web sources in `paperflow-demo` pass |
 | 3 (done) | Product envelope validation: `limits`, `status`, stale detection | `e-limits-missing`, `e-status-note-missing`, `w-stale-rule-changed` |
 | 4 (validation done) | Hypotheses: freeze hash, `freeze`, verdict record validation. The `freeze` command itself is built in step 6 | The five verdict records in `paperflow-demo` are complete; `e-rule-frozen-changed`, `e-verdict-invalid`, `w-evidence-partial` |
-| 5 (`readme` and `graph` done) | Query commands: `get`, `ls`, `refs`, `used-by`, `trace`, `impact`, plus `readme` and `graph`. The queries are not built yet | A number in the report can be traced to its product, data, rule, hypothesis and references. The output of `readme` and `graph` (`README.md`, `graph.mmd`, and the overview diagram from `graph --format svg`) is byte-identical to `expected/` and `products/P-002/overview.svg` in `paperflow-demo` |
+| 5 (done) | Query commands: `get`, `ls`, `refs`, `used-by`, `trace`, `impact`, plus `status`, `readme` and `graph` | A number in the report can be traced to its product, data, rule, hypothesis and references. The output of `readme` and `graph` (`README.md`, `graph.mmd`, and the overview diagram from `graph --format svg`) is byte-identical to `expected/` and `products/P-002/overview.svg` in `paperflow-demo` |
 | 6 | `link`/`unlink`, `new`, `init`, `retire`, `freeze` | `validate` still passes after changing a reference |
 | 7 | Skills | Using the Skills, build from scratch in an empty directory a small study that passes `validate` |
 
