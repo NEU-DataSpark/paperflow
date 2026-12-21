@@ -2,23 +2,14 @@ import { Command, CommanderError } from "commander"
 
 import pkg from "../package.json" with { type: "json" }
 import { graphCommand, readmeCommand, type GraphOptions, type ReadmeCommandOptions } from "./commands/graph.ts"
+import { freezeCommand, initCommand, linkCommand, newCommand, retireCommand, unlinkCommand, type EditOptions } from "./commands/edit.ts"
+import { verifyCommand, type VerifyOptions } from "./commands/verify.ts"
 import { getCommand, impactCommand, linksCommand, lsCommand, statusCommand, traceCommand, type QueryOptions } from "./commands/query.ts"
 import { validateCommand } from "./commands/validate.ts"
 import { EXIT, type ExitCode } from "./exit-codes.ts"
 import { stdIo, type Io } from "./io.ts"
 
 export type { Io } from "./io.ts"
-
-/** Commands planned in docs/decisions.md that are not implemented yet. */
-const PLANNED: Record<string, string> = {
-  init: "Create the folder skeleton of a study",
-  new: "Allocate an ID and write a template for a new object",
-  verify: "Check all hashes (manifests, source copies, product outputs)",
-  link: "Add a reference between two objects",
-  unlink: "Remove a reference between two objects",
-  retire: "Mark an object retired",
-  freeze: "Freeze the decision rule of a hypothesis",
-}
 
 function buildProgram(io: Io, finish: (code: ExitCode) => void): Command {
   const program = new Command()
@@ -79,18 +70,72 @@ function buildProgram(io: Io, finish: (code: ExitCode) => void): Command {
     finish(impactCommand(id, dir, o, io)),
   )
 
-  for (const [name, description] of Object.entries(PLANNED)) {
+  program
+    .command("verify")
+    .description("Check every recorded hash (manifests, source copies, product outputs)")
+    .argument("[study-dir]", "root of the study", ".")
+    .option("--offline", "do not fail for files in external storage that are not on this machine; report them as not checked")
+    .option("--json", "print the result as JSON")
+    .action((dir: string, o: VerifyOptions) => finish(verifyCommand(dir, o, io)))
+
+  program
+    .command("init")
+    .description("Create the folder skeleton of a study")
+    .argument("[study-dir]", "folder to create the study in", ".")
+    .option("--name <name>", "study name (default: the folder name)")
+    .option("--title <title>", "study title")
+    .option("--language <code>", "language of the study", "en")
+    .option("--purpose <text>", "one sentence on what the study is for")
+    .option("--json", "print the result as JSON")
+    .action((dir: string, o: EditOptions) => finish(initCommand(dir, o, io)))
+
+  program
+    .command("new")
+    .description("Allocate an ID and write a template for a new object")
+    .argument("<kind>", "source, hypothesis, dataset, rule, product or section")
+    .argument("[study-dir]", "root of the study", ".")
+    .option("--title <title>", "title (source, hypothesis, dataset, section)")
+    .option("--type <type>", "source type: paper, web, dataset, document, standard or other")
+    .option("--url <url>", "address of a web source")
+    .option("--name <name>", "name of a rule")
+    .option("--kind <kind>", "kind of a product: stat, table, chart, matrix or text", "table")
+    .option("--by <who>", "who drafted a hypothesis (llm or a name)", "llm")
+    .option("--json", "print the result as JSON")
+    .action((kind: string, dir: string, o: EditOptions) => finish(newCommand(kind, dir, o, io)))
+
+  for (const name of ["link", "unlink"] as const) {
     program
       .command(name)
-      .description(`${description} (not implemented yet)`)
-      .argument("[args...]")
+      .description(name === "link" ? "Add a reference from the first object to the second" : "Remove a reference from the first object to the second")
+      .argument("<from>", "the object that declares the reference")
+      .argument("<to>", "the object it refers to")
+      .argument("[study-dir]", "root of the study", ".")
+      .option("--role <role>", "role of a source (required for a hypothesis basis)")
+      .option("--locator <text>", "where in the source")
+      .option("--claim <text>", "what the source says (basis)")
+      .option("--quote <text>", "verbatim excerpt of the source (basis)")
       .option("--json", "print the result as JSON")
-      .allowUnknownOption()
-      .action(() => {
-        io.err(`paperflow: '${name}' is planned but not implemented yet\n`)
-        finish(EXIT.INTERNAL)
-      })
+      .action((from: string, to: string, dir: string, o: EditOptions) => finish((name === "link" ? linkCommand : unlinkCommand)(from, to, dir, o, io)))
   }
+
+  program
+    .command("retire")
+    .description("Mark an object retired; its ID is never reused")
+    .argument("<id>", "object ID or rule name")
+    .argument("[study-dir]", "root of the study", ".")
+    .option("--superseded-by <id>", "the object that replaces it")
+    .option("--json", "print the result as JSON")
+    .action((id: string, dir: string, o: EditOptions) => finish(retireCommand(id, dir, o, io)))
+
+  program
+    .command("freeze")
+    .description("Freeze the decision rule of a hypothesis")
+    .argument("<id>", "hypothesis ID")
+    .argument("[study-dir]", "root of the study", ".")
+    .requiredOption("--by <who>", "who froze the rule: llm or a person's name")
+    .option("--json", "print the result as JSON")
+    .action((id: string, dir: string, o: EditOptions) => finish(freezeCommand(id, dir, o, io)))
+
   return program
 }
 

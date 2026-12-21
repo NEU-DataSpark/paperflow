@@ -162,6 +162,8 @@ export const RuleSchema = z.looseObject({
   name: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_-]*$/),
   schema_version: version,
   version: z.number().int().min(1),
+  status: z.enum(["active", "retired"]).default("active"),
+  superseded_by: z.string().optional(),
   cites: z.array(z.looseObject({ source: z.string(), role: z.string().optional(), locator: z.string().optional() })).default([]),
   params: z.record(z.string(), z.unknown()).optional(),
   definitions: z.record(z.string(), z.unknown()).optional(),
@@ -177,6 +179,8 @@ export const ProductRegistrySchema = z.looseObject({
       z.looseObject({
         id: z.string(),
         kind: z.string(),
+        status: z.enum(["active", "retired"]).default("active"),
+        superseded_by: z.string().optional(),
         inputs: z.array(z.string()).default([]),
         rules: z.array(ruleRef).default([]),
         tests: z.array(z.string()).default([]),
@@ -218,6 +222,8 @@ export const ReportSchema = z.looseObject({
       z.looseObject({
         id: sectionId,
         title: z.string(),
+        status: z.enum(["active", "retired"]).default("active"),
+        superseded_by: z.string().optional(),
         opening: z.string().optional(),
         answers: z.array(z.string()).default([]),
         uses: z.array(z.string()).default([]),

@@ -211,7 +211,8 @@ function checkProducts(study: Study, log: IssueLog, edges: readonly Edge[]): Sta
     if (product.declared && product.declared.kind !== p.kind) log.add("E-SCHEMA", product.id, envelope.file, `kind is ${p.kind} here but ${product.declared.kind} in products/products.yaml`)
     if (p.limits.length === 0 && presented.has(product.id)) log.add("E-LIMITS", product.id, envelope.file, "the product has no `limits` but a report section uses it")
     if (p.status !== "ok" && p.status_note.trim() === "") log.add("E-STATUS-NOTE", product.id, envelope.file, `status is ${p.status} but \`status_note\` is empty`)
-    if (p.tests.length === 0 && p.purpose !== "context") log.add("W-ORPHAN-P", product.id, envelope.file, "the product tests no hypothesis and is not `purpose: context`")
+    if (p.tests.length === 0 && p.purpose !== "context" && product.declared?.status !== "retired")
+      log.add("W-ORPHAN-P", product.id, envelope.file, "the product tests no hypothesis and is not `purpose: context`")
 
     checkOutputs(study, log, envelope)
     checkTable(study, log, envelope)
@@ -375,7 +376,7 @@ function checkReport(study: Study, log: IssueLog): void {
 
   for (const entry of study.sections) {
     const section = entry.section
-    if (section.answers.length === 0 && section.uses.length === 0 && !section.blocks.some((b) => b.product !== undefined))
+    if (section.status !== "retired" && section.answers.length === 0 && section.uses.length === 0 && !section.blocks.some((b) => b.product !== undefined))
       log.add("W-UNUSED-SECTION", entry.id, entry.file, "the section answers no hypothesis and uses no product")
 
     const prose: { file: string; text: string }[] = []

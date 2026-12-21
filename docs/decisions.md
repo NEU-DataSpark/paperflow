@@ -2,7 +2,7 @@
 
 Status: 2026-12-20. This records the decisions made so far, the changes to the research structure spec, and the open items. A copy of the draft spec is in [`spec/SPEC.md`](spec/SPEC.md) (v0.1, from `docs/research-structure/` in `aicr-asr-research`). Section numbers below refer to it.
 
-"Decided" means the project owner said so explicitly. "Proposed" means it was suggested but not yet confirmed, and must be confirmed before implementation. "Implemented, to confirm" means the implementation had to fix a detail the spec leaves open and the project owner has not confirmed it yet. Sections 3.6 and 3.7 are in this state; section 3.5 was confirmed.
+"Decided" means the project owner said so explicitly. "Proposed" means it was suggested but not yet confirmed, and must be confirmed before implementation. "Implemented, to confirm" means the implementation had to fix a detail the spec leaves open and the project owner has not confirmed it yet. Sections 3.6, 3.7 and 3.8 are in this state; section 3.5 was confirmed.
 
 ## 1. Scope
 
@@ -173,6 +173,23 @@ Fixed while implementing `readme` and `graph`. The layout rules of the SVG were 
 | Q-e | Exit codes | An ID or cell that does not exist, or an unknown `--kind`, is a usage error (2). A folder that is not a study is 1. `status` exits 1 when `validate` would |
 | Q-f | `status` | Recorded verdicts, stale products, and the warnings about objects that need attention (stale, orphaned, unused, unverified, link-only, no verdict, partial evidence, late rule). It computes no verdict |
 
+### 3.8 Editing commands (implemented, to confirm)
+
+Two points were decided by the project owner: `link` and `unlink` edit only the target field and keep everything else (comments, layout) as it is, and an object that has no status marker may get a new `status: retired`.
+
+| # | Detail | Fixed as |
+| --- | --- | --- |
+| E-a | Which side is edited | A link is written only on the side that declares it (see the table below). The inverse is never written. A duplicate link is a no-op, and a link to a rule whose version changed updates the version |
+| E-b | Link pairs | hypothesis to source (`basis`, needs `--role`), dataset (`data_needs`), product (`expects`), section (`report_slot`, one value); dataset to hypothesis (`serves`), source (`method.cites`), rule (`derive.rules`, as `name@version`); rule to source (`cites`); product to hypothesis (`tests`), dataset (`inputs`), rule (`rules`); section to hypothesis (`answers`), product (`uses`). Any other pair is a usage error (2) |
+| E-c | YAML editing | Files are edited with the `yaml` document API, which keeps comments and layout. `unlink` after `link` restores the file byte for byte |
+| E-d | Products after `link` | Linking a product changes its declared lineage only. The product becomes stale until the producer rebuilds it, and `link` prints a note saying so |
+| E-e | `retire` | Sets `lifecycle: retired` on a hypothesis and `status: retired` on every other object, adding the marker when it is missing. `--superseded-by` must name an object of the same kind. Nothing is deleted and no new warning code is added. Retired products and sections are skipped by `W-ORPHAN-P` and `W-UNUSED-SECTION`. The command lists the objects that still refer to the retired one (`stillUsedBy`) |
+| E-f | `freeze` | Requires `--by`. Writes `frozen_sha256` after `frozen_at`, and `frozen_by` after it. Freezing a draft makes it registered with `registered_at` equal to `frozen_at`. A hypothesis that is already frozen with the same hash is left unchanged |
+| E-g | `init` | Creates `STUDY.yaml`, an empty `products/products.yaml`, the three `presentation/` files, `.gitkeep` files and a `.gitignore` containing `.paperflow/`. An existing study is exit code 1 |
+| E-h | `new` and IDs | The next ID is the highest one ever used plus one, counting loaded objects and folder or file names, so a retired ID is never reused. Report sections are `R-1`, `R-2` (not padded), the other kinds are padded to three digits. A new dataset gets an empty manifest. A new product gets a registry entry only, no envelope, because the producer writes it |
+| E-i | `verify` | Runs only the hash checks (`E-HASH-DATA`, `E-HASH-SRC`, `E-HASH-OUT`). A file kept in external storage and missing locally is an error, or is reported as not checked with `--offline` |
+| E-j | Exit codes | An unknown ID or an impossible link is 2. `verify` exits 1 when a hash differs |
+
 ## 4. Skills
 
 Every step of the research chain is iterated by an LLM, so Skills are the main way in. They guide the LLM to produce objects in the agreed structure, run `paperflow validate --json` in a loop and fix the reported issues until it passes.
@@ -206,7 +223,7 @@ Adjusted from spec §15. Each step is accepted against the example in `paperflow
 | 3 (done) | Product envelope validation: `limits`, `status`, stale detection | `e-limits-missing`, `e-status-note-missing`, `w-stale-rule-changed` |
 | 4 (validation done) | Hypotheses: freeze hash, `freeze`, verdict record validation. The `freeze` command itself is built in step 6 | The five verdict records in `paperflow-demo` are complete; `e-rule-frozen-changed`, `e-verdict-invalid`, `w-evidence-partial` |
 | 5 (done) | Query commands: `get`, `ls`, `refs`, `used-by`, `trace`, `impact`, plus `status`, `readme` and `graph` | A number in the report can be traced to its product, data, rule, hypothesis and references. The output of `readme` and `graph` (`README.md`, `graph.mmd`, and the overview diagram from `graph --format svg`) is byte-identical to `expected/` and `products/P-002/overview.svg` in `paperflow-demo` |
-| 6 | `link`/`unlink`, `new`, `init`, `retire`, `freeze` | `validate` still passes after changing a reference |
+| 6 (done) | `link`/`unlink`, `new`, `init`, `retire`, `freeze`, `verify` | `validate` still passes after changing a reference |
 | 7 | Skills | Using the Skills, build from scratch in an empty directory a small study that passes `validate` |
 
 `valid-minimal` must keep passing at every step.

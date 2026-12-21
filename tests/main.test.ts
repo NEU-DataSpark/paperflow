@@ -29,10 +29,4 @@ describe("run", () => {
     expect(run(["frobnicate"], c.io)).toBe(EXIT.USAGE)
     expect(c.err.join("")).toContain("unknown command")
   })
-
-  it("reports a planned command as not implemented", () => {
-    const c = capture()
-    expect(run(["freeze"], c.io)).toBe(EXIT.INTERNAL)
-    expect(c.err.join("")).toContain("not implemented")
-  })
 })

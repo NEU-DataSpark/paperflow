@@ -1,0 +1,418 @@
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
+import { basename, dirname, join, resolve } from "node:path"
+import { isMap, parseDocument, stringify } from "yaml"
+
+import { EXIT, type ExitCode } from "../exit-codes.ts"
+import { addToList, editYaml, insertAfter, listAt, locate, removeFromList, type Location, type Path } from "../edit.ts"
+import { frozenRuleHash, sha256 } from "../hash.ts"
+import { nextId } from "../ids.ts"
+import type { Io } from "../io.ts"
+import { BASIS_ROLES } from "../schema.ts"
+import { loadStudy, registeredObjects, type Study } from "../study.ts"
+import { validateStudy } from "../validate.ts"
+
+const today = () => new Date().toISOString().slice(0, 10)
+const json = (io: Io, value: unknown) => io.out(`${JSON.stringify(value, null, 2)}\n`)
+
+export interface EditOptions {
+  json?: boolean
+  [key: string]: unknown
+}
+
+function openStudy(dir: string, io: Io): Study | undefined {
+  const study = loadStudy(dir)
+  if (!study.config) {
+    io.err(`paperflow: '${dir}' is not a study root (run 'paperflow validate' for details)\n`)
+    return undefined
+  }
+  return study
+}
+
+const readDoc = (study: Study) => (file: string) => parseDocument(readFileSync(join(study.root, file), "utf8"))
+const usage = (io: Io, message: string): ExitCode => {
+  io.err(`paperflow: ${message}\n`)
+  return EXIT.USAGE
+}
+
+// ---------------------------------------------------------------- freeze
+
+/** Freezes the decision rule of a hypothesis: writes `frozen_sha256` (decision D13) and `frozen_by` (decision D16). */
+export function freezeCommand(id: string, dir: string, options: EditOptions, io: Io): ExitCode {
+  const by = String(options.by ?? "").trim()
+  if (by === "") return usage(io, "--by <llm or a person's name> is required: record who froze the rule")
+  const study = openStudy(dir, io)
+  if (!study) return EXIT.FAILED
+  const h = study.hypotheses.find((x) => x.id === id)
+  if (!h) return usage(io, `there is no hypothesis '${id}' in this study`)
+  if (!h.data.decision_rule) return usage(io, `${id} has no decision_rule to freeze`)
+
+  const before = h.data.decision_rule.frozen_sha256
+  const result = editYaml(study.root, h.file, (doc) => {
+    const rule = doc.get("decision_rule", true)
+    if (!isMap(rule)) throw new Error("decision_rule is not a map")
+    const hash = frozenRuleHash((doc.toJS() as { decision_rule: Record<string, unknown> }).decision_rule)
+    const unchanged = rule.get("frozen_sha256") === hash && rule.get("frozen_by") === by
+    insertAfter(doc, rule, "frozen_at", "frozen_sha256", hash)
+    insertAfter(doc, rule, "frozen_sha256", "frozen_by", by)
+    // A draft becomes registered when its rule is frozen; the registration date is the freeze date of the rule, so the result does not depend on today's date.
+    if (doc.get("lifecycle") === "draft") {
+      doc.set("lifecycle", "registered")
+      if (doc.get("registered_at") === undefined) doc.set("registered_at", rule.get("frozen_at"))
+    }
+    return unchanged ? false : { hash }
+  })
+
+  const hash = result === false ? before : result.hash
+  const changed = result !== false
+  const refrozen = changed && before !== undefined && before !== hash
+  if (options.json) json(io, { id, frozen_sha256: hash, frozen_by: by, changed, refrozen })
+  else {
+    io.out(changed ? `froze ${id}: ${hash}\n` : `${id} is already frozen with this hash\n`)
+    if (refrozen) io.out("the rule changed since it was frozen: make sure `version` was bumped and `changes` has an entry\n")
+  }
+  return EXIT.OK
+}
+
+// ------------------------------------------------------------------ init
+
+export function initCommand(dir: string, options: EditOptions, io: Io): ExitCode {
+  const root = resolve(dir)
+  if (existsSync(join(root, "STUDY.yaml"))) {
+    io.err(`paperflow: ${join(root, "STUDY.yaml")} already exists; this folder is already a study\n`)
+    return EXIT.FAILED
+  }
+  const name = String(options.name ?? basename(root))
+  if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(name)) return usage(io, `'${name}' is not a valid study name; use letters, digits, dots, dashes and underscores`)
+  const title = options.title === undefined ? undefined : String(options.title)
+  const language = String(options.language ?? "en")
+
+  const files: Record<string, string> = {
+    "STUDY.yaml": stringify({ name, ...(title ? { title } : {}), schema_version: "1.0", language, ...(options.purpose ? { purpose: String(options.purpose) } : {}) }, { lineWidth: 0 }),
+    "products/products.yaml": "# Declared lineage only. Paperflow does not build products.\nproducts: []\n",
+    "presentation/report.yaml": stringify({ title: title ?? name, language, sections: [] }, { lineWidth: 0 }),
+    "presentation/pages.yaml": "pages: []\n",
+    "presentation/text.md": "",
+    "sources/.gitkeep": "",
+    "hypotheses/.gitkeep": "",
+    "data/.gitkeep": "",
+    "rules/.gitkeep": "",
+    ".gitignore": ".paperflow/\n",
+  }
+  for (const [file, content] of Object.entries(files)) {
+    mkdirSync(dirname(join(root, file)), { recursive: true })
+    // An existing file (for example a .gitignore) is left alone.
+    if (!existsSync(join(root, file))) writeFileSync(join(root, file), content)
+  }
+  if (options.json) json(io, { root, files: Object.keys(files) })
+  else io.out(`created the study '${name}' in ${root}\n`)
+  return EXIT.OK
+}
+
+// ------------------------------------------------------------------- new
+
+const CSL_TYPES: Record<string, string> = { paper: "article-journal", web: "webpage", dataset: "dataset", document: "document", standard: "standard", other: "document" }
+const NEW_KINDS = ["source", "hypothesis", "dataset", "rule", "product", "section"] as const
+const PRODUCT_KINDS = ["stat", "table", "chart", "matrix", "text"]
+
+function writeNew(study: Study, file: string, content: string): void {
+  const path = join(study.root, file)
+  mkdirSync(dirname(path), { recursive: true })
+  writeFileSync(path, content)
+}
+
+/** Allocates the next ID of a kind and writes a template that passes `validate`, to be filled in. Products get a registry entry only: the producer writes the envelope (decision D2). */
+export function newCommand(kind: string, dir: string, options: EditOptions, io: Io): ExitCode {
+  if (!NEW_KINDS.includes(kind as (typeof NEW_KINDS)[number])) return usage(io, `unknown kind '${kind}'; use ${NEW_KINDS.join(", ")}`)
+  const study = openStudy(dir, io)
+  if (!study) return EXIT.FAILED
+  const title = options.title === undefined ? undefined : String(options.title).trim()
+  const need = (what: string, value: string | undefined): value is string => {
+    if (value === undefined || value === "") {
+      usage(io, `'new ${kind}' needs ${what}`)
+      return false
+    }
+    return true
+  }
+  const created: { id: string; files: string[] } = { id: "", files: [] }
+  const yaml = (value: unknown) => stringify(value, { lineWidth: 0 })
+
+  switch (kind) {
+    case "source": {
+      const type = String(options.type ?? "")
+      if (!need("--title", title)) return EXIT.USAGE
+      if (!Object.keys(CSL_TYPES).includes(type)) return usage(io, `'new source' needs --type: ${Object.keys(CSL_TYPES).join(", ")}`)
+      const url = options.url === undefined ? undefined : String(options.url)
+      if (type === "web" && !need("--url", url)) return EXIT.USAGE
+      const id = nextId(study, "source")
+      const file = `sources/${id}/source.yaml`
+      writeNew(
+        study,
+        file,
+        yaml({ id, schema_version: "1.0", type, status: "active", csl: { type: CSL_TYPES[type], title }, ...(url ? { url } : {}), ...(type === "web" ? { accessed: today() } : {}), tags: [] }),
+      )
+      Object.assign(created, { id, files: [file] })
+      break
+    }
+    case "hypothesis": {
+      if (!need("--title", title)) return EXIT.USAGE
+      const id = nextId(study, "hypothesis")
+      const file = `hypotheses/${id}.yaml`
+      writeNew(
+        study,
+        file,
+        yaml({ id, schema_version: "1.0", drafted_by: String(options.by ?? "llm"), title, statement: "", prediction: "", lifecycle: "draft", basis: [], data_needs: [], expects: [], changes: [] }),
+      )
+      Object.assign(created, { id, files: [file] })
+      break
+    }
+    case "dataset": {
+      if (!need("--title", title)) return EXIT.USAGE
+      const id = nextId(study, "dataset")
+      const base = `data/${id}`
+      const manifest = `${JSON.stringify({ schema_version: "1.0", files: [], dir_sha256: sha256("") }, null, 2)}\n`
+      writeNew(
+        study,
+        `${base}/dataset.yaml`,
+        yaml({
+          id,
+          schema_version: "1.0",
+          title,
+          status: "active",
+          serves: [],
+          method: { protocol: "method.md", cites: [] },
+          runs: "runs.csv",
+          raw: { storage: "git", readonly: true },
+          manifest: "manifest.json",
+          tables: [],
+        }),
+      )
+      writeNew(study, `${base}/method.md`, `# ${id} Collection protocol\n`)
+      writeNew(study, `${base}/runs.csv`, "run_id,started,finished,job_id,code_version,env,status,notes\n")
+      writeNew(study, `${base}/manifest.json`, manifest)
+      Object.assign(created, { id, files: ["dataset.yaml", "method.md", "runs.csv", "manifest.json"].map((f) => `${base}/${f}`) })
+      break
+    }
+    case "rule": {
+      const name = String(options.name ?? "")
+      if (!need("--name", name)) return EXIT.USAGE
+      if (!/^[A-Za-z0-9][A-Za-z0-9_-]*$/.test(name)) return usage(io, `'${name}' is not a valid rule name; use letters, digits, dashes and underscores`)
+      if (study.rules.some((r) => r.id === name) || existsSync(join(study.root, `rules/${name}.yaml`))) return usage(io, `the rule '${name}' already exists`)
+      const file = `rules/${name}.yaml`
+      writeNew(study, file, yaml({ name, schema_version: "1.0", version: 1, params: {}, definitions: {}, changes: [{ version: 1, date: today(), what: "Created" }] }))
+      Object.assign(created, { id: name, files: [file] })
+      break
+    }
+    case "product": {
+      const productKind = String(options.kind ?? "table")
+      if (!PRODUCT_KINDS.includes(productKind)) return usage(io, `unknown product kind '${productKind}'; use ${PRODUCT_KINDS.join(", ")}`)
+      const id = nextId(study, "product")
+      const file = "products/products.yaml"
+      editYaml(study.root, file, (doc) => addToList(doc, ["products"], { id, kind: productKind, inputs: [], rules: [], tests: [] }))
+      Object.assign(created, { id, files: [file] })
+      break
+    }
+    case "section": {
+      if (!need("--title", title)) return EXIT.USAGE
+      const id = nextId(study, "section")
+      const file = "presentation/report.yaml"
+      editYaml(study.root, file, (doc) => addToList(doc, ["sections"], { id, title, opening: "", answers: [], uses: [], blocks: [] }))
+      Object.assign(created, { id, files: [file] })
+      break
+    }
+  }
+  if (options.json) json(io, created)
+  else io.out(`${created.id}  ${created.files.join(", ")}\n`)
+  return EXIT.OK
+}
+
+// ------------------------------------------------------------ link/unlink
+
+/** How one kind of reference is stored: the field path in the object that declares it, and its shape. */
+interface LinkRule {
+  path: Path
+  style: "id" | "scalar" | "basis" | "cite" | "rule"
+}
+
+/** The reference `from` -> `to` is declared in `from` (the first object). Only this one field is edited; the inverse declaration is left alone. */
+const LINKS: Record<string, LinkRule> = {
+  "hypothesis>source": { path: ["basis"], style: "basis" },
+  "hypothesis>dataset": { path: ["data_needs"], style: "id" },
+  "hypothesis>product": { path: ["expects"], style: "id" },
+  "hypothesis>section": { path: ["report_slot"], style: "scalar" },
+  "dataset>hypothesis": { path: ["serves"], style: "id" },
+  "dataset>source": { path: ["method", "cites"], style: "cite" },
+  "dataset>rule": { path: ["derive", "rules"], style: "rule" },
+  "rule>source": { path: ["cites"], style: "cite" },
+  "product>hypothesis": { path: ["tests"], style: "id" },
+  "product>dataset": { path: ["inputs"], style: "id" },
+  "product>rule": { path: ["rules"], style: "rule" },
+  "section>hypothesis": { path: ["answers"], style: "id" },
+  "section>product": { path: ["uses"], style: "id" },
+}
+
+interface Resolved {
+  study: Study
+  from: Location
+  rule: LinkRule
+  /** Path of the field inside the document. */
+  path: Path
+}
+
+function resolveLink(from: string, to: string, dir: string, io: Io): Resolved | ExitCode {
+  const study = openStudy(dir, io)
+  if (!study) return EXIT.FAILED
+  const objects = registeredObjects(study)
+  for (const id of [from, to]) if (!objects.has(id)) return usage(io, `there is no object '${id}' in this study`)
+  const reader = readDoc(study)
+  const location = locate(study, reader, from)
+  if (!location) return usage(io, `${from} cannot be edited (a product that has no entry in products/products.yaml?)`)
+  const rule = LINKS[`${objects.get(from)!.kind}>${objects.get(to)!.kind}`]
+  if (!rule) {
+    const allowed = Object.keys(LINKS)
+      .filter((k) => k.startsWith(`${objects.get(from)!.kind}>`))
+      .map((k) => k.split(">")[1])
+    return usage(
+      io,
+      `a ${objects.get(from)!.kind} cannot refer to a ${objects.get(to)!.kind}${allowed.length > 0 ? `; it can refer to: ${allowed.join(", ")}` : ""}. Name the object that declares the reference first`,
+    )
+  }
+  return { study, from: location, rule, path: [...location.base, ...rule.path] }
+}
+
+const isExit = (x: Resolved | ExitCode): x is ExitCode => typeof x === "number"
+
+function ruleEntry(study: Study, name: string): string {
+  return `${name}@${study.rules.find((r) => r.id === name)?.data.version ?? 1}`
+}
+
+const ruleName = (entry: unknown) => String(entry).split("@")[0]
+
+export function linkCommand(from: string, to: string, dir: string, options: EditOptions, io: Io): ExitCode {
+  const resolved = resolveLink(from, to, dir, io)
+  if (isExit(resolved)) return resolved
+  const { study, rule, path } = resolved
+  const role = options.role === undefined ? undefined : String(options.role)
+  if (rule.style === "basis" && (role === undefined || !(BASIS_ROLES as readonly string[]).includes(role))) return usage(io, `a basis needs --role: ${BASIS_ROLES.join(", ")}`)
+
+  const outcome = editYaml(study.root, resolved.from.file, (doc): "added" | "updated" | false => {
+    const entries = listAt(doc, path)
+    switch (rule.style) {
+      case "id":
+        if (entries.includes(to)) return false
+        addToList(doc, path, to)
+        return "added"
+      case "scalar":
+        if (doc.getIn(path) === to) return false
+        doc.setIn(path, to)
+        return "added"
+      case "basis": {
+        if ((entries as { source?: string; role?: string }[]).some((e) => e.source === to && e.role === role)) return false
+        const extra = Object.fromEntries(["locator", "claim", "quote"].filter((k) => options[k] !== undefined).map((k) => [k, String(options[k])]))
+        addToList(doc, path, { source: to, role, ...extra })
+        return "added"
+      }
+      case "cite": {
+        if ((entries as { source?: string; role?: string }[]).some((e) => e.source === to && (role === undefined || e.role === role))) return false
+        addToList(doc, path, { source: to, ...(role ? { role } : {}), ...(options.locator ? { locator: String(options.locator) } : {}) })
+        return "added"
+      }
+      case "rule": {
+        const entry = ruleEntry(study, to)
+        if (entries.includes(entry)) return false
+        const stale = entries.findIndex((e) => ruleName(e) === to)
+        if (stale >= 0) {
+          doc.setIn([...path, stale], entry)
+          return "updated"
+        }
+        addToList(doc, path, entry)
+        return "added"
+      }
+    }
+  })
+
+  if (options.json) json(io, { from, to, status: outcome === false ? "unchanged" : outcome })
+  else io.out(outcome === false ? `${from} already refers to ${to}\n` : `${outcome === "updated" ? "updated" : "linked"} ${from} -> ${to}\n`)
+  // The envelope of a product is written by its producer, so a change to the declared lineage makes it stale until the product is rebuilt.
+  if (outcome !== false && resolved.from.kind === "product" && !options.json) io.out(`note: ${from} must be rebuilt; until then validate reports it as stale\n`)
+  return EXIT.OK
+}
+
+export function unlinkCommand(from: string, to: string, dir: string, options: EditOptions, io: Io): ExitCode {
+  const resolved = resolveLink(from, to, dir, io)
+  if (isExit(resolved)) return resolved
+  const { study, rule, path } = resolved
+  const role = options.role === undefined ? undefined : String(options.role)
+
+  const removed = editYaml(study.root, resolved.from.file, (doc) => {
+    if (rule.style === "scalar") {
+      if (doc.getIn(path) !== to) return false
+      doc.deleteIn(path)
+      return 1
+    }
+    const count = removeFromList(doc, path, (entry) => {
+      const e = entry as { source?: string; role?: string }
+      switch (rule.style) {
+        case "id":
+          return entry === to
+        case "rule":
+          return ruleName(entry) === to
+        default:
+          return e.source === to && (role === undefined || e.role === role)
+      }
+    })
+    return count > 0 ? count : false
+  })
+  if (removed === false) return usage(io, `${from} does not refer to ${to}${role ? ` with role ${role}` : ""}`)
+  if (options.json) json(io, { from, to, removed })
+  else io.out(`unlinked ${from} -> ${to}${removed > 1 ? ` (${removed} entries)` : ""}\n`)
+  return EXIT.OK
+}
+
+// ---------------------------------------------------------------- retire
+
+/** Marks an object retired. The ID stays in the study and is never reused. Objects without a status field get `status: retired`. */
+export function retireCommand(id: string, dir: string, options: EditOptions, io: Io): ExitCode {
+  const study = openStudy(dir, io)
+  if (!study) return EXIT.FAILED
+  const objects = registeredObjects(study)
+  const target = objects.get(id)
+  if (!target) return usage(io, `there is no object '${id}' in this study`)
+  const successor = options.supersededBy === undefined ? undefined : String(options.supersededBy)
+  if (successor !== undefined) {
+    const other = objects.get(successor)
+    if (!other) return usage(io, `there is no object '${successor}' to supersede ${id}`)
+    if (other.kind !== target.kind) return usage(io, `${id} is a ${target.kind} but ${successor} is a ${other.kind}`)
+  }
+  const location = locate(study, readDoc(study), id)
+  if (!location) return usage(io, `${id} cannot be edited (a product that has no entry in products/products.yaml?)`)
+
+  const field = location.kind === "hypothesis" ? "lifecycle" : "status"
+  const changed = editYaml(study.root, location.file, (doc) => {
+    const at = (key: string): Path => [...location.base, key]
+    let touched = false
+    if (doc.getIn(at(field)) !== "retired") {
+      doc.setIn(at(field), "retired")
+      touched = true
+    }
+    if (successor !== undefined && doc.getIn(at("superseded_by")) !== successor) {
+      doc.setIn(at("superseded_by"), successor)
+      touched = true
+    }
+    return touched ? true : false
+  })
+
+  // Objects that still refer to the retired one are listed so the owner can decide what to do with them.
+  const stillUsedBy = [
+    ...new Set(
+      validateStudy(study.root)
+        .edges.filter((e) => e.to === id)
+        .map((e) => e.from),
+    ),
+  ].sort()
+  if (options.json) json(io, { id, retired: true, changed: changed !== false, superseded_by: successor ?? null, stillUsedBy })
+  else {
+    io.out(changed === false ? `${id} is already retired\n` : `retired ${id}${successor ? ` (superseded by ${successor})` : ""}\n`)
+    if (stillUsedBy.length > 0) io.out(`still used by: ${stillUsedBy.join(", ")}\n`)
+  }
+  return EXIT.OK
+}
