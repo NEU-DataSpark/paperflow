@@ -61,6 +61,7 @@ Paperflow is a repository made of a TypeScript command-line tool (the CLI) and a
 Skills and CI both depend on it, so it is fixed first:
 
 - Every command supports `--json`. Each issue has a stable code (`E-REF` and so on), an object ID and a file location.
+- `paperflow validate [study-dir] --json` prints `{"issues": [{"code", "severity", "id", "file", "message"}]}`. `severity` is `error` or `warning`, `id` is the object ID (empty for the whole study), and issues are sorted by `code`, then `id`. Commands that read a study take an optional `[study-dir]` (default `.`). `tests/fixtures.test.ts` and `tests/demo.test.ts` depend on this shape.
 - Exit codes: `0` no issues, `1` validation errors, `2` command-line usage error, `3` internal error or not implemented yet. Already in `src/exit-codes.ts`.
 - `registry.json` is a cache at `.paperflow/registry.json` and is not in git. It is written atomically (write a temporary file, then rename).
 - Offline mode: when `raw` is in external storage and not on this machine, `verify --offline` only checks the hashes recorded in git and clearly marks the result as "not checked".
