@@ -2,7 +2,7 @@
 
 Status: 2026-12-20. This records the decisions made so far, the changes to the research structure spec, and the open items. A copy of the draft spec is in [`spec/SPEC.md`](spec/SPEC.md) (v0.1, from `docs/research-structure/` in `aicr-asr-research`). Section numbers below refer to it.
 
-"Decided" means the project owner said so explicitly. "Proposed" means it was suggested but not yet confirmed, and must be confirmed before implementation. "Implemented, to confirm" means the implementation had to fix a detail the spec leaves open and the project owner has not confirmed it yet. Sections 3.5 to 3.8 and the layout of the Skills in section 4 were all confirmed by the project owner. D29 to D34 and section 3.9 came from the review follow-ups, which the project owner approved (including the change of V6 in D30); the details that section 3.9 lists as "to confirm" are still open.
+"Decided" means the project owner said so explicitly. "Proposed" means it was suggested but not yet confirmed, and must be confirmed before implementation. "Implemented, to confirm" means the implementation had to fix a detail the spec leaves open and the project owner has not confirmed it yet. Sections 3.5 to 3.9 and the layout of the Skills in section 4 were all confirmed by the project owner. D29 to D34 and section 3.9 came from the review follow-ups, which the project owner approved (including the change of V6 in D30); the implementation details that section 3.9 had listed as "to confirm" were confirmed as well.
 
 ## 1. Scope
 
@@ -196,15 +196,15 @@ Two points were decided by the project owner: `link` and `unlink` edit only the 
 | E-i | `verify` | Runs only the hash checks (`E-HASH-DATA`, `E-HASH-SRC`, `E-HASH-OUT`). A file kept in external storage and missing locally is an error, or is reported as not checked with `--offline`. `checked` counts only hashes that were compared and matched (D34) |
 | E-j | Exit codes | An unknown ID or an impossible link is 2. `verify` exits 1 when a hash differs. `freeze`, `manifest` and `seal` exit 1 when they refuse (see D29, D31) |
 
-### 3.9 Review follow-ups (implemented; the points marked "to confirm" need the owner)
+### 3.9 Review follow-ups (implemented and confirmed)
 
 **Freezing again (D29).**
 
 | # | Detail | Fixed as |
 | --- | --- | --- |
-| F-a | What "a `changes` entry for it" means | A hypothesis `changes` entry has an optional `version`. A re-freeze needs an entry whose `version` equals the new `decision_rule.version`. The first entry of a rule needs none. (To confirm: the spec's `changes` entries had no version field) |
-| F-b | Rules frozen before `frozen_version` existed | If the content is unchanged, `freeze` backfills `frozen_version` from `version` (the hash covers `version`, so it is known). If the content has changed, the last frozen version is unknown and `freeze` refuses until the frozen content is restored and `freeze` has recorded it. (To confirm: strict, no guessing) |
-| F-c | Timestamp | A re-freeze writes `frozen_at` as an RFC 3339 timestamp in local time with the UTC offset, for example `2026-12-20T09:03:22-05:00`, so its first ten characters are the local date that G5 compares. It is written into the hypothesis file and is not printed by the text output. It is the only value the CLI writes that depends on the clock; the first freeze keeps the `frozen_at` the author wrote |
+| F-a | What "a `changes` entry for it" means | A hypothesis `changes` entry has an optional `version`. A re-freeze needs an entry whose `version` equals the new `decision_rule.version`. The first entry of a rule needs none. (Confirmed. The spec's `changes` entries had no version field; this adds an optional one) |
+| F-b | Rules frozen before `frozen_version` existed | If the content is unchanged, `freeze` backfills `frozen_version` from `version` (the hash covers `version`, so it is known). If the content has changed, the last frozen version is unknown and `freeze` refuses until the frozen content is restored and `freeze` has recorded it. (Confirmed: strict, no guessing) |
+| F-c | Timestamp | A re-freeze writes `frozen_at` as an RFC 3339 timestamp in local time with the UTC offset, for example `2026-12-20T09:03:22-05:00`, so its first ten characters are the local date that G5 compares. It is written into the hypothesis file and is not printed by the text output. It is the only value the CLI writes that depends on the clock; the first freeze keeps the `frozen_at` the author wrote. (Confirmed: local time with an offset, not `Z`) |
 | F-d | `frozen_at` and the hash | `frozen_at` stays inside the D13 hash, so a changed date is itself a change of the rule. After a re-freeze the hash is computed over the new `frozen_at` |
 | F-e | `frozen_by` | `freeze --by X` on an unchanged rule frozen by `Y` exits 1. A legitimate re-freeze (changed content, higher version, `changes` entry) records the new `--by`. A missing `frozen_by` is filled in |
 
@@ -217,13 +217,13 @@ Two points were decided by the project owner: `link` and `unlink` edit only the 
 | S-a | `manifest` content | Files under `raw/` and `derived/` (also nested), sorted by path, each with `path`, `sha256` and `bytes`; `schema_version` is `1.0`. Other files of the dataset folder (`dataset.yaml`, `method.md`, `runs.csv`) are not listed. The output of the old Python script was byte-identical, and so is this one for the five demo datasets |
 | S-b | External storage | A dataset with `raw.storage: external` whose manifest lists files that are not on this machine is not rewritten (exit 1), so files are never silently dropped |
 | S-c | `seal` on a product | Reads `products/<ID>/product.json` as plain JSON (not through the schema, so a missing `sha256` can be added), sets `inputs[].sha256` to the `dir_sha256` of the dataset's manifest, `rules[].sha256` to the D30 hash and `outputs[].sha256` to the SHA-256 of the file. Nothing is written when anything is wrong: a missing dataset, manifest, rule or output file, an output path outside the product folder, or a recorded rule `version` that is not the rule's current version (the producer must rebuild first). The envelope is rewritten as JSON with two-space indentation only when a hash changes |
-| S-d | `seal` on a source (to confirm) | `seal S-001` fills in `copy.sha256` and `copy.text_sha256` of a stored copy. The spec text for G10 names only products, but the Skills have no other way to hash stored copies without a second tool, so the same command covers them. It edits the YAML in place and keeps comments |
+| S-d | `seal` on a source (confirmed) | `seal S-001` fills in `copy.sha256` and `copy.text_sha256` of a stored copy. The spec text for G10 names only products, but the Skills have no other way to hash stored copies without a second tool, so the same command covers them. It edits the YAML in place and keeps comments |
 
 **`W-SAME-ACTOR` (D32).**
 
 | # | Detail | Fixed as |
 | --- | --- | --- |
-| A-a | Which sources count | Sources in the `basis` of the hypothesis whose `verified.status` is `verified` and whose `verified.by` is set. (To confirm: a `stale` or `unverified` record does not count as verifying) |
+| A-a | Which sources count | Sources in the `basis` of the hypothesis whose `verified.status` is `verified` and whose `verified.by` is set. (Confirmed: a `stale` or `unverified` record does not count as verifying) |
 | A-b | How actors are compared | After trimming spaces and ignoring case. `llm` and `LLM` are the same actor; `llm` and `llm-draft` are not |
 | A-c | When it applies | `decision_rule.frozen_by` and `verdict.judged_by` must both be recorded and equal the verifier of at least one such source. One warning per hypothesis, naming the sources. Missing records are reported by their own codes (`E-BY-MISSING`, `E-VERDICT`), not here |
 | A-d | In the demo | The three demo sources are not verified, so the demo does not trigger it and `expected/validate.yaml` is unchanged |
@@ -265,6 +265,7 @@ One rule changed while doing the acceptance run: `W-ORPHAN-D` no longer fires fo
 | Q8 | ~~Link-only sources~~ | Resolved by D28 |
 | Q9 | ~~Binding the Skills to a Skill Kit~~ | Out of scope for this repository: the project owner handles how the Skills are published. `.hagicode/project.yaml` is not changed here |
 | Q7 | Intranet npm mirror | `pnpm install` could not reach the intranet mirror `truenas.local` from the sandbox, so the skeleton's dependencies were installed from public npm. The lockfile contains no mirror address (checked). On a machine that can reach the intranet mirror, `pnpm install --frozen-lockfile` should reproduce it, but this has not been verified |
+| Q10 | Checkout of `paperflow` in the demo workflow | `paperflow-demo/.github/workflows/ci.yml` checks out `NEU-DataSpark/paperflow` without a token (D33). This works only while that repository is public. The workflow has been run step by step locally but not yet on GitHub. If the repository is private, a token or a deploy key must be added |
 
 ## 6. Implementation order
 
