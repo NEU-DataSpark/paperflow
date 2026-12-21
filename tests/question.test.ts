@@ -76,6 +76,19 @@ describe("questions", () => {
     expect(svg).toContain("QUESTIONS")
   })
 
+  it("leave out retired objects from the overview and the graphs", () => {
+    const dir = copyFixture("valid-minimal")
+    exec(["new", "question", dir, "--hypothesis", "H-001", "--title", "Dropped idea"])
+    expect(exec(["retire", "Q-002", dir, "--superseded-by", "Q-001"]).exit).toBe(EXIT.OK)
+    const outDir = join(dir, "out")
+    expect(exec(["readme", dir, "--out-dir", outDir]).exit).toBe(EXIT.OK)
+    const readme = readFileSync(join(outDir, "README.md"), "utf8")
+    expect(readme).toContain("| Question | 1 |")
+    expect(readme).not.toContain("Q-002")
+    expect(readFileSync(join(outDir, "graph.mmd"), "utf8")).not.toContain("Q_002")
+    expect(exec(["graph", dir, "--format", "svg"]).out).not.toContain("Q-002")
+  })
+
   it("need a hypothesis and a known hypothesis when created", () => {
     const dir = copyFixture("valid-minimal")
     expect(exec(["new", "question", dir, "--title", "No hypothesis"]).exit).toBe(EXIT.USAGE)

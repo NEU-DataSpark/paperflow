@@ -93,7 +93,61 @@ export interface Model {
 const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
 const uniqueSorted = (items: Iterable<string>) => [...new Set(items)].sort(cmp)
 
-export function buildModel(study: Study): Model {
+/** Drops every retired object and every reference to one, so a retired object appears nowhere in the overview and the graphs. */
+function withoutRetired(full: Study): Study {
+  const gone = new Set<string>([
+    ...full.sources.filter((s) => s.data.status === "retired").map((s) => s.id),
+    ...full.hypotheses.filter((h) => h.data.lifecycle === "retired").map((h) => h.id),
+    ...full.questions.filter((q) => q.data.status === "retired").map((q) => q.id),
+    ...full.datasets.filter((d) => d.data.status === "retired").map((d) => d.id),
+    ...full.products.filter((p) => p.declared?.status === "retired").map((p) => p.id),
+    ...full.sections.filter((s) => s.section.status === "retired").map((s) => s.id),
+  ])
+  const goneRules = new Set(full.rules.filter((r) => r.data.status === "retired").map((r) => r.id))
+  if (gone.size === 0 && goneRules.size === 0) return full
+  const keep = (ids: readonly string[]) => ids.filter((id) => !gone.has(id))
+  const keepRules = (refs: readonly string[]) => refs.filter((r) => !goneRules.has(splitRuleRef(r).name))
+  return {
+    ...full,
+    sources: full.sources.filter((s) => !gone.has(s.id)),
+    hypotheses: full.hypotheses
+      .filter((h) => !gone.has(h.id))
+      .map((h) => ({
+        ...h,
+        data: {
+          ...h.data,
+          basis: h.data.basis.filter((b) => !gone.has(b.source)),
+          expects: keep(h.data.expects),
+          decision_rule: h.data.decision_rule && {
+            ...h.data.decision_rule,
+            questions: keep(h.data.decision_rule.questions),
+            tests: h.data.decision_rule.tests.filter((t) => !gone.has(t.product) && !gone.has(t.question)),
+          },
+        },
+      })),
+    questions: full.questions.filter((q) => !gone.has(q.id)).map((q) => ({ ...q, data: { ...q.data, data_needs: keep(q.data.data_needs) } })),
+    datasets: full.datasets
+      .filter((d) => !gone.has(d.id))
+      .map((d) => ({ ...d, data: { ...d.data, derived_from: keep(d.data.derived_from), derive: d.data.derive && { ...d.data.derive, rules: keepRules(d.data.derive.rules) } } })),
+    rules: full.rules.filter((r) => !goneRules.has(r.id)),
+    products: full.products
+      .filter((p) => !gone.has(p.id))
+      .map((p) => ({
+        ...p,
+        declared: p.declared && { ...p.declared, inputs: keep(p.declared.inputs), rules: keepRules(p.declared.rules), answers: keep(p.declared.answers), tests: keep(p.declared.tests) },
+        envelope: p.envelope && { ...p.envelope, data: { ...p.envelope.data, answers: keep(p.envelope.data.answers), tests: keep(p.envelope.data.tests) } },
+      })),
+    sections: full.sections
+      .filter((s) => !gone.has(s.id))
+      .map((s) => ({
+        ...s,
+        section: { ...s.section, answers: keep(s.section.answers), uses: keep(s.section.uses), blocks: s.section.blocks.filter((b) => b.product === undefined || !gone.has(b.product)) },
+      })),
+  }
+}
+
+export function buildModel(fullStudy: Study): Model {
+  const study = withoutRetired(fullStudy)
   const config = study.config?.data
   const report = study.report?.data
 
