@@ -1,0 +1,38 @@
+# What `paperflow validate` must report for each fixture. valid-minimal must have no errors.
+# `errors` must match exactly. Warnings listed must appear. W-NO-COUNTER appears in every fixture because their `basis` is empty, and is not listed.
+# Codes are the ones in docs/decisions.md section 3 and SPEC.md section 12; only the listed codes may appear.
+# The CLI does not compute verdicts. Every hypothesis carries a recorded `verdict`; the CLI checks only its form and evidence.
+valid-minimal:
+  errors: []
+  warnings: []   # apart from W-NO-COUNTER
+e-ref-dangling:
+  errors: [E-REF]
+e-ref-kind-bad-edge:
+  errors: [E-REF-KIND]
+  note: "D-001 serves S-001, a source; the allowed target of `serves` is a hypothesis"
+e-limits-missing:
+  errors: [E-LIMITS]
+e-status-note-missing:
+  errors: [E-STATUS-NOTE]
+e-src-web-no-snapshot:
+  errors: [E-SRC-WEB]
+e-hash-data-mismatch:
+  errors: [E-HASH-DATA]
+e-id-dup:
+  errors: [E-ID-DUP]
+e-rule-frozen-changed:
+  errors: [E-RULE-FROZEN]
+  note: "a test value changed but frozen_sha256 and version were not updated"
+e-verdict-invalid:
+  errors: [E-VERDICT]
+  note: "status `proven` is not in the vocabulary and evidence P-099 does not exist"
+inconclusive-partial-product:
+  errors: []
+  note: "the verdict is `inconclusive` and cites a partial product, which is allowed and does not warn"
+w-evidence-partial:
+  errors: []
+  warnings: [W-EVIDENCE-PARTIAL]
+  note: "a `supported` verdict cites a partial product"
+w-stale-rule-changed:
+  errors: []
+  warnings: [W-STALE]

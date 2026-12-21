@@ -1,0 +1,10 @@
+title: t
+language: en
+sections:
+  - id: R-1
+    title: s
+    opening: "One sentence."
+    answers: [H-001]
+    uses: [P-001]
+    blocks:
+      - {product: P-001, as: table}

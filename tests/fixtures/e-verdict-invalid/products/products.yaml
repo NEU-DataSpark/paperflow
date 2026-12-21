@@ -1,0 +1,2 @@
+products:
+  - {id: P-001, kind: table, inputs: [D-001], rules: [r@1], tests: [H-001]}
