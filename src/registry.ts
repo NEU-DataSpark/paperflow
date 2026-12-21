@@ -1,6 +1,7 @@
-import { mkdirSync, renameSync, writeFileSync } from "node:fs"
+import { mkdirSync } from "node:fs"
 import { join } from "node:path"
 
+import { writeAtomic } from "./fs.ts"
 import type { Validation } from "./validate.ts"
 
 /** Where the cache lives, relative to the study root. The folder is not in git (decision D27). */
@@ -46,8 +47,6 @@ export function buildRegistry(v: Validation): Record<string, unknown> {
 export function writeRegistry(root: string, registry: Record<string, unknown>): string {
   const target = join(root, REGISTRY_PATH)
   mkdirSync(join(root, ".paperflow"), { recursive: true })
-  const temporary = `${target}.${process.pid}.tmp`
-  writeFileSync(temporary, `${JSON.stringify(registry, null, 2)}\n`)
-  renameSync(temporary, target)
+  writeAtomic(target, `${JSON.stringify(registry, null, 2)}\n`)
   return target
 }

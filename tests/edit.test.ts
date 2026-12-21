@@ -4,7 +4,7 @@ import { join } from "node:path"
 import { describe, expect, it } from "vite-plus/test"
 
 import { EXIT } from "../src/exit-codes.ts"
-import { DEMO_DIR, demoAvailable, exec, FIXTURES_DIR, type Issue } from "./helpers.ts"
+import { DEMO_DIR, exec, FIXTURES_DIR, skipDemo, type Issue } from "./helpers.ts"
 
 const copyOf = (name: string) => {
   const dir = mkdtempSync(join(tmpdir(), "paperflow-edit-"))
@@ -171,11 +171,18 @@ describe("freeze", () => {
     expect(exec(["freeze", "H-001", copyOf("valid-minimal")]).exit).toBe(EXIT.USAGE)
   })
 
-  it("repairs a changed rule so validate passes, and says the rule was refrozen", () => {
+  it("repairs a changed rule once version is bumped and changes has an entry for it, and says the rule was refrozen", () => {
     const dir = copyOf("e-rule-frozen-changed")
     expect(errors(dir).map((e) => e.code)).toEqual(["E-RULE-FROZEN"])
+    // Since decision D29 `freeze` no longer repairs a changed rule on its own: the edit must be declared first.
+    expect(exec(["freeze", "H-001", dir, "--by", "A. Person"]).exit).toBe(EXIT.FAILED)
+    const file = join(dir, "hypotheses/H-001.yaml")
+    writeFileSync(
+      file,
+      read(dir, "hypotheses/H-001.yaml").replace("  version: 1\n", "  version: 2\n").replace("changes:\n", 'changes:\n  - {date: 2026-12-21, version: 2, what: "Raised the threshold", why: "Test"}\n'),
+    )
     const result = json(["freeze", "H-001", dir, "--by", "A. Person"])
-    expect(result).toMatchObject({ changed: true, refrozen: true, frozen_by: "A. Person" })
+    expect(result).toMatchObject({ changed: true, refrozen: true, frozen_by: "A. Person", frozen_version: 2 })
     expect(errors(dir)).toEqual([])
     expect(read(dir, "hypotheses/H-001.yaml")).toContain("frozen_by: A. Person")
   })
@@ -279,7 +286,7 @@ describe("verify", () => {
   })
 })
 
-describe.skipIf(!demoAvailable)("editing the demo study", () => {
+describe.skipIf(skipDemo)("editing the demo study", () => {
   it("keeps the demo valid after a link, an unlink and a freeze", () => {
     const root = mkdtempSync(join(tmpdir(), "paperflow-demo-edit-"))
     cpSync(DEMO_DIR, root, { recursive: true, filter: (src) => !src.includes(".git") && !src.includes(".paperflow") })

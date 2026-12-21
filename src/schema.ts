@@ -91,6 +91,7 @@ export const HypothesisSchema = z.looseObject({
       frozen_at: date,
       frozen_sha256: z.string().optional(),
       frozen_by: z.string().optional(),
+      frozen_version: z.number().int().min(1).optional(),
       tests: z
         .array(
           z.looseObject({
@@ -107,7 +108,7 @@ export const HypothesisSchema = z.looseObject({
       refute_if: Combine.optional(),
     })
     .optional(),
-  changes: z.array(z.looseObject({ date: date, what: z.string(), why: z.string().optional() })).default([]),
+  changes: z.array(z.looseObject({ date: date, version: z.number().int().optional(), what: z.string(), why: z.string().optional() })).default([]),
   verdict: z
     .looseObject({
       status: z.string(),

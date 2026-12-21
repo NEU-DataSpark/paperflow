@@ -2,7 +2,7 @@ import { join } from "node:path"
 import { describe, expect, it } from "vite-plus/test"
 
 import { EXIT } from "../src/exit-codes.ts"
-import { DEMO_DIR, demoAvailable, exec, FIXTURES_DIR } from "./helpers.ts"
+import { DEMO_DIR, exec, FIXTURES_DIR, skipDemo } from "./helpers.ts"
 
 const minimal = join(FIXTURES_DIR, "valid-minimal")
 const json = (argv: string[]) => {
@@ -105,7 +105,7 @@ describe("status", () => {
   })
 })
 
-describe.skipIf(!demoAvailable)("queries on the demo", () => {
+describe.skipIf(skipDemo)("queries on the demo", () => {
   it("traces a number in the report to its product, data, rule, hypotheses and sources", () => {
     const { body } = json(["trace", "P-001#float64@violations", DEMO_DIR])
     expect(Number(body.cell.value)).toBeGreaterThan(0)

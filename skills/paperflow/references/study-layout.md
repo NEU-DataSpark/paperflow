@@ -59,12 +59,13 @@ decision_rule:
   frozen_at: 2026-12-20
   frozen_sha256: "<written by paperflow freeze>"
   frozen_by: llm
+  frozen_version: 1               # written by paperflow freeze: the version that was frozen
   tests:
     - {id: T1, product: P-001, where: {domain: integer}, field: violations, op: "==", value: 0}
   support_if: {all: [T1]}
   refute_if: {any: [T2]}
 changes:
-  - {date: 2026-12-20, what: "Created", why: "Frozen before the data was collected"}
+  - {date: 2026-12-20, what: "Created", why: "Frozen before the data was collected"}   # a later entry carries `version: N` for the rule version it introduces
 verdict: {status: supported, judged_by: llm, judged_at: 2026-12-20, evidence: [P-001], reasons: "..."}
 ```
 
@@ -91,17 +92,17 @@ tables:
 derive: {rules: ["equality@2"], command: "..."}
 ```
 
-`manifest.json` lists every file under `raw/` and `derived/` with its SHA-256, and `dir_sha256`: sort the files by path, hash the string made of `path\0file-sha256\n` for each file in that order. Use `scripts/hashes.py manifest data/D-001` to write it.
+`manifest.json` lists every file under `raw/` and `derived/` with its SHA-256, and `dir_sha256`: sort the files by path, hash the string made of `path\0file-sha256\n` for each file in that order. `paperflow manifest D-001` writes it (the same file listing and hashing; it also records each file's `bytes`).
 
 ## Rule (`rules/<name>.yaml`)
 
-`name`, `schema_version`, `version` (integer, starts at 1), `params`, `definitions` (plain-language definitions of what is counted and how things are compared), `cites`, and `changes` (a log entry for every version). A product records the rule's version and the SHA-256 of the file. Changing a rule makes dependent products stale.
+`name`, `schema_version`, `version` (integer, starts at 1), `params`, `definitions` (plain-language definitions of what is counted and how things are compared), `cites`, and `changes` (a log entry for every version). A product records the rule's `version` and a hash of `version`, `params` and `definitions` (canonical JSON, RFC 8785; a missing `params` or `definitions` counts as empty). `cites` and `changes` are not hashed, so adding a citation or a log entry does not make products stale; changing `version`, `params` or `definitions` does. `paperflow seal P-001` writes the hash.
 
 ## Product
 
 `products/products.yaml` declares lineage: `{id: P-001, kind: table, inputs: [D-001], rules: ["equality@2"], tests: [H-001]}`. `kind` is one of `stat`, `table`, `chart`, `matrix`, `text`, `study-overview`. Whoever builds the product writes `products/P-001/product.json`:
 
-`id`, `schema_version`, `kind`, `title`, `question`, `tests`, `inputs` (`{ref: D-001, sha256: <dir_sha256 of the dataset manifest>}`), `rules` (`{name, version, sha256: <SHA-256 of the rule file>}`), `code` (`{path, commit, sha256}`), `params`, `outputs` (`{role, path, sha256}`; a table needs role `data`), `key`, `columns` (`{name, type, role, unit, format, label}`), `limits` (`{text, severity: info|warn}`), `status` (`ok | partial | failed | not_computed`), `status_note` (required when status is not `ok`), `built_at`, `links`.
+`id`, `schema_version`, `kind`, `title`, `question`, `tests`, `inputs` (`{ref: D-001, sha256: <dir_sha256 of the dataset manifest>}`), `rules` (`{name, version, sha256: <hash of the rule's version, params and definitions>}`), `code` (`{path, commit, sha256}`), `params`, `outputs` (`{role, path, sha256}`; a table needs role `data`), `key`, `columns` (`{name, type, role, unit, format, label}`), `limits` (`{text, severity: info|warn}`), `status` (`ok | partial | failed | not_computed`), `status_note` (required when status is not `ok`), `built_at`, `links`. Write the envelope with empty `sha256` values and run `paperflow seal P-001`: it fills in `inputs[].sha256`, `rules[].sha256` and `outputs[].sha256` and nothing else.
 
 ## Report (`presentation/report.yaml`) and text
 

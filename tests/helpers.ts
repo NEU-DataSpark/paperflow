@@ -1,5 +1,6 @@
-import { existsSync } from "node:fs"
-import { resolve } from "node:path"
+import { cpSync, existsSync, mkdtempSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join, resolve } from "node:path"
 import type { TestContext } from "vite-plus/test"
 
 import { EXIT } from "../src/exit-codes.ts"
@@ -28,6 +29,14 @@ export const DEMO_DIR = resolve(process.env.PAPERFLOW_DEMO_DIR ?? resolve(import
 
 export const demoAvailable = existsSync(resolve(DEMO_DIR, "STUDY.yaml"))
 
+/** CI sets `PAPERFLOW_REQUIRE_DEMO=1`: the demo is then the mandatory acceptance target and a missing demo fails the tests instead of skipping them. */
+export const REQUIRE_DEMO = process.env.PAPERFLOW_REQUIRE_DEMO === "1"
+
+/** Whether the tests that need the demo study are skipped: only when it is missing and not required. */
+export const shouldSkipDemo = (available: boolean, required: boolean): boolean => !available && !required
+
+export const skipDemo = shouldSkipDemo(demoAvailable, REQUIRE_DEMO)
+
 export function exec(argv: readonly string[]): Result {
   const out: string[] = []
   const err: string[] = []
@@ -50,4 +59,16 @@ export function validate(ctx: TestContext, dir: string): Issue[] {
   const result = execOrSkip(ctx, ["validate", dir, "--json", "--no-registry"])
   const parsed = JSON.parse(result.out) as { issues: Issue[] }
   return parsed.issues
+}
+
+/** A temporary copy of a fixture that a test may edit. */
+export function copyFixture(name: string): string {
+  const dir = mkdtempSync(join(tmpdir(), "paperflow-test-"))
+  cpSync(join(FIXTURES_DIR, name), dir, { recursive: true })
+  return dir
+}
+
+/** The issues `validate` reports for a study, read from its `--json` output. */
+export function issuesOf(dir: string): Issue[] {
+  return (JSON.parse(exec(["validate", dir, "--json", "--no-registry"]).out) as { issues: Issue[] }).issues
 }

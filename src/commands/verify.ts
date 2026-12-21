@@ -1,7 +1,8 @@
-import { existsSync } from "node:fs"
+import { existsSync, readFileSync } from "node:fs"
 import { join, posix } from "node:path"
 
 import { EXIT, type ExitCode } from "../exit-codes.ts"
+import { dirSha256, sha256 } from "../hash.ts"
 import type { Io } from "../io.ts"
 import type { Issue } from "../issues.ts"
 import { validateStudy } from "../validate.ts"
@@ -33,21 +34,30 @@ export function verifyCommand(dir: string, options: VerifyOptions, io: Io): Exit
 
   const issues: Issue[] = result.issues.filter((i) => HASH_CODES.has(i.code))
   const notChecked: NotChecked[] = []
+  // `checked` counts the hashes that were compared and matched. A file that is missing, a hash that differs and a file not on this machine are not counted.
   let checked = 0
   const present = (rel: string) => existsSync(join(study.root, rel))
+  const matches = (rel: string, expected: string | undefined) => present(rel) && sha256(readFileSync(join(study.root, rel))) === expected
 
   for (const dataset of study.datasets) {
     for (const entry of dataset.manifest?.files ?? []) {
       const rel = posix.join(dataset.dir, entry.path)
-      if (present(rel)) checked++
-      else if (dataset.data.raw.storage === "external") notChecked.push({ id: dataset.id, file: rel })
+      if (matches(rel, entry.sha256)) checked++
+      else if (!present(rel) && dataset.data.raw.storage === "external") notChecked.push({ id: dataset.id, file: rel })
     }
-    if (dataset.manifest) checked++ // dir_sha256 of the manifest
+    if (dataset.manifest && dirSha256(dataset.manifest.files) === dataset.manifest.dir_sha256) checked++ // dir_sha256 of the manifest
   }
   for (const source of study.sources) {
-    if (source.data.copy) checked += 1 + (source.data.copy.text !== undefined ? 1 : 0)
+    const copy = source.data.copy
+    if (!copy) continue
+    if (matches(posix.join(source.dir, copy.file), copy.sha256)) checked++
+    // A text with no recorded hash has nothing to compare with.
+    if (copy.text !== undefined && copy.text_sha256 !== undefined && matches(posix.join(source.dir, copy.text), copy.text_sha256)) checked++
   }
-  for (const product of study.products) checked += product.envelope?.data.outputs.length ?? 0
+  for (const product of study.products) {
+    const envelope = product.envelope
+    for (const output of envelope?.data.outputs ?? []) if (envelope && matches(posix.join(envelope.dir, output.path), output.sha256)) checked++
+  }
 
   if (!options.offline) {
     for (const n of notChecked)

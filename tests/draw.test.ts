@@ -5,7 +5,7 @@ import { describe, expect, it } from "vite-plus/test"
 
 import { EXIT } from "../src/exit-codes.ts"
 import { textWidth, wrapText } from "../src/svg.ts"
-import { DEMO_DIR, demoAvailable, exec, FIXTURES_DIR } from "./helpers.ts"
+import { DEMO_DIR, exec, FIXTURES_DIR, skipDemo } from "./helpers.ts"
 
 const temp = () => mkdtempSync(join(tmpdir(), "paperflow-draw-"))
 const minimal = join(FIXTURES_DIR, "valid-minimal")
@@ -89,7 +89,7 @@ describe("graph command", () => {
   })
 })
 
-describe.skipIf(!demoAvailable)("graph --check on the demo", () => {
+describe.skipIf(skipDemo)("graph --check on the demo", () => {
   it("finds the overview product up to date", () => {
     expect(exec(["graph", DEMO_DIR, "--check"]).exit).toBe(EXIT.OK)
   })
@@ -122,7 +122,7 @@ describe("readme command", () => {
   })
 })
 
-describe.skipIf(!demoAvailable)("readme command on the demo", () => {
+describe.skipIf(skipDemo)("readme command on the demo", () => {
   it("links the image relative to an output folder inside the study", () => {
     const root = temp()
     cpSync(DEMO_DIR, root, { recursive: true, filter: (src) => !src.includes(".git") && !src.includes(".paperflow") })

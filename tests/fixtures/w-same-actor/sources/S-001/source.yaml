@@ -1,0 +1,9 @@
+id: S-001
+schema_version: "1.0"
+type: dataset
+status: active
+csl: {type: dataset, title: "A dataset"}
+url: "https://example.org/data"
+accessed: 2026-12-20
+copy: {file: original.txt, sha256: "e1348ac934c6824146b0c79694c9a100e3b9a6426df0ed183a6207f5b463ee7d"}
+verified: {status: verified, by: llm, date: 2026-12-20, method: read}

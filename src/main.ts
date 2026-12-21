@@ -3,6 +3,7 @@ import { Command, CommanderError } from "commander"
 import pkg from "../package.json" with { type: "json" }
 import { graphCommand, readmeCommand, type GraphOptions, type ReadmeCommandOptions } from "./commands/graph.ts"
 import { freezeCommand, initCommand, linkCommand, newCommand, retireCommand, unlinkCommand, type EditOptions } from "./commands/edit.ts"
+import { manifestCommand, sealCommand, type SealOptions } from "./commands/seal.ts"
 import { verifyCommand, type VerifyOptions } from "./commands/verify.ts"
 import { getCommand, impactCommand, linksCommand, lsCommand, statusCommand, traceCommand, type QueryOptions } from "./commands/query.ts"
 import { validateCommand } from "./commands/validate.ts"
@@ -77,6 +78,22 @@ function buildProgram(io: Io, finish: (code: ExitCode) => void): Command {
     .option("--offline", "do not fail for files in external storage that are not on this machine; report them as not checked")
     .option("--json", "print the result as JSON")
     .action((dir: string, o: VerifyOptions) => finish(verifyCommand(dir, o, io)))
+
+  program
+    .command("manifest")
+    .description("Write the manifest of a dataset: every file under raw/ and derived/ with its SHA-256, and dir_sha256")
+    .argument("<dataset-id>", "dataset ID")
+    .argument("[study-dir]", "root of the study", ".")
+    .option("--json", "print the result as JSON")
+    .action((id: string, dir: string, o: SealOptions) => finish(manifestCommand(id, dir, o, io)))
+
+  program
+    .command("seal")
+    .description("Fill in the hash fields of a product envelope (or the copy hashes of a source) from the files, datasets and rules they describe")
+    .argument("<id>", "product ID (P-001) or source ID (S-001)")
+    .argument("[study-dir]", "root of the study", ".")
+    .option("--json", "print the result as JSON")
+    .action((id: string, dir: string, o: SealOptions) => finish(sealCommand(id, dir, o, io)))
 
   program
     .command("init")

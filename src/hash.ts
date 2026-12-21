@@ -24,8 +24,17 @@ export function dirSha256(files: readonly { path: string; sha256: string }[]): s
   return sha256(sorted.map((f) => `${f.path}\0${f.sha256}\n`).join(""))
 }
 
-/** The content a frozen decision rule is hashed over: the rule without `frozen_sha256` and `frozen_by` (decision D13). */
+/** The content a frozen decision rule is hashed over: the rule without `frozen_sha256`, `frozen_by` and `frozen_version` (decisions D13 and D29). */
 export function frozenRuleHash(rule: Record<string, unknown>): string {
-  const { frozen_sha256: _hash, frozen_by: _by, ...rest } = rule
+  const { frozen_sha256: _hash, frozen_by: _by, frozen_version: _version, ...rest } = rule
   return sha256(canonicalJson(rest))
+}
+
+/**
+ * The hash of a rule file that products record and staleness compares (decision D30): only `version`, `params` and `definitions`,
+ * canonicalised like D13. A missing `params` or `definitions` counts as empty. `cites`, `changes` and everything else are left out,
+ * so adding a citation or a note does not make products stale.
+ */
+export function ruleContentHash(rule: { version: unknown; params?: unknown; definitions?: unknown; [field: string]: unknown }): string {
+  return sha256(canonicalJson({ version: rule.version, params: rule.params ?? {}, definitions: rule.definitions ?? {} }))
 }

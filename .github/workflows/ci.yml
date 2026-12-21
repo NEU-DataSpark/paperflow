@@ -11,6 +11,9 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    env:
+      # The demo study is a mandatory acceptance target in CI: a missing demo fails the tests instead of skipping them.
+      PAPERFLOW_REQUIRE_DEMO: "1"
     strategy:
       fail-fast: false
       matrix:
@@ -20,7 +23,7 @@ jobs:
         with:
           path: paperflow
 
-      # The demo study is the acceptance target. The tests look for it next to this repository.
+      # The demo study is the acceptance target. The tests look for it next to this repository (and fail without it, see PAPERFLOW_REQUIRE_DEMO).
       - uses: actions/checkout@v7
         with:
           repository: NEU-DataSpark/paperflow-demo

@@ -3,7 +3,7 @@ import { join, posix } from "node:path"
 
 import { readTable, type CsvTable } from "./csv.ts"
 import { collectEdges, splitRuleRef, type Edge } from "./edges.ts"
-import { dirSha256, frozenRuleHash, sha256 } from "./hash.ts"
+import { dirSha256, frozenRuleHash, ruleContentHash, sha256 } from "./hash.ts"
 import type { Issue, IssueLog } from "./issues.ts"
 import { PRODUCT_KINDS, type Hypothesis, type Product } from "./schema.ts"
 import { loadStudy, registeredObjects, type Loaded, type ProductObject, type Registered, type Study } from "./study.ts"
@@ -73,8 +73,11 @@ export function staleReasons(study: Study, product: ProductObject): string[] {
     const rule = study.rules.find((r) => r.id === recorded.name)
     if (!rule) continue
     if (rule.data.version !== recorded.version) reasons.push(`rule ${recorded.name} changed ${recorded.version} -> ${rule.data.version}`)
-    else if (rule.sha256 !== recorded.sha256) reasons.push(`rule ${recorded.name} changed without a version bump`)
-    else continue
+    else if (ruleContentHash(rule.data) !== recorded.sha256) {
+      // Before decision D30 the recorded hash covered the whole rule file. A hash that is still the hash of the unchanged file was written that way: say so, never accept it silently.
+      if (recorded.sha256 === rule.sha256) reasons.push(`rule ${recorded.name}: the recorded hash uses the old whole-file hash scheme; run \`paperflow seal ${product.id}\` to record the current one`)
+      else reasons.push(`rule ${recorded.name} changed without a version bump`)
+    } else continue
     changedRules.add(recorded.name)
   }
   if (product.declared) {
@@ -288,11 +291,15 @@ function checkHypotheses(study: Study, log: IssueLog, stale: readonly StaleProdu
       } else {
         if (frozenRuleHash(rule) !== rule.frozen_sha256)
           log.add("E-RULE-FROZEN", h.id, h.file, "the decision rule changed after it was frozen: bump `version`, add a `changes` entry and freeze it again")
+        else if (rule.frozen_version !== undefined && rule.frozen_version !== rule.version)
+          log.add("E-RULE-FROZEN", h.id, h.file, `\`frozen_version\` is ${rule.frozen_version} but the frozen rule is version ${rule.version}; do not edit \`frozen_version\` by hand`)
         if (d.changes.length === 0) log.add("E-RULE-FROZEN", h.id, h.file, "a frozen decision rule needs at least one `changes` entry")
         if (!rule.frozen_by) log.add("E-BY-MISSING", h.id, h.file, "`decision_rule.frozen_by` is missing: record who froze the rule (`llm` or a person's name)")
       }
       checkRuleTests(study, log, h)
     }
+
+    checkSameActor(study, log, h)
 
     if (d.verdict) checkVerdict(study, log, h, staleIds)
     else if (rule?.frozen_sha256 !== undefined) log.add("W-NO-VERDICT", h.id, h.file, "the decision rule is frozen but no verdict is recorded")
@@ -311,6 +318,29 @@ function checkHypotheses(study: Study, log: IssueLog, stale: readonly StaleProdu
       if (!built) log.add("W-ORPHAN-H", h.id, h.file, d.expects.length === 0 ? "the hypothesis expects no product" : "none of the expected products has been built")
     }
   }
+}
+
+const actor = (value: string | undefined) => value?.trim().toLowerCase() ?? ""
+
+/**
+ * W-SAME-ACTOR (decision D32): the same actor is recorded as the verifier of a source the hypothesis relies on, as the one who froze its rule and as the one who judged the verdict.
+ * It only compares three records. It does not evaluate the verdict (D12) and says nothing about whether it is right.
+ */
+function checkSameActor(study: Study, log: IssueLog, h: Loaded<Hypothesis>): void {
+  const frozenBy = actor(h.data.decision_rule?.frozen_by)
+  const judgedBy = actor(h.data.verdict?.judged_by)
+  if (frozenBy === "" || frozenBy !== judgedBy) return
+  const verified = [...new Set(h.data.basis.map((b) => b.source))].sort().filter((id) => {
+    const record = study.sources.find((s) => s.id === id)?.data.verified
+    return record?.status === "verified" && actor(record.by) === frozenBy
+  })
+  if (verified.length === 0) return
+  log.add(
+    "W-SAME-ACTOR",
+    h.id,
+    h.file,
+    `${h.data.decision_rule?.frozen_by?.trim()} verified the source${verified.length === 1 ? "" : "s"} ${verified.join(", ")}, froze the decision rule and judged the verdict; consider having someone else check one of these steps`,
+  )
 }
 
 /** G5: with dates only, the same day does not count as late. */

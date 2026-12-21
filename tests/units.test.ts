@@ -3,6 +3,7 @@ import { describe, expect, it } from "vite-plus/test"
 import { parseCsv, readTable } from "../src/csv.ts"
 import { canonicalJson, dirSha256, frozenRuleHash, sha256 } from "../src/hash.ts"
 import { extractAnchor, findBareNumber } from "../src/text.ts"
+import { shouldSkipDemo } from "./helpers.ts"
 
 describe("hash", () => {
   it("hashes a known string", () => {
@@ -61,5 +62,14 @@ describe("text", () => {
     expect(extractAnchor(md, "r-1")).toBe("first\n\n### sub\n\nstill first")
     expect(extractAnchor(md, "r-2")).toBe("second")
     expect(extractAnchor(md, "r-3")).toBeUndefined()
+  })
+})
+
+describe("demo requirement", () => {
+  it("skips the demo tests only when the demo is missing and not required", () => {
+    expect(shouldSkipDemo(false, false)).toBe(true)
+    expect(shouldSkipDemo(false, true)).toBe(false)
+    expect(shouldSkipDemo(true, false)).toBe(false)
+    expect(shouldSkipDemo(true, true)).toBe(false)
   })
 })

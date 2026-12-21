@@ -17,14 +17,16 @@ Run `paperflow <command> [study-dir]`. If it is not on `PATH`, run `node <paperf
 | Create a study | `paperflow init <dir> --name <n> --title <t> --purpose <p>` |
 | New object with a fresh ID | `paperflow new source\|hypothesis\|dataset\|rule\|product\|section ...` |
 | Add or remove a reference | `paperflow link <from> <to> [--role ...]`, `paperflow unlink <from> <to>` |
-| Freeze a decision rule | `paperflow freeze H-001 --by llm` |
+| Freeze a decision rule (or freeze it again after a declared change) | `paperflow freeze H-001 --by llm` |
+| Write a dataset manifest (file hashes and `dir_sha256`) | `paperflow manifest D-001` |
+| Fill in the hashes of a product envelope or a source copy | `paperflow seal P-001`, `paperflow seal S-001` |
 | Retire an object | `paperflow retire <id> [--superseded-by <id>]` |
 | Look things up | `paperflow ls`, `get <id>`, `refs <id>`, `used-by <id>`, `trace <id or P-001#key@column>`, `impact <id>` |
 | Where does the study stand | `paperflow status` |
 | Check recorded hashes | `paperflow verify [--offline]` |
 | Overview and graph | `paperflow readme --out-dir <dir>`, `paperflow graph --format svg\|mermaid` |
 
-`new`, `link`, `unlink`, `retire` and `freeze` edit only the field they own and keep comments and layout. Prefer them to hand-editing references. Edit the other fields (titles, statements, rules, definitions) by hand.
+`new`, `link`, `unlink`, `retire` and `freeze` edit only the field they own and keep comments and layout. `manifest` and `seal` only read files and fill in hash fields: they produce no content, and no other tool is needed for hashes. Prefer them to hand-editing references. Edit the other fields (titles, statements, rules, definitions) by hand.
 
 ## The loop you always run
 
@@ -33,7 +35,7 @@ Run `paperflow <command> [study-dir]`. If it is not on `PATH`, run `node <paperf
 3. Read each issue: `code`, `severity`, `id`, `file`, `message`. Fix **errors** until the exit code is `0`. Look up an unfamiliar code in [references/issues.md](references/issues.md).
 4. Read the **warnings** too. A warning is not an error, but each one is either fixed or deliberately accepted and mentioned to the user. Do not silence a warning by deleting the thing it points at.
 
-Never "fix" an issue by loosening the truth: do not invent a quote to pass `E-QUOTE`, do not mark a source `verified` to pass `W-UNVERIFIED`, do not edit a frozen rule without bumping its version, and do not write a number into a report to avoid a cell reference.
+Never "fix" an issue by loosening the truth: do not invent a quote to pass `E-QUOTE`, do not mark a source `verified` to pass `W-UNVERIFIED`, do not edit a frozen rule without bumping its version and adding a `changes` entry for it, and do not write a number into a report to avoid a cell reference.
 
 ## The order of work
 
@@ -44,7 +46,7 @@ Never "fix" an issue by loosening the truth: do not invent a quote to pass `E-QU
 5. **Verdicts**: [judge-hypothesis](judge-hypothesis/SKILL.md).
 6. **Anytime**: [read-status](read-status/SKILL.md) to see what needs attention; [migrate](migrate/SKILL.md) to bring an existing project into this structure.
 
-The folder layout and the fields of every object are in [references/study-layout.md](references/study-layout.md). A small helper for file hashes is in `scripts/hashes.py` (Python 3.11 or later, standard library only); the tool itself does not write hashes into records.
+The folder layout and the fields of every object are in [references/study-layout.md](references/study-layout.md). Hashes are written by `paperflow manifest` and `paperflow seal`; do not compute or type them by hand.
 
 ## Hard rules
 

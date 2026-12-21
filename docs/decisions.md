@@ -2,7 +2,7 @@
 
 Status: 2026-12-20. This records the decisions made so far, the changes to the research structure spec, and the open items. A copy of the draft spec is in [`spec/SPEC.md`](spec/SPEC.md) (v0.1, from `docs/research-structure/` in `aicr-asr-research`). Section numbers below refer to it.
 
-"Decided" means the project owner said so explicitly. "Proposed" means it was suggested but not yet confirmed, and must be confirmed before implementation. "Implemented, to confirm" means the implementation had to fix a detail the spec leaves open and the project owner has not confirmed it yet. No section is in this state now: sections 3.5 to 3.8 and the layout of the Skills in section 4 were all confirmed by the project owner.
+"Decided" means the project owner said so explicitly. "Proposed" means it was suggested but not yet confirmed, and must be confirmed before implementation. "Implemented, to confirm" means the implementation had to fix a detail the spec leaves open and the project owner has not confirmed it yet. Sections 3.5 to 3.8 and the layout of the Skills in section 4 were all confirmed by the project owner. D29 to D34 and section 3.9 came from the review follow-ups, which the project owner approved (including the change of V6 in D30); the details that section 3.9 lists as "to confirm" are still open.
 
 ## 1. Scope
 
@@ -37,7 +37,7 @@ Paperflow is a repository made of a TypeScript command-line tool (the CLI) and a
 | D10 | The example is in `paperflow-demo`; test fixtures are in this repository | The root of `paperflow-demo` is the root of the example study (associativity of addition; expected results in `expected/validate.yaml`), with no `studies/` subdirectory. Test fixtures with deliberate mistakes are in `paperflow/tests/fixtures/` (expected error codes in `tests/fixtures/EXPECTED.yaml`) |
 | D11 | **Cell references use `@` between key and column** (was G1) | `{{cell:P-003#key@column}}`. Multi-part keys are joined with `\|`. A key may not contain `\|`, `@` or `}`. `paperflow-demo` already uses this. The `docs/spec/SPEC.md` copy keeps the old syntax; this document takes precedence |
 | D12 | **The CLI does not compute or judge conclusions** (was §3.3) | The verdict of a hypothesis is judged by an LLM (or a person) and recorded in the hypothesis file in the format in 3.2. The CLI only validates the format, completeness and evidence references. The structured `tests` in `decision_rule` become a record of criteria registered in advance. The CLI does not evaluate them; it only checks that the products they cite exist (`E-RULE-TEST`) |
-| D13 | **Freeze hash plus a `freeze` command** (was G2) | `decision_rule.frozen_sha256` is the SHA-256 of the `decision_rule` content, canonicalised with RFC 8785 (JCS), excluding `frozen_sha256` itself and `frozen_by`. `paperflow freeze H-001` writes it. The validator recomputes it, and reports `E-RULE-FROZEN` when it differs and there is no `version` bump and no `changes` entry |
+| D13 | **Freeze hash plus a `freeze` command** (was G2) | `decision_rule.frozen_sha256` is the SHA-256 of the `decision_rule` content, canonicalised with RFC 8785 (JCS), excluding `frozen_sha256` itself, `frozen_by` and `frozen_version` (D29). `frozen_at` is part of the hash. `paperflow freeze H-001` writes it. The validator recomputes it, and reports `E-RULE-FROZEN` when it differs and there is no `version` bump and no `changes` entry. How a frozen rule may be frozen again is D29 |
 | D14 | **A hypothesis verdict has six values** (was G3) | One more than the five in the spec: `not_supported`, see 3.2. This is a vocabulary for records, not something the CLI computes |
 | D15 | **G4 to G10 are adopted as a whole**, with G4 adjusted because of D12 | See 3.3 |
 | D16 | **`verified` and freezing are open to LLMs** (was Q8) | The spec §14 restriction that models may not mark `verified` or freeze rules is not adopted. Both an LLM and a person may set a source's `verified` and freeze a decision rule, but the actor must be recorded: `verified.by` and `decision_rule.frozen_by` (the value is `llm` or a person's name). `frozen_by` does not take part in the D13 hash. A missing actor record is reported as `E-BY-MISSING`. A source without a `verified` record still gets `W-UNVERIFIED` |
@@ -53,6 +53,12 @@ Paperflow is a repository made of a TypeScript command-line tool (the CLI) and a
 | D26 | **Command-line parsing uses `commander`** (was Q3) | Chosen by the project owner. About 207 KB unpacked, no dependencies |
 | D27 | **The command-line contract in 3.1 is confirmed** | `--json` output for Skills and CI, the exit codes, `registry.json` as a cache outside git, and `verify --offline`. `registry.json` is at `.paperflow/registry.json`, and `.paperflow/` is ignored by git |
 | D28 | **A web source may be link-only** (was Q8) | A web source needs `url` and `accessed`; without either it is `E-SRC-WEB`. With no stored copy (`copy`) it is allowed, but reports `W-SRC-LINK-ONLY`. `E-QUOTE` is skipped for it, and it cannot be `verified` (`E-VERIFIED`), even by a person. This replaces the spec rule that a web source must have a snapshot |
+| D29 | **A frozen rule can be frozen again only with a declared change** (closes a loophole found in review) | Before this, editing a frozen `decision_rule` and running `freeze` again made `E-RULE-FROZEN` disappear without a version bump, kept the old `frozen_at` (so `W-RULE-LATE` could never fire) and silently overwrote `frozen_by`. Now `freeze` records `frozen_version` next to `frozen_sha256` (it does not take part in the D13 hash, like `frozen_by`). When a hash already exists and the content changed, `freeze` exits 1 unless `decision_rule.version` is higher than `frozen_version` and `changes` has an entry with `version: <the new version>`. On success it writes `frozen_at` (an RFC 3339 timestamp in local time with its UTC offset, G5) so that `W-RULE-LATE` can fire. With unchanged content it refuses to change `frozen_by` (exit 1). See 3.9 |
+| D30 | **A rule hash covers only `version`, `params` and `definitions`** (changes V6; approved by the owner) | The hash a product records for a rule, and that staleness compares, is the SHA-256 of the canonical JSON (RFC 8785, the same helper as D13) of `{definitions, params, version}`; a missing `params` or `definitions` counts as `{}`. `cites` and `changes` and every other field are excluded. Before this, adding a citation (`link <rule> <source>`) made every product `W-STALE` and every verdict `W-EVIDENCE-PARTIAL`. An envelope hash written with the old whole-file scheme is not accepted silently: see 3.9 |
+| D31 | **`paperflow manifest` and `paperflow seal`** (realises G10) | `manifest <dataset-id>` writes the manifest of a dataset (files under `raw/` and `derived/`, their SHA-256 and sizes, and `dir_sha256` as `validate` expects). `seal <id>` fills in hash fields only: `outputs[].sha256`, `inputs[].sha256` and `rules[].sha256` of a product envelope (D30 scheme), and, for a source ID, `copy.sha256` and `copy.text_sha256`. Both read files and write hashes; they produce no content and invent no field (D2). Both support `--json` and are idempotent and deterministic. They replace `skills/paperflow/scripts/hashes.py`, so the Skills no longer need Python |
+| D32 | **`W-SAME-ACTOR`** | One warning for a hypothesis when the same actor is recorded as `verified.by` of a source in its `basis`, as `decision_rule.frozen_by` and as `verdict.judged_by`. It only compares the three records and never evaluates a verdict (D12). See 3.9 |
+| D33 | **The demo is a mandatory acceptance target in CI** | With `PAPERFLOW_REQUIRE_DEMO=1` the tests that use `paperflow-demo` fail when the demo is missing instead of skipping; the workflow of this repository sets it. Without the variable they still skip locally. `paperflow-demo` has its own workflow that builds the CLI and compares `validate`, `graph --check` and `readme --check` with `expected/` |
+| D34 | **Small fixes from the review** | `verify` counts only the hashes that were compared and matched. Dates the CLI writes (`accessed`, a new rule's first `changes` entry) are the **local** calendar date, and tests build their dates from local components so they do not depend on the time zone. `editYaml`, `manifest` and `seal` write atomically (a temporary file in the same folder, then a rename), as the registry already did |
 
 ## 3. Specification details
 
@@ -104,7 +110,7 @@ What the CLI checks:
 | G7 | The CLI cannot recompute `code.sha256` and `params` in a product envelope | They are declared information. Only their format is checked, and they are not used to decide staleness |
 | G8 | A data source has no suitable `role` in references | Add `data_source` |
 | G9 | What counts as a "bare number" for `E-NUMBER` | Arabic digits in prose. Headings, IDs, code spans and `{{literal: ...}}` are exempt. Numerals written as words are not checked |
-| G10 | Who writes the product envelope | The producer. An optional `paperflow seal P-003` may be added later; it only reads the output files and fills in the hash fields, and produces no content |
+| G10 | Who writes the product envelope | The producer. `paperflow seal P-003` (D31) only reads the output files, datasets and rules and fills in the hash fields, and produces no content |
 
 ### 3.3a Changes to the source error codes (D28)
 
@@ -137,10 +143,10 @@ These are details the spec and the decisions above leave open. They were fixed w
 | --- | --- | --- |
 | V1 | What "in use" means for `W-UNVERIFIED` | A source is "in use" when a hypothesis `basis` or a `{{cite:...}}` in report text relies on it. A source only listed in a dataset's `method.cites` or a rule's `cites` does not warn. `valid-minimal` and the demo both need this reading |
 | V2 | `W-SRC-LINK-ONLY` | Only for `type: web` sources without a stored copy. Other source types without a copy do not warn, but still cannot be `verified` (`E-VERIFIED`) |
-| V3 | `E-RULE-FROZEN` without version history | The CLI has no previous version to compare with. It reports the error when the recomputed hash differs from `frozen_sha256`, when a registered hypothesis has no `frozen_sha256`, or when a frozen rule has no `changes` entry. Bumping `version`, adding a `changes` entry and running `freeze` makes the hash match again |
+| V3 | `E-RULE-FROZEN` without version history (extended by D29) | The CLI has no git history to compare with, so `validate` reports the error when the recomputed hash differs from `frozen_sha256`, when a registered hypothesis has no `frozen_sha256`, when a frozen rule has no `changes` entry, or when `frozen_version` differs from the rule's `version` while the hash matches (it was edited by hand). The last frozen version is recorded as `frozen_version`, so `freeze` can enforce the rest: a changed rule is frozen again only with a higher `version` and a `changes` entry with that `version` (D29). Merely running `freeze` no longer makes the error go away |
 | V4 | `E-HASH-OUT` (new code) | A product output file is missing, or its SHA-256 differs from the one recorded in `product.json`. A stale product is a different thing (`W-STALE`): its inputs or rules changed, not its outputs |
 | V5 | `E-VERDICT` also covers a missing `judged_by` | The format in 3.2 lists it. `E-BY-MISSING` stays for `verified.by` and `frozen_by` (D16) |
-| V6 | What makes a product stale | An input hash in `product.json` differs from the `dir_sha256` of that dataset's manifest; a rule file's version or hash differs from the one recorded; a rule declared as `name@version` in `products.yaml` is at another version; the inputs declared in `products.yaml` differ from the ones in `product.json`. Parameters and code hashes are not used (G7) |
+| V6 | What makes a product stale (rule hash narrowed by D30) | An input hash in `product.json` differs from the `dir_sha256` of that dataset's manifest; a rule's `version` differs from the one recorded; the rule hash (D30: `version`, `params`, `definitions` only) differs from the one recorded; a rule declared as `name@version` in `products.yaml` is at another version; the inputs declared in `products.yaml` differ from the ones in `product.json`. The `cites` and `changes` of a rule, the product `params` and the code hashes are not used (G7). The first version of V6 hashed the whole rule file |
 | V7 | `E-LIMITS` | An empty `limits` is an error only when a report section uses the product, as in the spec |
 | V8 | `W-ORPHAN-H` | The hypothesis expects no product, or none of them has a `product.json` yet |
 | V9 | Files in external storage | If `raw.storage` is `external` and a file listed in a manifest is not on this machine, `validate` does not report it. The other hash checks still run |
@@ -171,7 +177,7 @@ Fixed while implementing `readme` and `graph`. The layout rules of the SVG were 
 | Q-c | `trace` | Everything the object relies on, directly or not, by number of references. A hypothesis relies on its sources, data and the products that are evidence for it; a product on its data and rules; a section on what it uses and answers. A product is also traced to the hypotheses it tests. The target may be a cell reference `P-001#key@column`, which also prints the value read from the data table (read only, nothing is computed) |
 | Q-d | `impact` | The reverse of the dependencies above: everything that relies on the object. A change to a rule reaches the datasets and products that use it, the hypotheses they support and the report sections that answer them |
 | Q-e | Exit codes | An ID or cell that does not exist, or an unknown `--kind`, is a usage error (2). A folder that is not a study is 1. `status` exits 1 when `validate` would |
-| Q-f | `status` | Recorded verdicts, stale products, and the warnings about objects that need attention (stale, orphaned, unused, unverified, link-only, no verdict, partial evidence, late rule). It computes no verdict |
+| Q-f | `status` | Recorded verdicts, stale products, and the warnings about objects that need attention (stale, orphaned, unused, unverified, link-only, no verdict, partial evidence, late rule, same actor). It computes no verdict |
 
 ### 3.8 Editing commands (confirmed)
 
@@ -184,11 +190,43 @@ Two points were decided by the project owner: `link` and `unlink` edit only the 
 | E-c | YAML editing | Files are edited with the `yaml` document API, which keeps comments and layout. `unlink` after `link` restores the file byte for byte |
 | E-d | Products after `link` | Linking a product changes its declared lineage only. A product that has been built becomes stale until the producer rebuilds it, and `link` prints a note saying so. A product with no envelope yet gets no note |
 | E-e | `retire` | Sets `lifecycle: retired` on a hypothesis and `status: retired` on every other object, adding the marker when it is missing. `--superseded-by` must name an object of the same kind. Nothing is deleted and no new warning code is added. Retired products and sections are skipped by `W-ORPHAN-P` and `W-UNUSED-SECTION`. The command lists the objects that still refer to the retired one (`stillUsedBy`) |
-| E-f | `freeze` | Requires `--by`. Writes `frozen_sha256` after `frozen_at`, and `frozen_by` after it. Freezing a draft makes it registered with `registered_at` equal to `frozen_at`. A hypothesis that is already frozen with the same hash is left unchanged |
+| E-f | `freeze` (extended by D29) | Requires `--by`. Writes `frozen_sha256` after `frozen_at`, `frozen_by` after it and `frozen_version` after that. Freezing a draft makes it registered with `registered_at` equal to `frozen_at`. A rule already frozen with the same content is left unchanged; `freeze` then only fills in a missing `frozen_by` or `frozen_version`, and exits 1 when `--by` differs from the recorded `frozen_by`. A changed rule is refused (exit 1) without a higher `version` and a `changes` entry for it, and otherwise gets a new `frozen_at` |
 | E-g | `init` | Creates `STUDY.yaml`, an empty `products/products.yaml`, the three `presentation/` files, `.gitkeep` files and a `.gitignore` containing `.paperflow/`. An existing study is exit code 1 |
 | E-h | `new` and IDs | The next ID is the highest one ever used plus one, counting loaded objects and folder or file names, so a retired ID is never reused. Report sections are `R-1`, `R-2` (not padded), the other kinds are padded to three digits. A new dataset gets an empty manifest. A new product gets a registry entry only, no envelope, because the producer writes it |
-| E-i | `verify` | Runs only the hash checks (`E-HASH-DATA`, `E-HASH-SRC`, `E-HASH-OUT`). A file kept in external storage and missing locally is an error, or is reported as not checked with `--offline` |
-| E-j | Exit codes | An unknown ID or an impossible link is 2. `verify` exits 1 when a hash differs |
+| E-i | `verify` | Runs only the hash checks (`E-HASH-DATA`, `E-HASH-SRC`, `E-HASH-OUT`). A file kept in external storage and missing locally is an error, or is reported as not checked with `--offline`. `checked` counts only hashes that were compared and matched (D34) |
+| E-j | Exit codes | An unknown ID or an impossible link is 2. `verify` exits 1 when a hash differs. `freeze`, `manifest` and `seal` exit 1 when they refuse (see D29, D31) |
+
+### 3.9 Review follow-ups (implemented; the points marked "to confirm" need the owner)
+
+**Freezing again (D29).**
+
+| # | Detail | Fixed as |
+| --- | --- | --- |
+| F-a | What "a `changes` entry for it" means | A hypothesis `changes` entry has an optional `version`. A re-freeze needs an entry whose `version` equals the new `decision_rule.version`. The first entry of a rule needs none. (To confirm: the spec's `changes` entries had no version field) |
+| F-b | Rules frozen before `frozen_version` existed | If the content is unchanged, `freeze` backfills `frozen_version` from `version` (the hash covers `version`, so it is known). If the content has changed, the last frozen version is unknown and `freeze` refuses until the frozen content is restored and `freeze` has recorded it. (To confirm: strict, no guessing) |
+| F-c | Timestamp | A re-freeze writes `frozen_at` as an RFC 3339 timestamp in local time with the UTC offset, for example `2026-12-20T09:03:22-05:00`, so its first ten characters are the local date that G5 compares. It is written into the hypothesis file and is not printed by the text output. It is the only value the CLI writes that depends on the clock; the first freeze keeps the `frozen_at` the author wrote |
+| F-d | `frozen_at` and the hash | `frozen_at` stays inside the D13 hash, so a changed date is itself a change of the rule. After a re-freeze the hash is computed over the new `frozen_at` |
+| F-e | `frozen_by` | `freeze --by X` on an unchanged rule frozen by `Y` exits 1. A legitimate re-freeze (changed content, higher version, `changes` entry) records the new `--by`. A missing `frozen_by` is filled in |
+
+**The rule hash (D30).** The scheme replaces the whole-file hash, so envelopes written before it hold a hash that no longer matches. `validate` recognises that case: the recorded hash equals the SHA-256 of the unchanged rule file. It reports `W-STALE` once per product with the message "the recorded hash uses the old whole-file hash scheme; run `paperflow seal <ID>`". It never accepts the old hash silently, and nothing is migrated automatically; `paperflow seal` records the new hash and the warning is gone. If the rule file also changed, the old hash cannot be told apart from any other mismatch and the normal message "changed without a version bump" is given. `paperflow-demo` and the fixtures were re-sealed with the new scheme.
+
+**`manifest` and `seal` (D31).**
+
+| # | Detail | Fixed as |
+| --- | --- | --- |
+| S-a | `manifest` content | Files under `raw/` and `derived/` (also nested), sorted by path, each with `path`, `sha256` and `bytes`; `schema_version` is `1.0`. Other files of the dataset folder (`dataset.yaml`, `method.md`, `runs.csv`) are not listed. The output of the old Python script was byte-identical, and so is this one for the five demo datasets |
+| S-b | External storage | A dataset with `raw.storage: external` whose manifest lists files that are not on this machine is not rewritten (exit 1), so files are never silently dropped |
+| S-c | `seal` on a product | Reads `products/<ID>/product.json` as plain JSON (not through the schema, so a missing `sha256` can be added), sets `inputs[].sha256` to the `dir_sha256` of the dataset's manifest, `rules[].sha256` to the D30 hash and `outputs[].sha256` to the SHA-256 of the file. Nothing is written when anything is wrong: a missing dataset, manifest, rule or output file, an output path outside the product folder, or a recorded rule `version` that is not the rule's current version (the producer must rebuild first). The envelope is rewritten as JSON with two-space indentation only when a hash changes |
+| S-d | `seal` on a source (to confirm) | `seal S-001` fills in `copy.sha256` and `copy.text_sha256` of a stored copy. The spec text for G10 names only products, but the Skills have no other way to hash stored copies without a second tool, so the same command covers them. It edits the YAML in place and keeps comments |
+
+**`W-SAME-ACTOR` (D32).**
+
+| # | Detail | Fixed as |
+| --- | --- | --- |
+| A-a | Which sources count | Sources in the `basis` of the hypothesis whose `verified.status` is `verified` and whose `verified.by` is set. (To confirm: a `stale` or `unverified` record does not count as verifying) |
+| A-b | How actors are compared | After trimming spaces and ignoring case. `llm` and `LLM` are the same actor; `llm` and `llm-draft` are not |
+| A-c | When it applies | `decision_rule.frozen_by` and `verdict.judged_by` must both be recorded and equal the verifier of at least one such source. One warning per hypothesis, naming the sources. Missing records are reported by their own codes (`E-BY-MISSING`, `E-VERDICT`), not here |
+| A-d | In the demo | The three demo sources are not verified, so the demo does not trigger it and `expected/validate.yaml` is unchanged |
 
 ## 4. Skills
 
@@ -209,9 +247,8 @@ The Skills live in `skills/paperflow/`, which follows the layout of `hpc-operato
 | `read-status/` | `status`, `ls`, `get`, `refs`, `used-by`, `trace`, `impact`, `readme`, `graph`, `verify` |
 | `migrate/` | Bring an existing project in without backdating or inventing anything |
 | `references/study-layout.md`, `references/issues.md` | Fields of every object; cause and fix for every issue code |
-| `scripts/hashes.py` | `sha256` and `manifest`: the hash arithmetic the CLI does not do (Python 3.11 or later, standard library). The manifest it writes for `paperflow-demo/data/D-001` is byte-identical to the one in the demo |
 
-Skills do not name a CLI version (D25). `tests/skills.test.ts` checks that every Skill has a valid front matter, that its links resolve, that it is in English and that every `paperflow <command>` it mentions exists. It also replays the acceptance of step 7: a study built from an empty folder by the commands and edits the Skills describe, which must give no errors and no warnings.
+Skills do not name a CLI version (D25). `tests/skills.test.ts` checks that every Skill has a valid front matter, that its links resolve, that it is in English and that every `paperflow <command>` it mentions exists. It also checks that no Skill needs Python, and replays the acceptance of step 7: a study built from an empty folder by the commands and edits the Skills describe (hashes come from `paperflow manifest` and `paperflow seal`), which must give no errors and no warnings. The replay always runs: it no longer depends on `python3`.
 
 One rule changed while doing the acceptance run: `W-ORPHAN-D` no longer fires for a dataset that a hypothesis lists in `data_needs`, because `serves` and `data_needs` are two ends of the same relation and `link` writes only one end (3.8, E-a).
 
@@ -243,6 +280,8 @@ Adjusted from spec §15. Each step is accepted against the example in `paperflow
 | 5 (done) | Query commands: `get`, `ls`, `refs`, `used-by`, `trace`, `impact`, plus `status`, `readme` and `graph` | A number in the report can be traced to its product, data, rule, hypothesis and references. The output of `readme` and `graph` (`README.md`, `graph.mmd`, and the overview diagram from `graph --format svg`) is byte-identical to `expected/` and `products/P-002/overview.svg` in `paperflow-demo` |
 | 6 (done) | `link`/`unlink`, `new`, `init`, `retire`, `freeze`, `verify` | `validate` still passes after changing a reference |
 | 7 (done) | Skills | Using the Skills, build from scratch in an empty directory a small study that passes `validate` |
+
+| 8 (done) | Review follow-ups: D29 (re-freeze), D30 (rule hash), D31 (`manifest`, `seal`, no Python), D32 (`W-SAME-ACTOR`), D33 (mandatory demo in CI), D34 (small fixes) | `pnpm check`, `pnpm typecheck`, `pnpm test` and `pnpm build` pass with `PAPERFLOW_REQUIRE_DEMO=1` and the demo next to this repository, nothing skipped; `validate`, `graph --check` and `readme --check` against `paperflow-demo` match `expected/` |
 
 `valid-minimal` must keep passing at every step.
 

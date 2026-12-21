@@ -45,3 +45,7 @@ w-evidence-partial:
 w-stale-rule-changed:
   errors: []
   warnings: [W-STALE]
+w-same-actor:
+  errors: []
+  warnings: [W-SAME-ACTOR]
+  note: "the same actor (llm) verified the source the hypothesis relies on, froze its decision rule and judged the verdict. The check only compares the three records"

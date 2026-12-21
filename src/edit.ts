@@ -1,7 +1,8 @@
-import { readFileSync, writeFileSync } from "node:fs"
+import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { isMap, isSeq, parseDocument, type Document, type YAMLMap } from "yaml"
 
+import { writeAtomic } from "./fs.ts"
 import type { Kind, Study } from "./study.ts"
 
 export type Path = (string | number)[]
@@ -17,14 +18,14 @@ export interface Location {
 const PRODUCTS = "products/products.yaml"
 const REPORT = "presentation/report.yaml"
 
-/** Reads a YAML file as a document that keeps comments and layout, lets `change` edit it and writes it back. Nothing is written when `change` returns false. */
+/** Reads a YAML file as a document that keeps comments and layout, lets `change` edit it and writes it back. Nothing is written when `change` returns false. The file is replaced atomically (a temporary file in the same directory, then a rename). */
 export function editYaml<T>(root: string, file: string, change: (doc: Document) => T | false): T | false {
   const path = join(root, file)
   const doc = parseDocument(readFileSync(path, "utf8"))
   if (doc.errors.length > 0) throw new Error(`${file}: ${doc.errors[0]!.message}`)
   const result = change(doc)
   if (result === false) return false
-  writeFileSync(path, doc.toString({ lineWidth: 0, flowCollectionPadding: false }))
+  writeAtomic(path, doc.toString({ lineWidth: 0, flowCollectionPadding: false }))
   return result
 }
 

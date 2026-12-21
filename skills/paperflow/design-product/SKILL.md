@@ -13,7 +13,7 @@ Paperflow does not build products. You build them with whatever tools the study 
 2. Write `method.md` (how the data is collected or derived, so someone else could repeat it) and fill `method.collect`, `method.params`, `collected_at`. Link the references behind the method: `paperflow link D-00N S-00M`.
 3. Put source files in `raw/` (never edited afterwards) and derived files in `derived/`. Describe each derived table in `tables` (`name`, `file`, `key`, `columns` with `name`, `type`, `role`, `unit`).
 4. Link the hypotheses it serves: `paperflow link D-00N H-00K`. If it is derived with a rule, link it: `paperflow link D-00N <rule-name>` (writes `name@version`).
-5. Write the manifest: `python3 <skill folder>/../scripts/hashes.py manifest data/D-00N`. Rerun it after **any** change under `raw/` or `derived/`; the printed value is the `dir_sha256` products record.
+5. Write the manifest: `paperflow manifest D-00N`. It lists every file under `raw/` and `derived/` with its SHA-256 and writes `dir_sha256`. Rerun it after **any** change under `raw/` or `derived/`, then rebuild and re-seal the products that use the dataset.
 
 ## 2. Rule
 
@@ -28,11 +28,11 @@ Paperflow does not build products. You build them with whatever tools the study 
 
 ## 4. Build, then record
 
-Build the output (for a table, `products/P-00J/data.csv` with a header equal to the declared column names). Then write `products/P-00J/product.json` with the fields in `../references/study-layout.md`:
+Build the output (for a table, `products/P-00J/data.csv` with a header equal to the declared column names). Then write `products/P-00J/product.json` with the fields in `../references/study-layout.md`, **leaving every `sha256` empty (`""`)**, and run `paperflow seal P-00J`. It fills in only the hashes:
 
 - `inputs[].sha256` = the `dir_sha256` of each dataset manifest.
-- `rules[].sha256` = SHA-256 of the rule file (`hashes.py sha256 rules/<name>.yaml`), with its `version`.
-- `outputs[]` = `{role, path, sha256}`; a `table`, `stat`, `matrix` or `chart` needs role `data`, a `chart` also `chart`, a `text` product role `text`.
+- `rules[].sha256` = the hash of the rule's `version`, `params` and `definitions` (not of the whole file), next to the `version` you record. `seal` refuses when the recorded `version` is not the rule's current version.
+- `outputs[]` = `{role, path, sha256}`, the SHA-256 of each output file; a `table`, `stat`, `matrix` or `chart` needs role `data`, a `chart` also `chart`, a `text` product role `text`.
 - `status`: `ok`, `partial`, `failed` or `not_computed`. Anything other than `ok` needs a non-empty `status_note` saying why.
 - `built_at`, `code` (script path, commit, hash) and `params` are declared information; paperflow checks their shape only.
 
@@ -40,4 +40,4 @@ If the build failed or is incomplete, record that (`status: failed`, with the re
 
 ## 5. Validate
 
-`paperflow validate --json`. `W-STALE` names why a product no longer matches its data or rule: rebuild it and rewrite the envelope hashes. `paperflow impact D-00N` or `paperflow impact <rule-name>` lists what a change reaches before you make it.
+`paperflow validate --json`. `W-STALE` names why a product no longer matches its data or rule: rebuild it, update the recorded rule `version` if it changed, and run `paperflow seal P-00J` again. Only `version`, `params` and `definitions` of a rule make products stale; adding a citation (`cites`) or a `changes` entry does not. `paperflow impact D-00N` or `paperflow impact <rule-name>` lists what a change reaches before you make it.

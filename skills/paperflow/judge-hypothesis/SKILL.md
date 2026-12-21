@@ -1,6 +1,6 @@
 ---
 name: judge-hypothesis
-description: Judge a hypothesis in a paperflow study and record the verdict (untested, inconclusive, supported, refuted, mixed, not_supported) with its evidence and reasons, by reading the pre-registered decision rule against the product values. Use when evidence for a hypothesis is ready or has changed, the user asks whether a hypothesis is supported, or when validate reports E-VERDICT, W-NO-VERDICT or W-EVIDENCE-PARTIAL.
+description: Judge a hypothesis in a paperflow study and record the verdict (untested, inconclusive, supported, refuted, mixed, not_supported) with its evidence and reasons, by reading the pre-registered decision rule against the product values. Use when evidence for a hypothesis is ready or has changed, the user asks whether a hypothesis is supported, or when validate reports E-VERDICT, W-NO-VERDICT, W-EVIDENCE-PARTIAL or W-SAME-ACTOR.
 ---
 
 # Judge a hypothesis
@@ -39,6 +39,8 @@ verdict:
   evidence: [P-001]         # the products the judgment relies on; required for supported, refuted, mixed and not_supported
   reasons: "One or two sentences: which tests held and what the result does not show."
 ```
+
+Record who you really are in `judged_by`. If the same actor also verified a source the hypothesis relies on and froze its rule, `paperflow validate` reports `W-SAME-ACTOR`. The warning only compares the three records; it does not say the verdict is wrong. Ask a person or a separate review to check one of the three steps and record that actor, or leave the warning and tell the user.
 
 `reasons` must be honest about limits (a sample finds no counterexample, it does not prove anything). If the rule was frozen after the data (`W-RULE-LATE`), say so here.
 

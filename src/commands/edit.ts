@@ -9,9 +9,10 @@ import { nextId } from "../ids.ts"
 import type { Io } from "../io.ts"
 import { BASIS_ROLES } from "../schema.ts"
 import { loadStudy, registeredObjects, type Study } from "../study.ts"
+import { localDate, localTimestamp } from "../time.ts"
 import { validateStudy } from "../validate.ts"
 
-const today = () => new Date().toISOString().slice(0, 10)
+const today = localDate
 const json = (io: Io, value: unknown) => io.out(`${JSON.stringify(value, null, 2)}\n`)
 
 export interface EditOptions {
@@ -36,7 +37,11 @@ const usage = (io: Io, message: string): ExitCode => {
 
 // ---------------------------------------------------------------- freeze
 
-/** Freezes the decision rule of a hypothesis: writes `frozen_sha256` (decision D13) and `frozen_by` (decision D16). */
+/**
+ * Freezes the decision rule of a hypothesis: writes `frozen_sha256` (decision D13), `frozen_by` (D16) and `frozen_version` (D29).
+ * A rule that already has a hash is only frozen again when its content changed together with a higher `version` and a `changes` entry for that version;
+ * then `frozen_at` is set to the time of the new freeze. With unchanged content, `frozen_by` is never overwritten.
+ */
 export function freezeCommand(id: string, dir: string, options: EditOptions, io: Io): ExitCode {
   const by = String(options.by ?? "").trim()
   if (by === "") return usage(io, "--by <llm or a person's name> is required: record who froze the rule")
@@ -46,30 +51,74 @@ export function freezeCommand(id: string, dir: string, options: EditOptions, io:
   if (!h) return usage(io, `there is no hypothesis '${id}' in this study`)
   if (!h.data.decision_rule) return usage(io, `${id} has no decision_rule to freeze`)
 
-  const before = h.data.decision_rule.frozen_sha256
-  const result = editYaml(study.root, h.file, (doc) => {
+  let refusal: string | undefined
+  const refuse = (message: string): false => {
+    refusal = message
+    return false
+  }
+  type Frozen = { hash: string; version: number; at: string; refrozen: boolean }
+
+  const result = editYaml<Frozen>(study.root, h.file, (doc) => {
     const rule = doc.get("decision_rule", true)
     if (!isMap(rule)) throw new Error("decision_rule is not a map")
-    const hash = frozenRuleHash((doc.toJS() as { decision_rule: Record<string, unknown> }).decision_rule)
-    const unchanged = rule.get("frozen_sha256") === hash && rule.get("frozen_by") === by
+    const plain = () => (doc.toJS() as { decision_rule: Record<string, unknown> }).decision_rule
+    const version = rule.get("version") as number
+    const recorded = rule.get("frozen_sha256") as string | undefined
+    const recordedBy = rule.get("frozen_by") as string | undefined
+    const lastVersion = rule.get("frozen_version") as number | undefined
+    let refrozen = false
+    let changed = false
+
+    if (recorded !== undefined) {
+      if (frozenRuleHash(plain()) === recorded) {
+        // Unchanged content: only record what is missing. The actor of an earlier freeze is never overwritten.
+        if (recordedBy !== undefined && recordedBy !== by) {
+          return refuse(
+            `${id} was frozen by ${recordedBy} and its rule is unchanged, so \`frozen_by\` is not changed to ${by}. To record a new freeze, change the rule, bump \`version\`, add a \`changes\` entry for it and freeze again`,
+          )
+        }
+        // The hash covers `version`, so the frozen version is known: a missing or wrong `frozen_version` is corrected to it.
+        changed = recordedBy === undefined || lastVersion !== version
+      } else {
+        // Changed content: a new freeze needs a higher version and a `changes` entry for it (decision D29).
+        const changes = (doc.get("changes") as { toJSON: () => { version?: number }[] } | null)?.toJSON() ?? []
+        if (lastVersion === undefined)
+          return refuse(
+            `the rule of ${id} changed, but \`frozen_version\` is not recorded, so the last frozen version is unknown. Restore the frozen rule and run \`paperflow freeze\` once to record it, then make the change again`,
+          )
+        if (!(version > lastVersion))
+          return refuse(`the rule of ${id} changed, but \`decision_rule.version\` is ${version}, which is not higher than the last frozen version ${lastVersion}. Bump \`version\` first`)
+        if (!changes.some((c) => c.version === version)) return refuse(`the rule of ${id} changed, but \`changes\` has no entry with \`version: ${version}\`. Add one that says what changed and why`)
+        rule.set("frozen_at", localTimestamp())
+        refrozen = true
+        changed = true
+      }
+    } else changed = true
+
+    if (!changed) return false
+    const hash = frozenRuleHash(plain())
     insertAfter(doc, rule, "frozen_at", "frozen_sha256", hash)
     insertAfter(doc, rule, "frozen_sha256", "frozen_by", by)
+    insertAfter(doc, rule, "frozen_by", "frozen_version", version)
     // A draft becomes registered when its rule is frozen; the registration date is the freeze date of the rule, so the result does not depend on today's date.
     if (doc.get("lifecycle") === "draft") {
       doc.set("lifecycle", "registered")
       if (doc.get("registered_at") === undefined) doc.set("registered_at", rule.get("frozen_at"))
     }
-    return unchanged ? false : { hash }
+    return { hash, version, at: String(rule.get("frozen_at")), refrozen }
   })
 
-  const hash = result === false ? before : result.hash
-  const changed = result !== false
-  const refrozen = changed && before !== undefined && before !== hash
-  if (options.json) json(io, { id, frozen_sha256: hash, frozen_by: by, changed, refrozen })
-  else {
-    io.out(changed ? `froze ${id}: ${hash}\n` : `${id} is already frozen with this hash\n`)
-    if (refrozen) io.out("the rule changed since it was frozen: make sure `version` was bumped and `changes` has an entry\n")
+  if (refusal !== undefined) {
+    io.err(`paperflow: ${refusal}\n`)
+    return EXIT.FAILED
   }
+  const frozen = result === false ? undefined : result
+  const rule = h.data.decision_rule
+  const hash = frozen?.hash ?? rule.frozen_sha256
+  const version = frozen?.version ?? rule.version
+  const refrozen = frozen?.refrozen ?? false
+  if (options.json) json(io, { id, frozen_sha256: hash, frozen_by: by, frozen_version: version, frozen_at: frozen?.at ?? rule.frozen_at, changed: frozen !== undefined, refrozen })
+  else io.out(frozen ? `froze ${id} (version ${version}): ${hash}\n` : `${id} is already frozen with this hash\n`)
   return EXIT.OK
 }
 

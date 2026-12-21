@@ -4,7 +4,7 @@ import { join } from "node:path"
 import { describe, expect, it } from "vite-plus/test"
 import { parse } from "yaml"
 
-import { DEMO_DIR, demoAvailable, execOrSkip, validate } from "./helpers.ts"
+import { DEMO_DIR, demoAvailable, execOrSkip, REQUIRE_DEMO, skipDemo, validate } from "./helpers.ts"
 
 interface ExpectedValidate {
   errors: unknown[]
@@ -14,8 +14,15 @@ interface ExpectedValidate {
 const read = (path: string) => readFileSync(join(DEMO_DIR, path), "utf8")
 
 // The demo study is a separate repository (paperflow-demo). Its `expected/` folder is the acceptance target.
-// These tests are skipped when the demo is not next to this repository, and while the commands are not implemented.
-describe.skipIf(!demoAvailable)("paperflow-demo", () => {
+// Locally these tests are skipped when the demo is not next to this repository. CI sets PAPERFLOW_REQUIRE_DEMO=1: a missing demo then fails
+// instead of skipping, so the acceptance target cannot silently go unchecked.
+describe("the demo study as an acceptance target", () => {
+  it("is present when PAPERFLOW_REQUIRE_DEMO=1", () => {
+    if (REQUIRE_DEMO) expect(demoAvailable, `PAPERFLOW_REQUIRE_DEMO=1 but there is no study at ${DEMO_DIR}; check out paperflow-demo next to this repository or set PAPERFLOW_DEMO_DIR`).toBe(true)
+  })
+})
+
+describe.skipIf(skipDemo)("paperflow-demo", () => {
   it("validate reports what expected/validate.yaml records", (ctx) => {
     const expected = parse(read("expected/validate.yaml")) as ExpectedValidate
     const issues = validate(ctx, DEMO_DIR)

@@ -110,7 +110,20 @@ export function impactCommand(id: string, dir: string, options: QueryOptions, io
 }
 
 /** Codes `status` shows beside the verdicts: the objects that need attention. */
-const ATTENTION = ["W-STALE", "W-ORPHAN-P", "W-ORPHAN-D", "W-ORPHAN-S", "W-ORPHAN-H", "W-UNUSED-SECTION", "W-UNVERIFIED", "W-SRC-LINK-ONLY", "W-NO-VERDICT", "W-EVIDENCE-PARTIAL", "W-RULE-LATE"]
+const ATTENTION = [
+  "W-STALE",
+  "W-ORPHAN-P",
+  "W-ORPHAN-D",
+  "W-ORPHAN-S",
+  "W-ORPHAN-H",
+  "W-UNUSED-SECTION",
+  "W-UNVERIFIED",
+  "W-SRC-LINK-ONLY",
+  "W-NO-VERDICT",
+  "W-EVIDENCE-PARTIAL",
+  "W-RULE-LATE",
+  "W-SAME-ACTOR",
+]
 
 export function statusCommand(dir: string, options: QueryOptions, io: Io): ExitCode {
   const result = validateStudy(dir)

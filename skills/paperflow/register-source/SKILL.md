@@ -14,11 +14,11 @@ A source is a reference the study may cite. Registering means: a record, a store
 3. **Store a copy when the license allows it.** Put the original file in `sources/S-00N/` (`original.pdf`, `original.json`, ...) and a plain-text extract `text.txt` next to it. Record them:
 
    ```yaml
-   copy: {file: original.pdf, sha256: "<hash>", text: text.txt, text_sha256: "<hash>"}
+   copy: {file: original.pdf, text: text.txt}
    license_note: "Who owns it, the license, and that text.txt is a derivative extract"
    ```
 
-   Get the hashes with `python3 <skill folder>/../scripts/hashes.py sha256 sources/S-00N/original.pdf sources/S-00N/text.txt`. If you may not store it, leave `copy` out: the source is **link-only** (`W-SRC-LINK-ONLY`), its quotes cannot be checked and it cannot be marked `verified`.
+   Then run `paperflow seal S-00N`: it reads the stored files and writes `sha256` (and `text_sha256`) into `copy`. Run it again after the stored files change. If you may not store it, leave `copy` out: the source is **link-only** (`W-SRC-LINK-ONLY`), its quotes cannot be checked and it cannot be marked `verified`.
 4. **Quotes.** When a hypothesis or rule relies on a passage, copy the passage **verbatim** from `text.txt` into the `quote` of that `basis` entry (see `draft-hypothesis`). `E-QUOTE` fails when the quote is not in the stored text. Never fix a failure by editing the quote to match your claim; if the source does not say it, change the claim.
 5. **The verified record.** Set it from what actually happened:
    - You only collected metadata or skimmed: `verified: {status: unverified, by: llm-draft, date: <today>, method: quote-check}`.
