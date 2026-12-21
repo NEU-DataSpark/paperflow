@@ -7,7 +7,7 @@ import { EXIT } from "../src/exit-codes.ts"
 import { exec, type Issue } from "./helpers.ts"
 
 const SKILLS = resolve(import.meta.dirname, "../skills/paperflow")
-const SUB_SKILLS = ["guide-study", "register-source", "draft-hypothesis", "design-product", "write-section", "judge-hypothesis", "read-status", "migrate"]
+const SUB_SKILLS = ["guide-study", "register-source", "draft-hypothesis", "design-product", "write-section", "judge-hypothesis", "read-status", "migrate", "write-paper", "revise-paper"]
 
 const front = (file: string) => {
   const match = /^---\n([\s\S]*?)\n---\n/.exec(readFileSync(file, "utf8"))

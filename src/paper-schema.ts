@@ -140,7 +140,8 @@ export const ReviewSchema = z
     resolved_in: snapshotVersion.optional(),
   })
   .superRefine((r, ctx) => {
-    if (r.disposition === "declined" && !r.response) ctx.addIssue({ code: "custom", message: "a declined comment needs a response that gives the reason", path: ["response"] })
+    if (r.disposition !== "pending" && !r.response?.trim())
+      ctx.addIssue({ code: "custom", message: `a ${r.disposition} comment needs a response${r.disposition === "declined" ? " that gives the reason" : ""}`, path: ["response"] })
   })
 
 /** snapshots/v1.yaml: the paper as it was when it was submitted. Lists are sorted, so the file is deterministic. */

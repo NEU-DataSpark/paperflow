@@ -6,6 +6,7 @@ import { freezeCommand, initCommand, linkCommand, newCommand, retireCommand, unl
 import { manifestCommand, sealCommand, type SealOptions } from "./commands/seal.ts"
 import { verifyCommand, type VerifyOptions } from "./commands/verify.ts"
 import { getCommand, impactCommand, linksCommand, lsCommand, statusCommand, traceCommand, type QueryOptions } from "./commands/query.ts"
+import { paperExportCommand, paperInitCommand, paperNewCommand, paperSnapshotCommand, paperStatusCommand, paperValidateCommand, type PaperOptions } from "./commands/paper.ts"
 import { validateCommand } from "./commands/validate.ts"
 import { realViewerEnv, viewerCommand, viewerRemoveCommand, viewerStatusCommand, viewerUpdateCommand, type ViewerEnv, type ViewerOptions } from "./commands/viewer.ts"
 import { EXIT, type ExitCode } from "./exit-codes.ts"
@@ -173,6 +174,43 @@ function buildProgram(io: Io, finish: (code: ExitCode) => void, viewerEnv: Viewe
   containerOptions(viewer.command("status").description("Show whether the viewer image is pulled and when it was last pulled")).action((o: ViewerOptions) =>
     finish(viewerStatusCommand(o, io, viewerEnv)),
   )
+
+  // A paper is a separate root (PAPER.yaml) that reads one or more studies. Its commands live under `paper`, so `paperflow validate` keeps meaning a study.
+  const paper = program.command("paper").description("Work on a paper that draws on one or more studies (see docs/use-cases/uc-3-author.md)")
+  const paperRoot = (cmd: Command) => cmd.argument("[paper-dir]", "root of the paper", ".").option("--json", "print the result as JSON")
+  const collect = (value: string, previous: string[] = []) => [...previous, value]
+  paperRoot(paper.command("init").description("Create the folder skeleton of a paper"))
+    .option("--name <name>", "paper name (default: the folder name)")
+    .option("--title <title>", "paper title")
+    .option("--language <code>", "language of the paper", "en")
+    .option("--venue <text>", "where the paper is meant to go (free text)")
+    .option("--study <alias=path>", "a study the paper draws on; repeat for several", collect)
+    .option("--claim <text>", "the main claim of the paper in one sentence")
+    .action((dir: string, o: PaperOptions) => finish(paperInitCommand(dir, o, io)))
+  paperRoot(paper.command("validate").description("Check a paper and its references into the studies")).action((dir: string, o: PaperOptions) => finish(paperValidateCommand(dir, o, io)))
+  paperRoot(paper.command("status").description("Show the scope, sections, review comments and snapshot of a paper")).action((dir: string, o: PaperOptions) => finish(paperStatusCommand(dir, o, io)))
+  paperRoot(paper.command("snapshot").description("Record the hash of every study object and section the paper uses as the next version")).action((dir: string, o: PaperOptions) =>
+    finish(paperSnapshotCommand(dir, o, io)),
+  )
+  paperRoot(paper.command("export").description("Write the index of locations and hashes that a typesetting tool reads"))
+    .option("--out <file>", "write the index to a file instead of standard output")
+    .action((dir: string, o: PaperOptions) => finish(paperExportCommand(dir, o, io)))
+  paper
+    .command("new")
+    .description("Add a section to the outline or a review comment")
+    .argument("<kind>", "section or review")
+    .argument("[paper-dir]", "root of the paper", ".")
+    .option("--title <title>", "section title")
+    .option("--kind <kind>", "section kind: abstract, introduction, related_work, methods, results, discussion, limitations, conclusion, appendix or other", "other")
+    .option("--from <ref>", "take a study's report section as it is, like assoc:R-1 (without it the section has its own text)")
+    .option("--overrides <ref>", "give the section its own text that replaces a study's report section, like assoc:R-2 (records the hash of that section)")
+    .option("--parent <id>", "make the section a subsection of this one, like PS-2")
+    .option("--on <version>", "review: the snapshot the comment is about, like v1")
+    .option("--label <label>", "review: an anonymous label such as R1")
+    .option("--gist <text>", "review: one line on what the comment says")
+    .option("--concern <ref>", "review: an object or section the comment concerns; repeat for several", collect)
+    .option("--json", "print the result as JSON")
+    .action((kind: string, dir: string, o: PaperOptions) => finish(paperNewCommand(kind, dir, o, io)))
 
   return program
 }

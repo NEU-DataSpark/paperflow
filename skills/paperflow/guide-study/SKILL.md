@@ -29,6 +29,8 @@ Find the earliest stage that is not finished (per hypothesis) and work on it.
 | 8. Presentation | The report validates | Run `paperflow validate`, then `paperflow readme --out-dir <dir>`. Tell the person where `README.md` is and list the remaining warnings as facts ([read-status](../read-status/SKILL.md)). Offer to read the study in a browser: give the command `paperflow viewer` (Docker or Podman, a throwaway container) and start it only if they ask ([read-status](../read-status/SKILL.md#viewer)) | The person decides which warnings to accept and whether to publish |
 | 9. Next loop | Every hypothesis has a verdict and the report is shown | Ask: *"What did this result make you want to test next?"* Offer follow-ups that the verdicts suggest (an inconclusive or `mixed` one, a limit that was named, a control). A new idea starts again at stage 1 and may reuse sources and datasets; reuse a rule only if its definitions fit the new question, otherwise create a new one (see `design-product`) | The person chooses whether to start another loop or stop |
 
+A finished study can feed a paper: it is a separate flow with its own root that reads the studies and never changes them, started from [write-paper](../write-paper/SKILL.md). It does not replace stage 9; ask the person whether they want a paper, and which hypotheses it is about, whatever their verdicts.
+
 Use `paperflow status` after every stage: errors first, then stale products, then hypotheses without a verdict, then evidence quality, then orphans.
 
 ## When something earlier changes

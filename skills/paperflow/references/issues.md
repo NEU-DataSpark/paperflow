@@ -41,3 +41,21 @@
 | `W-EVIDENCE-PARTIAL` | A supported or refuted verdict cites a product that is not `ok` or is stale | Rebuild the product, or downgrade the verdict to `inconclusive` |
 | `W-ORPHAN-S`, `-D`, `-P`, `-H` | A source, dataset, product or hypothesis nothing uses (or, for `-H`, with no built expected product) | Link it, or retire it |
 | `W-UNUSED-SECTION` | A report section answers no hypothesis and uses no product | Fill `answers` and `uses`, or retire it |
+
+## Paper issues (`paperflow paper validate --json`)
+
+Same shape as above, with file paths relative to the paper root. A paper also reports `E-SCHEMA`, `E-ID-DUP`, `E-REF`, `E-KEY`, `E-NUMBER` and `W-UNVERIFIED` with the meanings above, applied to its own files and text; references into a study are `alias:ID`.
+
+| Code | Severity | Meaning | Usual action |
+| --- | --- | --- | --- |
+| `E-STUDY` | error | A study named in `PAPER.yaml` is missing, is not a study root, or has validation errors | Fix the path, or fix the errors in that study with `paperflow validate` there |
+| `E-SCOPE-CONFLICT` | error | A hypothesis is listed twice in `scope.yaml`, or is both selected and excluded | Keep one entry |
+| `E-UNTESTED-RESULT` | error | A hypothesis with no verdict (or `untested`) is selected with `role: result` | Judge it in the study, or make it a `limitation` |
+| `E-MATERIAL-DUP` | error | An object has more than one role in `materials.yaml` | Keep one |
+| `W-UNACCOUNTED` | warning | An active hypothesis of a referenced study is neither selected nor excluded | Select it, or exclude it with a reason |
+| `W-UNSORTED` | warning | An object the selected hypotheses reach has no role in `materials.yaml` | Give it a role (`dropped` is a role) |
+| `W-HYPOTHESIS-OMITTED` | warning | A hypothesis selected as a result is answered by no section | Add `answers`, or take the report section that answers it |
+| `W-PRODUCT-NOT-OK` | warning | A product the paper shows is stale, partial, failed or not built. Blocks the export | Rebuild it in the study, or say so in the text |
+| `W-OVERRIDE-SOURCE-CHANGED` | warning | A report section that a paper section replaced has changed since | Read it, follow it or not, then record the new `overrides_sha256` |
+| `W-PAPER-STALE` | warning | A study object the paper used changed since the latest snapshot. Blocks the export | Update the affected sections, then `paperflow paper snapshot` |
+| `W-REVIEW-PENDING` | warning | A review comment has no disposition yet. Blocks the export | Decide and respond ([revise-paper](../revise-paper/SKILL.md)) |

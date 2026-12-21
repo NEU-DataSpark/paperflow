@@ -135,6 +135,11 @@ describe("reviews/V-001.yaml", () => {
     expect(parsed.disposition).toBe("pending")
   })
 
+  it("needs a response once it is no longer pending", () => {
+    expect(ReviewSchema.safeParse({ ...review, disposition: "addressed" }).success).toBe(false)
+    expect(ReviewSchema.safeParse({ ...review, disposition: "addressed", response: "Added P-004." }).success).toBe(true)
+  })
+
   it("needs a reason when declined", () => {
     expect(ReviewSchema.safeParse({ ...review, disposition: "declined" }).success).toBe(false)
     expect(ReviewSchema.safeParse({ ...review, disposition: "declined", response: "Out of scope: the study fixes the sample." }).success).toBe(true)
