@@ -1,0 +1,41 @@
+---
+name: draft-hypothesis
+description: Draft a hypothesis in a paperflow study and its decision rule, link its basis sources, data needs and expected products, and freeze the rule before any data is collected. Use when the user states a question or claim to test, asks to register, pre-register, revise or freeze a hypothesis or its criteria, or when validate reports E-RULE-FROZEN, E-RULE-TEST, E-QUOTE, E-BY-MISSING, W-RULE-LATE, W-NO-COUNTER or W-ORPHAN-H.
+---
+
+# Draft a hypothesis and freeze its rule
+
+A hypothesis is a claim that the data can contradict. Its decision rule says in advance which results would support it and which would refute it. **Freeze the rule before the data is collected**; this is what makes the later verdict honest. Paperflow records and hashes the rule; it never evaluates it.
+
+## Steps
+
+1. `paperflow new hypothesis --title "<short claim>" [--by llm]`. It creates `hypotheses/H-00N.yaml` as a `draft`.
+2. Write `statement` (the claim) and `prediction` (what the data should look like if it is true). One claim per hypothesis. If you cannot imagine data that would refute it, rewrite it.
+3. **Basis.** Register each supporting reference first (`register-source`). Link it: `paperflow link H-00N S-00M --role <role> --locator "<where>" --claim "<what it says>" --quote "<verbatim text>"`. Roles: `motivates`, `defines_method`, `provides_threshold`, `baseline`, `counterexample`, `context`. Include at least one `counterexample` or `baseline` that could contradict the hypothesis, or accept `W-NO-COUNTER` and tell the user.
+4. **Needs.** Create the dataset and product placeholders with `paperflow new dataset` and `paperflow new product --kind <kind>`, then `paperflow link H-00N D-00K` (data needs) and `paperflow link H-00N P-00J` (expected product). Link the report slot with `paperflow link H-00N R-1`. Design the product's columns first (see `design-product`), because the decision rule tests columns.
+5. **Decision rule.** Add to the hypothesis:
+
+   ```yaml
+   decision_rule:
+     version: 1
+     frozen_at: <today>
+     tests:
+       - {id: T1, product: P-001, where: {domain: integer}, field: violations, op: "==", value: 0}
+       - {id: T2, product: P-001, where: {domain: integer}, field: violations, op: ">", value: 0}
+     support_if: {all: [T1]}
+     refute_if: {any: [T2]}
+   changes:
+     - {date: <today>, what: "Created", why: "Frozen before the data was collected"}
+   ```
+
+   `where` selects the row by its key columns; `field` is a column of the product; `op` is one of `not_null`, `>`, `>=`, `<`, `<=`, `==`, `!=`, `in`, `between`. Thresholds that come from a source belong in the test `value` with the source in `basis` (`provides_threshold`). Write sample-size requirements in the rule's tests or in `statement`; paperflow does not evaluate them. Each test refers to a product and column that exist in the declared lineage (`E-RULE-TEST`).
+6. Set `lifecycle: registered` and `registered_at: <today>`, then **freeze**: `paperflow freeze H-00N --by llm` (or a person's name). It writes `frozen_sha256` and `frozen_by`.
+7. `paperflow validate --json`; fix errors. `W-ORPHAN-H` stays until the expected product is built.
+
+## Changing a frozen rule
+
+Never edit a frozen rule silently (`E-RULE-FROZEN`). Bump `decision_rule.version`, add a `changes` entry with `what` and `why`, update `frozen_at`, and run `paperflow freeze` again. If the data already exists, `W-RULE-LATE` will say the rule was frozen after collection; do not backdate `frozen_at`, and mention it in the verdict reasons.
+
+## Retiring
+
+A hypothesis you abandon is retired, not deleted: `paperflow retire H-00N --superseded-by H-00M`. Its ID is never reused.

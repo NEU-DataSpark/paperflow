@@ -194,7 +194,9 @@ function checkDatasets(study: Study, log: IssueLog): void {
       }
       if (dirSha256(manifest.files) !== manifest.dir_sha256) log.add("E-HASH-DATA", dataset.id, manifestRel, "dir_sha256 does not match the file list of the manifest")
     }
-    if (dataset.data.status !== "retired" && dataset.data.serves.length === 0) log.add("W-ORPHAN-D", dataset.id, dataset.file, "the dataset serves no hypothesis")
+    // `serves` here and `data_needs` in a hypothesis declare the same relation from both ends, so either one counts.
+    const needed = study.hypotheses.some((h) => h.data.data_needs.includes(dataset.id))
+    if (dataset.data.status !== "retired" && dataset.data.serves.length === 0 && !needed) log.add("W-ORPHAN-D", dataset.id, dataset.file, "the dataset serves no hypothesis")
   }
 }
 

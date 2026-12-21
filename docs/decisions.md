@@ -2,7 +2,7 @@
 
 Status: 2026-12-20. This records the decisions made so far, the changes to the research structure spec, and the open items. A copy of the draft spec is in [`spec/SPEC.md`](spec/SPEC.md) (v0.1, from `docs/research-structure/` in `aicr-asr-research`). Section numbers below refer to it.
 
-"Decided" means the project owner said so explicitly. "Proposed" means it was suggested but not yet confirmed, and must be confirmed before implementation. "Implemented, to confirm" means the implementation had to fix a detail the spec leaves open and the project owner has not confirmed it yet. Sections 3.6, 3.7 and 3.8 are in this state; section 3.5 was confirmed.
+"Decided" means the project owner said so explicitly. "Proposed" means it was suggested but not yet confirmed, and must be confirmed before implementation. "Implemented, to confirm" means the implementation had to fix a detail the spec leaves open and the project owner has not confirmed it yet. Sections 3.6, 3.7, 3.8 and 4 (Skills) are in this state; section 3.5 was confirmed.
 
 ## 1. Scope
 
@@ -179,7 +179,7 @@ Two points were decided by the project owner: `link` and `unlink` edit only the 
 
 | # | Detail | Fixed as |
 | --- | --- | --- |
-| E-a | Which side is edited | A link is written only on the side that declares it (see the table below). The inverse is never written. A duplicate link is a no-op, and a link to a rule whose version changed updates the version |
+| E-a | Which side is edited | A link is written only on the side that declares it (see the table below). The inverse is never written, so `validate` treats the two ends of a relation as one (for example `W-ORPHAN-D` counts `data_needs` in a hypothesis). A duplicate link is a no-op, and a link to a rule whose version changed updates the version |
 | E-b | Link pairs | hypothesis to source (`basis`, needs `--role`), dataset (`data_needs`), product (`expects`), section (`report_slot`, one value); dataset to hypothesis (`serves`), source (`method.cites`), rule (`derive.rules`, as `name@version`); rule to source (`cites`); product to hypothesis (`tests`), dataset (`inputs`), rule (`rules`); section to hypothesis (`answers`), product (`uses`). Any other pair is a usage error (2) |
 | E-c | YAML editing | Files are edited with the `yaml` document API, which keeps comments and layout. `unlink` after `link` restores the file byte for byte |
 | E-d | Products after `link` | Linking a product changes its declared lineage only. The product becomes stale until the producer rebuilds it, and `link` prints a note saying so |
@@ -194,9 +194,26 @@ Two points were decided by the project owner: `link` and `unlink` edit only the 
 
 Every step of the research chain is iterated by an LLM, so Skills are the main way in. They guide the LLM to produce objects in the agreed structure, run `paperflow validate --json` in a loop and fix the reported issues until it passes.
 
-Draft list of Skills: register a reference (extract the `quote` and run `E-QUOTE`), draft a hypothesis and its decision rule, design a product (`kind`, column roles, `limits`), draft a report section (numbers are written only as references), judge a hypothesis and record it as in 3.2, read the `status` output, and migrate an existing project. They are proposed to be packaged as a Skill Kit and declared in `skillKits` of `.hagicode/project.yaml`. Skills and the CLI are released together, so a Skill does not name a CLI version (D25).
+### Layout (implemented, to confirm)
 
-The `skills/` directory is created once the CLI has commands to call.
+The Skills live in `skills/paperflow/`, which follows the layout of `hpc-operator` in DataSpark-Skills: one parent Skill that routes, and sub-Skills in nested folders, each with its own `SKILL.md`. Shared material is inside the parent folder so that every link stays inside the Skill.
+
+| Path | Content |
+| --- | --- |
+| `skills/paperflow/SKILL.md` | What Paperflow is, the CLI table, the validate loop, the order of work, the hard rules |
+| `register-source/` | Register a reference: stored copy, hashes, verbatim quotes, the `verified` record |
+| `draft-hypothesis/` | Draft a hypothesis and its decision rule, link basis, data and products, freeze before the data |
+| `design-product/` | Datasets and manifests, rules, product lineage, columns, limits, the envelope after the build |
+| `write-section/` | Report text where every number is `{{cell:...}}` and every claim `{{cite:...}}` |
+| `judge-hypothesis/` | Read the frozen rule against the product values and record the verdict (the CLI never judges) |
+| `read-status/` | `status`, `ls`, `get`, `refs`, `used-by`, `trace`, `impact`, `readme`, `graph`, `verify` |
+| `migrate/` | Bring an existing project in without backdating or inventing anything |
+| `references/study-layout.md`, `references/issues.md` | Fields of every object; cause and fix for every issue code |
+| `scripts/hashes.py` | `sha256` and `manifest`: the hash arithmetic the CLI does not do (Python 3.11 or later, standard library). The manifest it writes for `paperflow-demo/data/D-001` is byte-identical to the one in the demo |
+
+Skills do not name a CLI version (D25). `tests/skills.test.ts` checks that every Skill has a valid front matter, that its links resolve, that it is in English and that every `paperflow <command>` it mentions exists. It also replays the acceptance of step 7: a study built from an empty folder by the commands and edits the Skills describe, which must give no errors and no warnings.
+
+One rule changed while doing the acceptance run: `W-ORPHAN-D` no longer fires for a dataset that a hypothesis lists in `data_needs`, because `serves` and `data_needs` are two ends of the same relation and `link` writes only one end (3.8, E-a).
 
 ## 5. Open questions
 
@@ -209,6 +226,7 @@ The `skills/` directory is created once the CLI has commands to call.
 | Q5 | ~~Ownership of the spec copy~~ | Resolved by D23 |
 | Q6 | The other open items in spec §17 | Storage and metadata format are decided (D24). Still open: where the root directory lives, the numbering range, privacy. Language is covered by D19 |
 | Q8 | ~~Link-only sources~~ | Resolved by D28 |
+| Q9 | Binding the Skills to a Skill Kit | The first plan was to declare a Kit in `skillKits` of `.hagicode/project.yaml`. Only built-in Kits load from that declaration; a Kit made from a skill base does not, and an unknown id is written but does nothing. So `.hagicode/project.yaml` is not changed yet. To decide: register `skills/paperflow` as a skill base or ship the Kit with HagiCode |
 | Q7 | Intranet npm mirror | `pnpm install` could not reach the intranet mirror `truenas.local` from the sandbox, so the skeleton's dependencies were installed from public npm. The lockfile contains no mirror address (checked). On a machine that can reach the intranet mirror, `pnpm install --frozen-lockfile` should reproduce it, but this has not been verified |
 
 ## 6. Implementation order
@@ -224,7 +242,7 @@ Adjusted from spec §15. Each step is accepted against the example in `paperflow
 | 4 (validation done) | Hypotheses: freeze hash, `freeze`, verdict record validation. The `freeze` command itself is built in step 6 | The five verdict records in `paperflow-demo` are complete; `e-rule-frozen-changed`, `e-verdict-invalid`, `w-evidence-partial` |
 | 5 (done) | Query commands: `get`, `ls`, `refs`, `used-by`, `trace`, `impact`, plus `status`, `readme` and `graph` | A number in the report can be traced to its product, data, rule, hypothesis and references. The output of `readme` and `graph` (`README.md`, `graph.mmd`, and the overview diagram from `graph --format svg`) is byte-identical to `expected/` and `products/P-002/overview.svg` in `paperflow-demo` |
 | 6 (done) | `link`/`unlink`, `new`, `init`, `retire`, `freeze`, `verify` | `validate` still passes after changing a reference |
-| 7 | Skills | Using the Skills, build from scratch in an empty directory a small study that passes `validate` |
+| 7 (done) | Skills | Using the Skills, build from scratch in an empty directory a small study that passes `validate` |
 
 `valid-minimal` must keep passing at every step.
 

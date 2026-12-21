@@ -1,0 +1,108 @@
+# Study layout and object fields
+
+The root of the study holds `STUDY.yaml`. `paperflow init` creates the skeleton; `paperflow new <kind>` allocates the next ID and writes a template that already passes `validate`.
+
+```
+STUDY.yaml                       name, title, schema_version, language, purpose
+sources/S-001/source.yaml        a reference; optional stored copy next to it
+hypotheses/H-001.yaml            a hypothesis, its decision rule, its verdict
+data/D-001/dataset.yaml          a dataset; method.md, runs.csv, manifest.json, raw/, derived/
+rules/<name>.yaml                a versioned definition set (how things are counted or compared)
+products/products.yaml           declared lineage of every product (who built from what)
+products/P-001/product.json      envelope written by whoever built the product, plus its output files
+presentation/report.yaml         report sections
+presentation/pages.yaml          pages (optional)
+presentation/text.md             report prose, one `## r-1` heading per section
+.paperflow/registry.json         cache written by `validate`; git-ignored
+```
+
+IDs: `S-001`, `H-001`, `D-001`, `P-001` (three or more digits), report sections `R-1`, `R-2`, `R-3.2` (not padded), rules by name.
+
+## Source (`sources/S-001/source.yaml`)
+
+```yaml
+id: S-001
+schema_version: "1.0"
+type: paper            # paper | web | dataset | document | standard | other
+status: active         # active | retired
+csl: {type: article-journal, title: "...", author: [...], issued: {date-parts: [[2020]]}}
+url: "https://..."     # web sources need url and accessed
+accessed: 2026-12-20
+copy:                  # optional stored copy; without it the source is link-only
+  file: original.pdf
+  sha256: "<sha256 of the file>"
+  text: text.txt       # plain text used for quote checks
+  text_sha256: "<sha256 of text.txt>"
+license_note: "..."
+verified: {status: verified, by: llm, date: 2026-12-20, method: quote-check}   # verified | unverified | stale
+tags: []
+```
+
+## Hypothesis (`hypotheses/H-001.yaml`)
+
+```yaml
+id: H-001
+schema_version: "1.0"
+drafted_by: llm
+title: "..."
+statement: "what is claimed"
+prediction: "what the data should show if it is true"
+lifecycle: registered  # draft | registered | retired
+registered_at: 2026-12-20
+basis:                 # why this hypothesis is asked
+  - {source: S-001, role: motivates, locator: "p. 3", claim: "...", quote: "verbatim text from the stored copy"}
+data_needs: [D-001]
+expects: [P-001]
+report_slot: R-1
+decision_rule:
+  version: 1
+  frozen_at: 2026-12-20
+  frozen_sha256: "<written by paperflow freeze>"
+  frozen_by: llm
+  tests:
+    - {id: T1, product: P-001, where: {domain: integer}, field: violations, op: "==", value: 0}
+  support_if: {all: [T1]}
+  refute_if: {any: [T2]}
+changes:
+  - {date: 2026-12-20, what: "Created", why: "Frozen before the data was collected"}
+verdict: {status: supported, judged_by: llm, judged_at: 2026-12-20, evidence: [P-001], reasons: "..."}
+```
+
+Roles in `basis`: `motivates`, `defines_method`, `provides_threshold`, `baseline`, `counterexample`, `context`. Test operators: `not_null`, `>`, `>=`, `<`, `<=`, `==`, `!=`, `in`, `between`.
+
+## Dataset (`data/D-001/dataset.yaml`) and manifest
+
+```yaml
+id: D-001
+schema_version: "1.0"
+title: "..."
+status: active
+serves: [H-001]
+method: {protocol: method.md, cites: [{source: S-001, role: defines_method}], collect: "command or description", params: {seed: 1}}
+runs: runs.csv
+collected_at: 2026-12-20
+raw: {storage: git, readonly: true}      # storage: git | external (external may need uri)
+manifest: manifest.json
+tables:
+  - name: summary
+    file: derived/summary.csv
+    key: [domain]
+    columns: [{name: domain, type: string, role: key}, {name: n, type: int, role: measure}]
+derive: {rules: ["equality@2"], command: "..."}
+```
+
+`manifest.json` lists every file under `raw/` and `derived/` with its SHA-256, and `dir_sha256`: sort the files by path, hash the string made of `path\0file-sha256\n` for each file in that order. Use `scripts/hashes.py manifest data/D-001` to write it.
+
+## Rule (`rules/<name>.yaml`)
+
+`name`, `schema_version`, `version` (integer, starts at 1), `params`, `definitions` (plain-language definitions of what is counted and how things are compared), `cites`, and `changes` (a log entry for every version). A product records the rule's version and the SHA-256 of the file. Changing a rule makes dependent products stale.
+
+## Product
+
+`products/products.yaml` declares lineage: `{id: P-001, kind: table, inputs: [D-001], rules: ["equality@2"], tests: [H-001]}`. `kind` is one of `stat`, `table`, `chart`, `matrix`, `text`, `study-overview`. Whoever builds the product writes `products/P-001/product.json`:
+
+`id`, `schema_version`, `kind`, `title`, `question`, `tests`, `inputs` (`{ref: D-001, sha256: <dir_sha256 of the dataset manifest>}`), `rules` (`{name, version, sha256: <SHA-256 of the rule file>}`), `code` (`{path, commit, sha256}`), `params`, `outputs` (`{role, path, sha256}`; a table needs role `data`), `key`, `columns` (`{name, type, role, unit, format, label}`), `limits` (`{text, severity: info|warn}`), `status` (`ok | partial | failed | not_computed`), `status_note` (required when status is not `ok`), `built_at`, `links`.
+
+## Report (`presentation/report.yaml`) and text
+
+A section: `id`, `title`, `opening` (one-sentence answer), `answers: [H-001]`, `uses: [P-001]`, `blocks` (`{product: P-001, as: table}` or `{text: "text.md#r-1"}`). The text under `## r-1` in `presentation/text.md` may contain `{{cite:S-001}}` and `{{cell:P-001#integer@violations}}` (product, row key, column). Bare Arabic digits in prose are an error (`E-NUMBER`); write a number as a cell reference, or as `{{literal: 2}}` when it is not data.

@@ -1,0 +1,47 @@
+---
+name: judge-hypothesis
+description: Judge a hypothesis in a paperflow study and record the verdict (untested, inconclusive, supported, refuted, mixed, not_supported) with its evidence and reasons, by reading the pre-registered decision rule against the product values. Use when evidence for a hypothesis is ready or has changed, the user asks whether a hypothesis is supported, or when validate reports E-VERDICT, W-NO-VERDICT or W-EVIDENCE-PARTIAL.
+---
+
+# Judge a hypothesis
+
+Paperflow never computes a verdict. **You judge it** by comparing the product values with the decision rule that was frozen in advance, and you record the result and your reasons. The tool then checks that the record is complete and that the evidence exists.
+
+## Before judging
+
+1. `paperflow validate --json` must have no errors. Run `paperflow verify` so you know the recorded hashes hold.
+2. `paperflow get H-00N` shows the hypothesis; `paperflow refs H-00N` its sources, data and products. Read the frozen `decision_rule` as it stands, not as you remember it.
+3. Read the product values the tests name. A product that is `partial`, `failed`, `not_computed` or **stale** (`paperflow status`) is not evidence yet: rebuild it first, or judge `inconclusive`.
+4. Check what each test selects: `paperflow trace P-001#<row>@<column>` prints the cell value and its chain.
+
+## Choose the status
+
+| Status | Use it when |
+| --- | --- |
+| `untested` | There is no evidence yet |
+| `inconclusive` | There is evidence but not enough to judge: a product is missing, stale, failed or partial, or too few samples |
+| `supported` | The values meet `support_if` and not `refute_if` |
+| `refuted` | The values meet `refute_if` and not `support_if` |
+| `mixed` | Both conditions are met. The rule is badly written; tell the user, who must decide |
+| `not_supported` | The evidence is sufficient, but neither condition is met |
+
+Apply the rule exactly as registered: `support_if` / `refute_if` combine test IDs with `all` or `any`. Do not reinterpret a threshold after seeing the data. If the rule turns out to be wrong, do not bend the verdict: record `inconclusive` or `mixed`, explain, and (with the user) revise the rule through a new version (see `draft-hypothesis`).
+
+## Record it
+
+Write into the hypothesis file:
+
+```yaml
+verdict:
+  status: supported
+  judged_by: llm            # llm or a person's name
+  judged_at: <today>
+  evidence: [P-001]         # the products the judgment relies on; required for supported, refuted, mixed and not_supported
+  reasons: "One or two sentences: which tests held and what the result does not show."
+```
+
+`reasons` must be honest about limits (a sample finds no counterexample, it does not prove anything). If the rule was frozen after the data (`W-RULE-LATE`), say so here.
+
+## Validate
+
+`paperflow validate --json`. `E-VERDICT` means a missing field, an unknown status or an evidence ID that is not a product. `W-EVIDENCE-PARTIAL` means a supported or refuted verdict cites a product that is not `ok` or is stale: fix the product or lower the verdict. After a rebuild, products a verdict cites may change; judge again and update `judged_at`.

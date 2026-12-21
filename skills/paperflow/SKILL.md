@@ -1,0 +1,55 @@
+---
+name: paperflow
+description: Build and keep a research study as checkable records with the paperflow command-line tool - sources (references), hypotheses with a decision rule frozen before the data, datasets with hashed manifests, products (tables, statistics, charts) with declared lineage, report sections whose numbers are references to product cells, and a recorded verdict per hypothesis. The tool validates structure, hashes and references and manages links; it never builds products and never judges. Routes to sub-skills for registering a source, drafting a hypothesis and its decision rule, designing a product, writing a report section, judging a hypothesis, reading the study status, and migrating an existing project. Use when the user mentions paperflow, a study folder with STUDY.yaml, a hypothesis or decision rule to register or freeze, registering a reference or a quote check, a data manifest or hashes, a product or its lineage, tracing a number in a report to its data, a verdict, stale products, or "validate the study".
+---
+
+# paperflow
+
+A study is a folder of small files: sources, hypotheses, datasets, rules, products and a report. The `paperflow` command checks that the folder follows the agreed structure and that every reference, hash and quote holds. **It does not build products and does not judge conclusions.** You (the LLM) or a person do the research work; the tool is the constraint gate you run it against.
+
+## The CLI
+
+Run `paperflow <command> [study-dir]`. If it is not on `PATH`, run `node <paperflow repository>/dist/cli.mjs <command>` (build once with `pnpm build`). Every command takes `--json`. Exit codes: `0` ok, `1` validation errors, `2` usage error, `3` internal error. Skills never name a CLI version; if a command or option is missing, run `paperflow --help` and adapt.
+
+| Task | Command |
+| --- | --- |
+| Check everything | `paperflow validate --json` |
+| Create a study | `paperflow init <dir> --name <n> --title <t> --purpose <p>` |
+| New object with a fresh ID | `paperflow new source\|hypothesis\|dataset\|rule\|product\|section ...` |
+| Add or remove a reference | `paperflow link <from> <to> [--role ...]`, `paperflow unlink <from> <to>` |
+| Freeze a decision rule | `paperflow freeze H-001 --by llm` |
+| Retire an object | `paperflow retire <id> [--superseded-by <id>]` |
+| Look things up | `paperflow ls`, `get <id>`, `refs <id>`, `used-by <id>`, `trace <id or P-001#key@column>`, `impact <id>` |
+| Where does the study stand | `paperflow status` |
+| Check recorded hashes | `paperflow verify [--offline]` |
+| Overview and graph | `paperflow readme --out-dir <dir>`, `paperflow graph --format svg\|mermaid` |
+
+`new`, `link`, `unlink`, `retire` and `freeze` edit only the field they own and keep comments and layout. Prefer them to hand-editing references. Edit the other fields (titles, statements, rules, definitions) by hand.
+
+## The loop you always run
+
+1. Make a change (one object at a time).
+2. Run `paperflow validate --json`.
+3. Read each issue: `code`, `severity`, `id`, `file`, `message`. Fix **errors** until the exit code is `0`. Look up an unfamiliar code in [references/issues.md](references/issues.md).
+4. Read the **warnings** too. A warning is not an error, but each one is either fixed or deliberately accepted and mentioned to the user. Do not silence a warning by deleting the thing it points at.
+
+Never "fix" an issue by loosening the truth: do not invent a quote to pass `E-QUOTE`, do not mark a source `verified` to pass `W-UNVERIFIED`, do not edit a frozen rule without bumping its version, and do not write a number into a report to avoid a cell reference.
+
+## The order of work
+
+1. **Sources** first: [register-source](register-source/SKILL.md).
+2. **Hypotheses** next, with a decision rule that is **frozen before the data exists**: [draft-hypothesis](draft-hypothesis/SKILL.md).
+3. **Data and products**: collect or derive data and write its manifest, then design and record products: [design-product](design-product/SKILL.md).
+4. **Report text**: [write-section](write-section/SKILL.md).
+5. **Verdicts**: [judge-hypothesis](judge-hypothesis/SKILL.md).
+6. **Anytime**: [read-status](read-status/SKILL.md) to see what needs attention; [migrate](migrate/SKILL.md) to bring an existing project into this structure.
+
+The folder layout and the fields of every object are in [references/study-layout.md](references/study-layout.md). A small helper for file hashes is in `scripts/hashes.py` (Python 3.11 or later, standard library only); the tool itself does not write hashes into records.
+
+## Hard rules
+
+- The tool never computes a verdict. A verdict is a record written by whoever judged (`judged_by: llm` or a person's name). See [judge-hypothesis](judge-hypothesis/SKILL.md).
+- Always record the actor: `drafted_by`, `verified.by`, `decision_rule.frozen_by`, `verdict.judged_by` take `llm` or a person's name.
+- IDs are never reused. Retire an object instead of deleting it.
+- Everything written into a study is in the study's language (`STUDY.yaml` `language`); the tool's own output is English.
+- Do not put secrets, accounts or personal data into a study.
