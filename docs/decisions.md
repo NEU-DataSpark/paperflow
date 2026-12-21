@@ -2,7 +2,7 @@
 
 Status: 2026-12-20. This records the decisions made so far, the changes to the research structure spec, and the open items. A copy of the draft spec is in [`spec/SPEC.md`](spec/SPEC.md) (v0.1, from `docs/research-structure/` in `aicr-asr-research`). Section numbers below refer to it.
 
-"Decided" means the project owner said so explicitly. "Proposed" means it was suggested but not yet confirmed, and must be confirmed before implementation. "Implemented, to confirm" means the implementation had to fix a detail the spec leaves open and the project owner has not confirmed it yet. Sections 3.6, 3.7, 3.8 and 4 (Skills) are in this state; section 3.5 was confirmed.
+"Decided" means the project owner said so explicitly. "Proposed" means it was suggested but not yet confirmed, and must be confirmed before implementation. "Implemented, to confirm" means the implementation had to fix a detail the spec leaves open and the project owner has not confirmed it yet. No section is in this state now: sections 3.5 to 3.8 and the layout of the Skills in section 4 were all confirmed by the project owner.
 
 ## 1. Scope
 
@@ -146,7 +146,7 @@ These are details the spec and the decisions above leave open. They were fixed w
 | V9 | Files in external storage | If `raw.storage` is `external` and a file listed in a manifest is not on this machine, `validate` does not report it. The other hash checks still run |
 | V10 | The registry | `validate` writes `.paperflow/registry.json` unless `--no-registry` is given. It has no timestamp and the same study gives the same bytes. `.paperflow/` is ignored by git in both repositories |
 
-### 3.6 Overview details fixed by the implementation (implemented, to confirm)
+### 3.6 Overview details fixed by the implementation (confirmed)
 
 Fixed while implementing `readme` and `graph`. The layout rules of the SVG were read from `paperflow-demo/products/P-002/overview.svg` and `expected/`, which the output matches byte for byte. The details below are what that one example does not decide.
 
@@ -162,7 +162,7 @@ Fixed while implementing `readme` and `graph`. The layout rules of the SVG were 
 | O8 | An empty table in the README | Printed as `None.` |
 | O9 | `--check` | `graph --check` compares with `--out`, or else with the image of the `study-overview` product (svg only). `readme --check` compares both files in `--out-dir`. A missing file counts as different. Neither writes anything |
 
-### 3.7 Query commands (implemented, to confirm)
+### 3.7 Query commands (confirmed)
 
 | # | Detail | Fixed as |
 | --- | --- | --- |
@@ -173,7 +173,7 @@ Fixed while implementing `readme` and `graph`. The layout rules of the SVG were 
 | Q-e | Exit codes | An ID or cell that does not exist, or an unknown `--kind`, is a usage error (2). A folder that is not a study is 1. `status` exits 1 when `validate` would |
 | Q-f | `status` | Recorded verdicts, stale products, and the warnings about objects that need attention (stale, orphaned, unused, unverified, link-only, no verdict, partial evidence, late rule). It computes no verdict |
 
-### 3.8 Editing commands (implemented, to confirm)
+### 3.8 Editing commands (confirmed)
 
 Two points were decided by the project owner: `link` and `unlink` edit only the target field and keep everything else (comments, layout) as it is, and an object that has no status marker may get a new `status: retired`.
 
@@ -182,7 +182,7 @@ Two points were decided by the project owner: `link` and `unlink` edit only the 
 | E-a | Which side is edited | A link is written only on the side that declares it (see the table below). The inverse is never written, so `validate` treats the two ends of a relation as one (for example `W-ORPHAN-D` counts `data_needs` in a hypothesis). A duplicate link is a no-op, and a link to a rule whose version changed updates the version |
 | E-b | Link pairs | hypothesis to source (`basis`, needs `--role`), dataset (`data_needs`), product (`expects`), section (`report_slot`, one value); dataset to hypothesis (`serves`), source (`method.cites`), rule (`derive.rules`, as `name@version`); rule to source (`cites`); product to hypothesis (`tests`), dataset (`inputs`), rule (`rules`); section to hypothesis (`answers`), product (`uses`). Any other pair is a usage error (2) |
 | E-c | YAML editing | Files are edited with the `yaml` document API, which keeps comments and layout. `unlink` after `link` restores the file byte for byte |
-| E-d | Products after `link` | Linking a product changes its declared lineage only. The product becomes stale until the producer rebuilds it, and `link` prints a note saying so |
+| E-d | Products after `link` | Linking a product changes its declared lineage only. A product that has been built becomes stale until the producer rebuilds it, and `link` prints a note saying so. A product with no envelope yet gets no note |
 | E-e | `retire` | Sets `lifecycle: retired` on a hypothesis and `status: retired` on every other object, adding the marker when it is missing. `--superseded-by` must name an object of the same kind. Nothing is deleted and no new warning code is added. Retired products and sections are skipped by `W-ORPHAN-P` and `W-UNUSED-SECTION`. The command lists the objects that still refer to the retired one (`stillUsedBy`) |
 | E-f | `freeze` | Requires `--by`. Writes `frozen_sha256` after `frozen_at`, and `frozen_by` after it. Freezing a draft makes it registered with `registered_at` equal to `frozen_at`. A hypothesis that is already frozen with the same hash is left unchanged |
 | E-g | `init` | Creates `STUDY.yaml`, an empty `products/products.yaml`, the three `presentation/` files, `.gitkeep` files and a `.gitignore` containing `.paperflow/`. An existing study is exit code 1 |
@@ -194,7 +194,7 @@ Two points were decided by the project owner: `link` and `unlink` edit only the 
 
 Every step of the research chain is iterated by an LLM, so Skills are the main way in. They guide the LLM to produce objects in the agreed structure, run `paperflow validate --json` in a loop and fix the reported issues until it passes.
 
-### Layout (implemented, to confirm)
+### Layout (confirmed)
 
 The Skills live in `skills/paperflow/`, which follows the layout of `hpc-operator` in DataSpark-Skills: one parent Skill that routes, and sub-Skills in nested folders, each with its own `SKILL.md`. Shared material is inside the parent folder so that every link stays inside the Skill.
 

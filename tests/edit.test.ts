@@ -156,6 +156,14 @@ describe("link and unlink", () => {
     expect(issues(dir).filter((i) => i.code === "W-STALE" && i.id === "P-001")).toHaveLength(1)
     expect(errors(dir)).toEqual([])
   })
+
+  it("says a product must be rebuilt only when it has been built", () => {
+    const dir = copyOf("valid-minimal")
+    exec(["new", "dataset", dir, "--title", "More"])
+    expect(exec(["link", "P-001", "D-002", dir]).out).toContain("must be rebuilt")
+    exec(["new", "product", dir])
+    expect(exec(["link", "P-002", "D-002", dir]).out).not.toContain("must be rebuilt")
+  })
 })
 
 describe("freeze", () => {

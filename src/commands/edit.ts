@@ -332,8 +332,9 @@ export function linkCommand(from: string, to: string, dir: string, options: Edit
 
   if (options.json) json(io, { from, to, status: outcome === false ? "unchanged" : outcome })
   else io.out(outcome === false ? `${from} already refers to ${to}\n` : `${outcome === "updated" ? "updated" : "linked"} ${from} -> ${to}\n`)
-  // The envelope of a product is written by its producer, so a change to the declared lineage makes it stale until the product is rebuilt.
-  if (outcome !== false && resolved.from.kind === "product" && !options.json) io.out(`note: ${from} must be rebuilt; until then validate reports it as stale\n`)
+  // The envelope of a product is written by its producer, so a change to the declared lineage makes a built product stale until it is rebuilt. A product that has no envelope yet needs no note.
+  const built = study.products.find((p) => p.id === from)?.envelope !== undefined
+  if (outcome !== false && resolved.from.kind === "product" && built && !options.json) io.out(`note: ${from} must be rebuilt; until then validate reports it as stale\n`)
   return EXIT.OK
 }
 
