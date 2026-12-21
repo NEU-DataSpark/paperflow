@@ -7,12 +7,13 @@ import { manifestCommand, sealCommand, type SealOptions } from "./commands/seal.
 import { verifyCommand, type VerifyOptions } from "./commands/verify.ts"
 import { getCommand, impactCommand, linksCommand, lsCommand, statusCommand, traceCommand, type QueryOptions } from "./commands/query.ts"
 import { validateCommand } from "./commands/validate.ts"
+import { realViewerEnv, viewerCommand, viewerRemoveCommand, viewerStatusCommand, viewerUpdateCommand, type ViewerEnv, type ViewerOptions } from "./commands/viewer.ts"
 import { EXIT, type ExitCode } from "./exit-codes.ts"
 import { stdIo, type Io } from "./io.ts"
 
 export type { Io } from "./io.ts"
 
-function buildProgram(io: Io, finish: (code: ExitCode) => void): Command {
+function buildProgram(io: Io, finish: (code: ExitCode) => void, viewerEnv: ViewerEnv): Command {
   const program = new Command()
   program
     .name("paperflow")
@@ -22,6 +23,8 @@ function buildProgram(io: Io, finish: (code: ExitCode) => void): Command {
     .configureOutput({ writeOut: io.out, writeErr: io.err })
     .exitOverride()
     .allowExcessArguments(false)
+    // `viewer` and its subcommands take the same options; each must be read by the command it follows.
+    .enablePositionalOptions()
 
   program
     .command("validate")
@@ -152,12 +155,31 @@ function buildProgram(io: Io, finish: (code: ExitCode) => void): Command {
     .option("--json", "print the result as JSON")
     .action((id: string, dir: string, o: EditOptions) => finish(freezeCommand(id, dir, o, io)))
 
+  // `viewer` has a default action (run the viewer) and subcommands that manage the image. A study folder that is named like a subcommand is written ./update.
+  const viewer = program
+    .command("viewer")
+    .description("Show a study in Paperflow Viewer: run the published image in a throwaway Docker or Podman container")
+    .argument("[study-dir]", "root of the study", ".")
+    .option("--port <port>", "port on this machine (the viewer is reachable on localhost only)", "8080")
+    .option("--no-update", "do not refresh a pulled image that is more than a day old")
+  const containerOptions = (cmd: Command) =>
+    cmd
+      .option("--runtime <name>", "docker or podman (default: PAPERFLOW_CONTAINER_RUNTIME, else the first one that works)")
+      .option("--image <ref>", "image to use (default: PAPERFLOW_VIEWER_IMAGE, else ghcr.io/neu-dataspark/paperflow-viewer:edge)")
+      .option("--json", "print the result as JSON")
+  containerOptions(viewer).action((dir: string, o: ViewerOptions) => finish(viewerCommand(dir, o, io, viewerEnv)))
+  containerOptions(viewer.command("update").description("Pull the viewer image now")).action((o: ViewerOptions) => finish(viewerUpdateCommand(o, io, viewerEnv)))
+  containerOptions(viewer.command("remove").description("Delete the pulled viewer image and forget when it was pulled")).action((o: ViewerOptions) => finish(viewerRemoveCommand(o, io, viewerEnv)))
+  containerOptions(viewer.command("status").description("Show whether the viewer image is pulled and when it was last pulled")).action((o: ViewerOptions) =>
+    finish(viewerStatusCommand(o, io, viewerEnv)),
+  )
+
   return program
 }
 
-export function run(argv: readonly string[], io: Io = stdIo): ExitCode {
+export function run(argv: readonly string[], io: Io = stdIo, viewerEnv: ViewerEnv = realViewerEnv): ExitCode {
   let code: ExitCode = EXIT.OK
-  const program = buildProgram(io, (c) => (code = c))
+  const program = buildProgram(io, (c) => (code = c), viewerEnv)
   if (argv.length === 0) {
     io.out(program.helpInformation())
     return EXIT.OK

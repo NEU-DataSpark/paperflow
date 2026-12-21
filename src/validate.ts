@@ -15,14 +15,13 @@ const NEEDS_EVIDENCE = new Set(["supported", "refuted", "mixed", "not_supported"
 /** Verdicts that rely on the products being sound; citing a partial or stale product for them gives W-EVIDENCE-PARTIAL. */
 const RELIES_ON_PRODUCTS = new Set(["supported", "refuted"])
 
-/** Outputs each product kind must have (`study-overview` is the overview the CLI draws itself). */
+/** Outputs each product kind must have. */
 const REQUIRED_OUTPUTS: Record<string, string[]> = {
   stat: ["data"],
   table: ["data"],
   chart: ["data", "chart"],
   matrix: ["data"],
   text: ["text"],
-  "study-overview": ["image"],
 }
 /** Kinds whose rows are addressed by a key. */
 const KEYED_KINDS = new Set(["table", "matrix", "stat"])

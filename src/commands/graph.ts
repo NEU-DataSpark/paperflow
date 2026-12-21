@@ -1,5 +1,5 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
-import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path"
+import { dirname, join, resolve } from "node:path"
 
 import { EXIT, type ExitCode } from "../exit-codes.ts"
 import type { Io } from "../io.ts"
@@ -53,12 +53,11 @@ export function graphCommand(dir: string, options: GraphOptions, io: Io): ExitCo
   const content = format === "svg" ? renderSvg(loaded.model) : renderMermaid(loaded.model)
 
   if (options.check) {
-    // Without --out, the file to check is the image of the study overview product.
-    const target = options.out !== undefined ? resolve(options.out) : loaded.model.overviewImage !== undefined && format === "svg" ? join(loaded.study.root, loaded.model.overviewImage) : undefined
-    if (target === undefined) {
-      io.err("paperflow: --check needs --out <file>, or a study-overview product when the format is svg\n")
+    if (options.out === undefined) {
+      io.err("paperflow: --check needs --out <file>\n")
       return EXIT.USAGE
     }
+    const target = resolve(options.out)
     const same = matches(target, content)
     if (options.json) io.out(`${JSON.stringify({ file: target, ok: same }, null, 2)}\n`)
     else io.out(same ? `ok: ${target} is up to date\n` : `${target} differs from the generated ${format}; run 'paperflow graph' again\n`)
@@ -82,9 +81,7 @@ export function readmeCommand(dir: string, options: ReadmeCommandOptions, io: Io
   const loaded = loadForDrawing(dir, io)
   if (!loaded) return EXIT.FAILED
   const outDir = resolve(options.outDir)
-  const rel = relative(loaded.study.root, outDir)
-  const inside = rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel)
-  const files = renderReadmeFiles(loaded.model, { outDirInStudy: inside ? rel.split(sep).join("/") : undefined })
+  const files = renderReadmeFiles(loaded.model)
 
   const results = Object.entries(files).map(([name, content]) => ({ name, content, path: join(outDir, name), same: matches(join(outDir, name), content) }))
   if (options.check) {

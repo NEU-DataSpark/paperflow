@@ -1,5 +1,3 @@
-import { posix } from "node:path"
-
 import { splitRuleRef } from "./edges.ts"
 import type { Study } from "./study.ts"
 
@@ -69,8 +67,6 @@ export interface Model {
   rules: RuleNode[]
   products: ProductNode[]
   sections: SectionNode[]
-  /** Path of the study overview image relative to the study root, when the study has a `study-overview` product. */
-  overviewImage?: string
 }
 
 const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
@@ -125,9 +121,6 @@ export function buildModel(study: Study): Model {
     }))
     .sort((a, b) => cmp(a.name, b.name))
 
-  const overview = study.products.find((p) => p.envelope?.data.kind === "study-overview")
-  const image = overview?.envelope?.data.outputs.find((o) => o.role === "image")
-
   return {
     name: config?.name ?? "",
     title: config?.title ?? report?.title ?? config?.name ?? "",
@@ -146,6 +139,5 @@ export function buildModel(study: Study): Model {
     rules,
     products,
     sections,
-    overviewImage: overview?.envelope && image ? posix.join(overview.envelope.dir, image.path) : undefined,
   }
 }

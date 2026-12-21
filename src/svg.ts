@@ -1,6 +1,6 @@
 import type { Model } from "./model.ts"
 
-// The study overview diagram, drawn by the CLI itself. Five columns from left to right:
+// The study overview diagram, an opt-in output of `paperflow graph`. The Paperflow Viewer draws its own, so a study does not need to keep this image. Five columns from left to right:
 // sources, hypotheses, datasets, products that test a hypothesis, and the report. The same study always gives the same bytes.
 
 const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
@@ -110,7 +110,7 @@ export function renderSvg(model: Model): string {
   const sources = model.sources
   const hypotheses = model.hypotheses
   const datasets = model.datasets
-  // Only products that test a hypothesis are drawn; a context product (such as this diagram) is not, so the picture does not depend on itself.
+  // Only products that test a hypothesis are drawn; a context product is not.
   const products = model.products.filter((p) => p.tests.length > 0)
 
   // The report column: one card per section, each as tall as a whole number of rows.

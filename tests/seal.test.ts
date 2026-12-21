@@ -85,11 +85,9 @@ describe.skipIf(skipDemo)("manifest on the demo", () => {
   it("seals the product envelope of the demo to what it already has", () => {
     const root = mkdtempSync(join(tmpdir(), "paperflow-seal-demo-"))
     cpSync(DEMO_DIR, root, { recursive: true, filter: (src) => !src.includes(".git") && !src.includes(".paperflow") })
-    for (const id of ["P-001", "P-002"]) {
-      const original = read(root, `products/${id}/product.json`)
-      expect(json(["seal", id, root]).changed, id).toBe(false)
-      expect(read(root, `products/${id}/product.json`)).toBe(original)
-    }
+    const original = read(root, "products/P-001/product.json")
+    expect(json(["seal", "P-001", root]).changed).toBe(false)
+    expect(read(root, "products/P-001/product.json")).toBe(original)
   })
 })
 

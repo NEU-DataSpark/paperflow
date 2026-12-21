@@ -42,10 +42,4 @@ describe.skipIf(skipDemo)("paperflow-demo", () => {
     expect(readFileSync(join(outDir, "README.md"), "utf8")).toBe(read("expected/README.md"))
     expect(readFileSync(join(outDir, "graph.mmd"), "utf8")).toBe(read("expected/graph.mmd"))
   })
-
-  it("graph draws products/P-002/overview.svg byte for byte", (ctx) => {
-    const result = execOrSkip(ctx, ["graph", DEMO_DIR, "--format", "svg"])
-    expect(result.exit).toBe(0)
-    expect(result.out).toBe(read("products/P-002/overview.svg"))
-  })
 })

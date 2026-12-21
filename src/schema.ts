@@ -171,7 +171,7 @@ export const RuleSchema = z.looseObject({
   changes: z.array(z.looseObject({ version: z.number().int().optional(), date: date, what: z.string(), why: z.string().optional() })).default([]),
 })
 
-export const PRODUCT_KINDS = ["stat", "table", "chart", "matrix", "text", "study-overview"] as const
+export const PRODUCT_KINDS = ["stat", "table", "chart", "matrix", "text"] as const
 export const PRODUCT_STATUSES = ["ok", "partial", "failed", "not_computed"] as const
 
 export const ProductRegistrySchema = z.looseObject({

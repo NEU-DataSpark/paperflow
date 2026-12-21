@@ -1,11 +1,11 @@
-import { cpSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs"
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { describe, expect, it } from "vite-plus/test"
 
 import { EXIT } from "../src/exit-codes.ts"
 import { textWidth, wrapText } from "../src/svg.ts"
-import { DEMO_DIR, exec, FIXTURES_DIR, skipDemo } from "./helpers.ts"
+import { exec, FIXTURES_DIR } from "./helpers.ts"
 
 const temp = () => mkdtempSync(join(tmpdir(), "paperflow-draw-"))
 const minimal = join(FIXTURES_DIR, "valid-minimal")
@@ -78,7 +78,7 @@ describe("graph command", () => {
     expect(exec(["graph", minimal, "--out", join(temp(), "none.svg"), "--check"]).exit).toBe(EXIT.FAILED)
   })
 
-  it("needs a target for --check when the study has no overview product", () => {
+  it("needs --out for --check, because the study keeps no overview image", () => {
     expect(exec(["graph", minimal, "--check"]).exit).toBe(EXIT.USAGE)
   })
 
@@ -86,12 +86,6 @@ describe("graph command", () => {
     const svg = exec(["graph", minimal]).out
     expect(svg).toContain(">supported</text>")
     expect(svg.match(/RECORDED VERDICT/g)).toHaveLength(1)
-  })
-})
-
-describe.skipIf(skipDemo)("graph --check on the demo", () => {
-  it("finds the overview product up to date", () => {
-    expect(exec(["graph", DEMO_DIR, "--check"]).exit).toBe(EXIT.OK)
   })
 })
 
@@ -110,23 +104,5 @@ describe("readme command", () => {
     expect(checked.exit).toBe(EXIT.FAILED)
     expect(JSON.parse(checked.out).files.map((f: { ok: boolean }) => f.ok)).toEqual([false, true])
     expect(readFileSync(join(out, "README.md"), "utf8")).toBe("edited by hand\n")
-  })
-
-  it("leaves out the picture when the study has no overview product", () => {
-    const out = temp()
-    exec(["readme", minimal, "--out-dir", out])
-    const text = readFileSync(join(out, "README.md"), "utf8")
-    expect(text).not.toContain("![")
-    expect(text).not.toContain("The picture above")
-    expect(text).toContain("## Report sections")
-  })
-})
-
-describe.skipIf(skipDemo)("readme command on the demo", () => {
-  it("links the image relative to an output folder inside the study", () => {
-    const root = temp()
-    cpSync(DEMO_DIR, root, { recursive: true, filter: (src) => !src.includes(".git") && !src.includes(".paperflow") })
-    exec(["readme", root, "--out-dir", join(root, "docs/overview")])
-    expect(readFileSync(join(root, "docs/overview/README.md"), "utf8")).toContain("(../../products/P-002/overview.svg)")
   })
 })
