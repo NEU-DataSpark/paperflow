@@ -1,7 +1,9 @@
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
+import { createHash } from "node:crypto"
 import { describe, expect, it } from "vite-plus/test"
+import { parse, stringify } from "yaml"
 
 import { EXIT } from "../src/exit-codes.ts"
 import { exec, type Issue } from "./helpers.ts"
@@ -61,14 +63,29 @@ describe("skills", () => {
   })
 })
 
-describe("a study built from nothing by following the skills", () => {
-  const pf = (...argv: string[]) => {
-    const result = exec(argv)
-    expect(result.exit, `${argv.join(" ")}\n${result.out}${result.err}`).toBe(EXIT.OK)
+/** A hash of the names and contents of every file under a folder. */
+function treeHash(dir: string): string {
+  const hash = createHash("sha256")
+  const walk = (current: string) => {
+    for (const entry of readdirSync(current, { withFileTypes: true }).toSorted((a, b) => a.name.localeCompare(b.name))) {
+      const path = join(current, entry.name)
+      if (entry.isDirectory()) walk(path)
+      else hash.update(`${path.slice(dir.length)}\0`).update(readFileSync(path))
+    }
   }
+  walk(dir)
+  return hash.digest("hex")
+}
 
-  it("passes validate with no errors and no warnings", () => {
-    const dir = join(mkdtempSync(join(tmpdir(), "paperflow-skills-")), "commute")
+const pf = (...argv: string[]) => {
+  const result = exec(argv)
+  expect(result.exit, `${argv.join(" ")}\n${result.out}${result.err}`).toBe(EXIT.OK)
+}
+
+/** Builds the study "commute" the way the study Skills say, and returns its folder. */
+function buildCommuteStudy(root = mkdtempSync(join(tmpdir(), "paperflow-skills-"))): string {
+  {
+    const dir = join(root, "commute")
     const at = (file: string) => join(dir, file)
     const edit = (file: string, change: (text: string) => string) => writeFileSync(at(file), change(readFileSync(at(file), "utf8")))
 
@@ -187,9 +204,154 @@ describe("a study built from nothing by following the skills", () => {
       "verdict:\n  status: supported\n  judged_by: A. Reviewer\n  judged_at: 2026-12-21\n  evidence: [P-001]\n  reasons: T1 holds and T2 does not. This is not a proof.\n",
     )
 
+    return dir
+  }
+}
+
+describe("a study built from nothing by following the skills", () => {
+  it("passes validate with no errors and no warnings", () => {
+    const dir = buildCommuteStudy()
     const issues = JSON.parse(exec(["validate", dir, "--json", "--no-registry"]).out).issues as Issue[]
     expect(issues).toEqual([])
     expect(exec(["verify", dir]).exit).toBe(EXIT.OK)
     expect(exec(["trace", "P-001#integer@violations", dir]).out).toContain("S-001")
+  })
+})
+
+describe("a paper built from that study by following write-paper and revise-paper", () => {
+  const paperIssues = (paper: string) => JSON.parse(exec(["paper", "validate", paper, "--json"]).out).issues as Issue[]
+  const codes = (paper: string) => paperIssues(paper).map((i) => i.code)
+
+  /** Replaces a YAML file by changing its parsed form, so the test does not depend on how a command laid the file out. */
+  const change = (file: string, edit: (value: any) => void) => {
+    const value = parse(readFileSync(file, "utf8"))
+    edit(value)
+    writeFileSync(file, stringify(value, { lineWidth: 0 }))
+  }
+
+  it("goes from init to an export index, through a review comment and a change in the study, with no issue left", () => {
+    const study = buildCommuteStudy()
+    const paper = join(dirname(study), "paper")
+    const at = (file: string) => join(paper, file)
+
+    // write-paper, step 1: create the paper
+    pf("paper", "init", paper, "--name", "commute-paper", "--claim", "Integer multiplication is commutative as far as a sample can show.", "--study", "commute=../commute")
+    expect(codes(paper)).toContain("W-UNACCOUNTED")
+
+    // step 2: scope. The one hypothesis is a result.
+    change(at("scope.yaml"), (v) => {
+      v.selected = [{ ref: "commute:H-001", role: "result" }]
+    })
+    expect(codes(paper)).not.toContain("W-UNACCOUNTED")
+
+    // step 3: inventory and sort. `paper status` counts what has no role; validate names each object.
+    expect(exec(["paper", "status", paper]).out).toMatch(/without a role/)
+    const unsorted = paperIssues(paper).filter((i) => i.code === "W-UNSORTED")
+    expect(unsorted.map((i) => i.id)).toEqual(expect.arrayContaining(["commute:H-001", "commute:P-001", "commute:Q-001", "commute:R-1", "commute:S-001"]))
+    const roleOf = (ref: string) => (/:H-/.test(ref) ? "claim" : /:S-/.test(ref) ? "background" : /:(Q|exact)/.test(ref) ? "method" : "evidence")
+    change(at("materials.yaml"), (v) => {
+      v.items = unsorted.map((i) => ({ ref: i.id, role: roleOf(i.id) }))
+    })
+    expect(codes(paper)).not.toContain("W-UNSORTED")
+
+    // step 4: outline. An introduction and a discussion of its own text, results taken from the study, an abstract that replaces the report text.
+    pf("paper", "new", "section", paper, "--title", "Introduction", "--kind", "introduction")
+    pf("paper", "new", "section", paper, "--title", "Results", "--kind", "results", "--from", "commute:R-1")
+    pf("paper", "new", "section", paper, "--title", "Abstract", "--kind", "abstract", "--overrides", "commute:R-1")
+    pf("paper", "new", "section", paper, "--title", "Discussion", "--kind", "discussion")
+    change(at("outline.yaml"), (v) => {
+      const section = (id: string) => v.sections.find((s: { id: string }) => s.id === id)
+      section("PS-1").uses = ["commute:S-001"]
+      section("PS-4").answers = ["commute:H-001"]
+      section("PS-4").uses = ["commute:P-001"]
+    })
+    expect(readFileSync(at("text.md"), "utf8")).toMatch(/## ps-1[\s\S]*## ps-3[\s\S]*## ps-4/)
+
+    // step 5: own text. Numbers are cell references, sources are cite references.
+    writeFileSync(
+      at("text.md"),
+      [
+        "## ps-1",
+        "",
+        "Multiplication of integers is said to be commutative ({{cite:commute:S-001}}).",
+        "",
+        "## ps-3",
+        "",
+        "In {{cell:commute:P-001#integer@n}} sampled pairs, {{cell:commute:P-001#integer@violations}} differ in the two orders.",
+        "",
+        "## ps-4",
+        "",
+        "The result agrees with the source. A sample does not prove commutativity.",
+        "",
+      ].join("\n"),
+    )
+
+    // A bare number is rejected (step 5), and a cell that does not exist is an error (step 7).
+    appendFileSync(at("text.md"), "\nThere were 7 pairs.\n")
+    expect(codes(paper)).toContain("E-NUMBER")
+    writeFileSync(at("text.md"), readFileSync(at("text.md"), "utf8").replace("\nThere were 7 pairs.\n", ""))
+    expect(codes(paper)).not.toContain("E-NUMBER")
+
+    // step 7: check. Nothing is left.
+    expect(paperIssues(paper)).toEqual([])
+
+    // step 9 refuses without a snapshot; step 8 takes it; then the export works.
+    expect(exec(["paper", "export", paper]).exit).toBe(EXIT.FAILED)
+    pf("paper", "snapshot", paper)
+    expect(existsSync(at("snapshots/v1.yaml"))).toBe(true)
+    const indexFile = join(dirname(paper), "index.json")
+    pf("paper", "export", paper, "--out", indexFile)
+    const index = JSON.parse(readFileSync(indexFile, "utf8")) as { paper: { snapshot: string }; sections: { id: string; overrides?: string; content: { type: string } }[] }
+    expect(index.paper.snapshot).toBe("v1")
+    expect(index.sections.map((s) => [s.id, s.content.type])).toEqual([
+      ["PS-1", "own"],
+      ["PS-2", "report"],
+      ["PS-3", "own"],
+      ["PS-4", "own"],
+    ])
+
+    expect(index.sections.find((x) => x.id === "PS-3")?.overrides).toBe("commute:R-1")
+
+    // revise-paper: a comment is recorded, blocks the export until it has a response, and the paper is revised
+    pf("paper", "new", "review", paper, "--on", "v1", "--label", "R1", "--gist", "Only two pairs were checked.", "--concern", "commute:P-001", "--concern", "PS-3")
+    expect(codes(paper)).toContain("W-REVIEW-PENDING")
+    expect(exec(["paper", "export", paper]).exit).toBe(EXIT.FAILED)
+    change(at("reviews/V-001.yaml"), (v) => {
+      v.disposition = "declined"
+    })
+    expect(codes(paper)).toContain("E-SCHEMA") // a response is required once it is no longer pending
+    change(at("reviews/V-001.yaml"), (v) => {
+      v.response = "The sample is a demonstration; the text says that it is not a proof."
+      v.responded_by = "A. Author"
+    })
+    expect(codes(paper)).not.toContain("W-REVIEW-PENDING")
+    expect(codes(paper)).not.toContain("E-SCHEMA")
+
+    // The study changes (the Driver's work, in the study). The paper shows what it affects, and the replaced report text is flagged with its new hash.
+    appendFileSync(join(study, "presentation/text.md"), "\nA second paragraph that the paper has not seen.\n")
+    const studyAfterEdit = treeHash(study)
+    const stale = paperIssues(paper)
+    expect(stale.map((i) => i.code)).toEqual(expect.arrayContaining(["W-PAPER-STALE", "W-OVERRIDE-SOURCE-CHANGED"]))
+    expect(stale.find((i) => i.code === "W-PAPER-STALE" && i.id === "commute:R-1")?.message).toContain("PS-2")
+    expect(exec(["paper", "export", paper]).exit).toBe(EXIT.FAILED)
+
+    // The Author reads it, copies the new hash from the message, and takes the next version.
+    const message = stale.find((i) => i.code === "W-OVERRIDE-SOURCE-CHANGED")!.message
+    const hash = /overrides_sha256: ([0-9a-f]{64})/.exec(message)?.[1]
+    expect(hash).toBeDefined()
+    change(at("outline.yaml"), (v) => {
+      v.sections.find((s: { id: string }) => s.id === "PS-3").overrides_sha256 = hash
+    })
+    pf("paper", "snapshot", paper)
+    expect(parse(readFileSync(at("snapshots/v2.yaml"), "utf8")).based_on).toBe("v1")
+    change(at("reviews/V-001.yaml"), (v) => {
+      v.resolved_in = "v2"
+    })
+    expect(paperIssues(paper)).toEqual([])
+    pf("paper", "export", paper, "--out", indexFile)
+    expect((JSON.parse(readFileSync(indexFile, "utf8")) as { paper: { snapshot: string } }).paper.snapshot).toBe("v2")
+
+    // Every paper command since the study's own change left the study as it was. (`paper validate` of the study is read-only: no registry file is written.)
+    expect(treeHash(study)).toBe(studyAfterEdit)
   })
 })

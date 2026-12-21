@@ -121,7 +121,7 @@ The product meets this use case when each statement is true.
 - [ ] Every review comment can be followed to what it changed, and anything added because of one is marked as done after the fact.
 - [ ] A snapshot lets a reader compare two versions of a paper: which used objects and which section texts differ.
 - [ ] All generated output is deterministic, so it can be committed and compared in CI.
-- [ ] No Skill or command names an option or issue code that does not exist, and `tests/skills.test.ts` checks the paper Skills like the others (names, links, language, commands). `tests/paper.test.ts` builds a paper over fixture studies; `paperflow-demo` holds an example paper that must validate.
+- [ ] No Skill or command names an option or issue code that does not exist, and `tests/skills.test.ts` checks the paper Skills like the others (names, links, language, commands) and replays them: it builds the "commute" study, then a paper over it from `paper init` through a review comment and a change in the study to a second snapshot and export, with no issue left. `tests/paper.test.ts` builds a paper over fixture studies; `paperflow-demo` holds an example paper that must validate.
 
 ## Not in the first version
 

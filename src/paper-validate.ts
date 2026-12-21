@@ -144,8 +144,14 @@ export function validatePaper(dir: string): PaperValidation {
 
     if (s.overrides && s.overrides_sha256) {
       const source = resolveRef(paper, s.overrides)
-      if (isResolved(source) && recordHash(source) !== s.overrides_sha256)
-        log.add("W-OVERRIDE-SOURCE-CHANGED", s.id, outlineFile, `${s.overrides} has changed since ${s.id} replaced it; read it and decide whether to follow it, then record the new hash`)
+      const now = isResolved(source) ? recordHash(source) : undefined
+      if (now !== undefined && now !== s.overrides_sha256)
+        log.add(
+          "W-OVERRIDE-SOURCE-CHANGED",
+          s.id,
+          outlineFile,
+          `${s.overrides} has changed since ${s.id} replaced it; read it and decide whether to follow it, then record its new hash as overrides_sha256: ${now}`,
+        )
     }
   }
 
