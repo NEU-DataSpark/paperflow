@@ -24,7 +24,8 @@
 | `E-KEY` | The `key` is missing, not in `columns`, not unique, or a key value contains `\|`, `@` or `}`; also a `{{cell:...}}` row or column that does not exist | Fix the key or the cell reference |
 | `E-NUMBER` | A bare number in report text | Replace with `{{cell:P-001#key@column}}`, or `{{literal: 2}}` for a number that is not data |
 | `E-RULE-FROZEN` | A registered hypothesis has no frozen hash, or its frozen rule changed without a `version` bump and a `changes` entry | New hypothesis: `paperflow freeze`. Changed rule: bump `decision_rule.version` above `frozen_version`, add a `changes` entry with `version: <new version>` and the reason, run `paperflow freeze` again (it refuses without both). A `frozen_version` that does not match the frozen rule is also this error: restore it, do not edit it by hand |
-| `E-RULE-TEST` | A decision-rule test refers to a missing product, column or test ID, or a test ID is duplicated | Fix the test; the product must declare that column |
+| `E-RULE-TEST` | A decision-rule test refers to a missing product, column or test ID, a test ID is duplicated, a test belongs to a question that is not in `decision_rule.questions`, the product does not answer that question, or `decision_rule.questions` differs from the active questions of the hypothesis | Fix the test; the product must declare that column and answer the question. To add or drop a question after freezing, bump the rule `version`, add a `changes` entry and freeze again |
+| `E-DERIVE-CYCLE` | A dataset is derived from itself through `derived_from` | Remove the link that closes the loop (`paperflow unlink`) |
 | `E-VERDICT` | Verdict status unknown, `reasons` or `judged_by` empty, evidence missing or not a product | See `judge-hypothesis` |
 
 ## Warnings
@@ -39,7 +40,11 @@
 | `W-SAME-ACTOR` | The same actor is recorded as `verified.by` of a source the hypothesis relies on, as `decision_rule.frozen_by` and as `verdict.judged_by`. It only compares records; it does not say the verdict is wrong | Have a different actor (another person, or a separate review) check at least one of the three steps, record that actor, or accept the warning and say so to the user |
 | `W-NO-VERDICT` | A frozen rule but no verdict yet | Judge when evidence exists |
 | `W-EVIDENCE-PARTIAL` | A supported or refuted verdict cites a product that is not `ok` or is stale | Rebuild the product, or downgrade the verdict to `inconclusive` |
-| `W-ORPHAN-S`, `-D`, `-P`, `-H` | A source, dataset, product or hypothesis nothing uses (or, for `-H`, with no built expected product) | Link it, or retire it |
+| `W-ORPHAN-S`, `-D`, `-P`, `-H` | A source, dataset, product or hypothesis nothing uses (for a dataset: no question needs it and no dataset is derived from it; for `-H`: no built expected product) | Link it, or retire it |
+| `W-NO-QUESTION` | A hypothesis is not split into any question | Split it with the person: `draft-questions` |
+| `W-Q-NO-DATA` | A question needs no dataset | Link the dataset it will be answered from: `paperflow link Q-00N D-00K` |
+| `W-Q-NO-PRODUCT` | No product answers a question | Plan or link the product: `paperflow link P-00J Q-00N` |
+| `W-Q-NO-TEST` | A question is in the decision rule but no test belongs to it | Add a test for it (bump the rule `version` if frozen), or retire the question |
 | `W-UNUSED-SECTION` | A report section answers no hypothesis and uses no product | Fill `answers` and `uses`, or retire it |
 
 ## Paper issues (`paperflow paper validate --json`)

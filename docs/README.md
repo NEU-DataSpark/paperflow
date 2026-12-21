@@ -18,12 +18,13 @@ The two roles meet at the same files. What the driver writes is what the reader 
 
 - **Paperflow checks, it does not decide.** The CLI validates structure, hashes and references, manages links and generates overviews. It never builds a product and never computes or judges a verdict. A verdict is a record written by a named actor (`llm` or a person).
 - **Every claim leads back.** A number in the report is a reference to a product cell, a product names its data and rules, a hypothesis names its sources. `paperflow trace` walks that chain.
-- **The rule comes before the data.** A hypothesis carries a decision rule that is frozen before the data exists. Frozen late, or changed, it shows up as a warning.
+- **A hypothesis is split into questions with the people involved.** What a claim needs to be tested (which separate studies, with which data) is a decision the Driver takes together with the LLM, so it is recorded as visible objects, `Q-001`, `Q-002`, ..., between the hypothesis and the data. Each question has its own approach and data; a product may combine the results of several questions.
+- **The rule comes before the data.** A hypothesis carries a decision rule that is frozen before the data exists; it lists the questions and has tests on each of them, so freezing it freezes the split. Frozen late, or changed, it shows up as a warning.
 - **Warnings are part of the result.** A study with zero errors and some warnings is a normal state. Each warning is either fixed or accepted and stated.
 
 ## The worked example
 
-The examples use the sibling repository `paperflow-demo`: a small simulated study, `associativity`, that asks whether addition is associative in four number systems, with a 64-bit floating-point control that is expected to be refuted. The mathematical answers are known; the study exists to show the record chain. Command output quoted in the use cases was produced by the current CLI against that study, with the paperflow repository and `paperflow-demo` side by side:
+The examples use the sibling repository `paperflow-demo`: a small simulated study, `associativity`, that asks whether addition is associative in four number systems, with a 64-bit floating-point control. The control hypothesis is split into two questions that are studied separately on the same triples (how often the two addition orders differ, and how large the differences are); their results are put side by side in one product. The mathematical answers are known; the study exists to show the record chain. Command output quoted in the use cases was produced by the current CLI against that study, with the paperflow repository and `paperflow-demo` side by side:
 
 ```sh
 cd paperflow-demo

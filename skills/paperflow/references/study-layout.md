@@ -6,6 +6,7 @@ The root of the study holds `STUDY.yaml`. `paperflow init` creates the skeleton;
 STUDY.yaml                       name, title, schema_version, language, purpose
 sources/S-001/source.yaml        a reference; optional stored copy next to it
 hypotheses/H-001.yaml            a hypothesis, its decision rule, its verdict
+questions/Q-001.yaml             one question a hypothesis is split into, and the data it needs
 data/D-001/dataset.yaml          a dataset; method.md, runs.csv, manifest.json, raw/, derived/
 rules/<name>.yaml                a versioned definition set (how things are counted or compared)
 products/products.yaml           declared lineage of every product (who built from what)
@@ -15,7 +16,7 @@ presentation/text.md             report prose, one `## r-1` heading per section
 .paperflow/registry.json         cache written by `validate`; git-ignored
 ```
 
-IDs: `S-001`, `H-001`, `D-001`, `P-001` (three or more digits), report sections `R-1`, `R-2`, `R-3.2` (not padded), rules by name.
+IDs: `S-001`, `H-001`, `Q-001`, `D-001`, `P-001` (three or more digits), report sections `R-1`, `R-2`, `R-3.2` (not padded), rules by name.
 
 ## Source (`sources/S-001/source.yaml`)
 
@@ -50,7 +51,6 @@ lifecycle: registered  # draft | registered | retired
 registered_at: 2026-12-20
 basis:                 # why this hypothesis is asked
   - {source: S-001, role: motivates, locator: "p. 3", claim: "...", quote: "verbatim text from the stored copy"}
-data_needs: [D-001]
 expects: [P-001]
 report_slot: R-1
 decision_rule:
@@ -59,8 +59,9 @@ decision_rule:
   frozen_sha256: "<written by paperflow freeze>"
   frozen_by: llm
   frozen_version: 1               # written by paperflow freeze: the version that was frozen
+  questions: [Q-001]              # every active question of the hypothesis; freezing the rule freezes the split
   tests:
-    - {id: T1, product: P-001, where: {domain: integer}, field: violations, op: "==", value: 0}
+    - {id: T1, question: Q-001, product: P-001, where: {domain: integer}, field: violations, op: "==", value: 0}
   support_if: {all: [T1]}
   refute_if: {any: [T2]}
 changes:
@@ -70,6 +71,22 @@ verdict: {status: supported, judged_by: llm, judged_at: 2026-12-20, evidence: [P
 
 Roles in `basis`: `motivates`, `defines_method`, `provides_threshold`, `baseline`, `counterexample`, `context`. Test operators: `not_null`, `>`, `>=`, `<`, `<=`, `==`, `!=`, `in`, `between`.
 
+## Question (`questions/Q-001.yaml`)
+
+```yaml
+id: Q-001
+schema_version: "1.0"
+drafted_by: llm
+title: "Cost of compression"                 # short, shown in diagrams
+question: "How long do compression and concatenation take compared with the audio length?"
+hypothesis: H-001                            # the hypothesis it belongs to (exactly one)
+approach: "Time each step on the same recordings and report the time per audio hour."   # how it will be studied, as agreed with the person
+status: active                               # active | retired (retired questions may carry superseded_by)
+data_needs: [D-001]                          # datasets that answer it
+```
+
+A hypothesis is split into questions that can be studied separately. Several questions may draw on the same raw material through datasets that are `derived_from` a common one. A product answers one or more questions (`answers`), and the decision rule has tests on each question.
+
 ## Dataset (`data/D-001/dataset.yaml`) and manifest
 
 ```yaml
@@ -77,7 +94,7 @@ id: D-001
 schema_version: "1.0"
 title: "..."
 status: active
-serves: [H-001]
+derived_from: []                         # datasets this one is derived from (shared raw material)
 method: {protocol: method.md, cites: [{source: S-001, role: defines_method}], collect: "command or description", params: {seed: 1}}
 runs: runs.csv
 collected_at: 2026-12-20
@@ -99,9 +116,9 @@ derive: {rules: ["equality@2"], command: "..."}
 
 ## Product
 
-`products/products.yaml` declares lineage: `{id: P-001, kind: table, inputs: [D-001], rules: ["equality@2"], tests: [H-001]}`. `kind` is one of `stat`, `table`, `chart`, `matrix`, `text`. Whoever builds the product writes `products/P-001/product.json`:
+`products/products.yaml` declares lineage: `{id: P-001, kind: table, inputs: [D-001], rules: ["equality@2"], answers: [Q-001], tests: [H-001]}`. `kind` is one of `stat`, `table`, `chart`, `matrix`, `text`. Whoever builds the product writes `products/P-001/product.json`:
 
-`id`, `schema_version`, `kind`, `title`, `question`, `tests`, `inputs` (`{ref: D-001, sha256: <dir_sha256 of the dataset manifest>}`), `rules` (`{name, version, sha256: <hash of the rule's version, params and definitions>}`), `code` (`{path, commit, sha256}`), `params`, `outputs` (`{role, path, sha256}`; a table needs role `data`), `key`, `columns` (`{name, type, role, unit, format, label}`), `limits` (`{text, severity: info|warn}`), `status` (`ok | partial | failed | not_computed`), `status_note` (required when status is not `ok`), `built_at`, `links`. Write the envelope with empty `sha256` values and run `paperflow seal P-001`: it fills in `inputs[].sha256`, `rules[].sha256` and `outputs[].sha256` and nothing else.
+`id`, `schema_version`, `kind`, `title`, `question` (what this product asks, in words), `answers` (the question IDs it answers), `tests`, `inputs` (`{ref: D-001, sha256: <dir_sha256 of the dataset manifest>}`), `rules` (`{name, version, sha256: <hash of the rule's version, params and definitions>}`), `code` (`{path, commit, sha256}`), `params`, `outputs` (`{role, path, sha256}`; a table needs role `data`), `key`, `columns` (`{name, type, role, unit, format, label}`), `limits` (`{text, severity: info|warn}`), `status` (`ok | partial | failed | not_computed`), `status_note` (required when status is not `ok`), `built_at`, `links`. Write the envelope with empty `sha256` values and run `paperflow seal P-001`: it fills in `inputs[].sha256`, `rules[].sha256` and `outputs[].sha256` and nothing else.
 
 ## Report (`presentation/report.yaml`) and text
 

@@ -25,7 +25,7 @@ The reader should not have to browse the folder tree. Seven places carry the who
 
 ## Main flow
 
-1. **Get the overview.** Open the generated `README.md` (written by `paperflow readme`) or, better, a viewer such as Paperflow Viewer (`paperflow viewer` runs it in a throwaway Docker or Podman container, deleted when the Reader stops it), which draws the lineage diagram from the records and keeps nothing in the study. The diagram reads left to right: sources, hypotheses coloured by their recorded verdict, data, products, result.
+1. **Get the overview.** Open the generated `README.md` (written by `paperflow readme`) or, better, a viewer such as Paperflow Viewer (`paperflow viewer` runs it in a throwaway Docker or Podman container, deleted when the Reader stops it), which draws the lineage diagram from the records and keeps nothing in the study. The diagram reads left to right: sources, hypotheses coloured by their recorded verdict, the questions each hypothesis is split into, data, products, result.
 2. **Ask for the state.** Run `paperflow status`. The reader sees the recorded verdicts first, then stale products, then what needs attention:
 
    ```
@@ -86,6 +86,6 @@ The product meets this use case when each statement is true for the demo study a
 
 These are real differences between what this use case expects and what the current CLI and demo do. They are listed so they get decided, not hidden.
 
-1. **The generated overview shows verdicts but not their reasons.** The `README.md` table lists the recorded verdict, basis, data and products. The `reasons`, the evidence list, the actor, and warnings are in `status` and the hypothesis file, not in the overview a no-CLI reader opens first.
+1. **The generated overview shows verdicts but not their reasons.** The `README.md` table lists the recorded verdict, basis, questions and products. The `reasons`, the evidence list, the actor, and warnings are in `status` and the hypothesis file, not in the overview a no-CLI reader opens first.
 2. **`paperflow get` shows raw YAML.** Step 3 works, but the reader sees the whole file, and there is no focused "one hypothesis, its rule, its evidence and its warnings" view.
 3. **A reader without the CLI cannot re-check hashes.** The study does not say which of its guarantees depend on running the CLI.

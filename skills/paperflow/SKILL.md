@@ -1,11 +1,11 @@
 ---
 name: paperflow
-description: Build and keep a research study as checkable records with the paperflow command-line tool - sources (references), hypotheses with a decision rule frozen before the data, datasets with hashed manifests, products (tables, statistics, charts) with declared lineage, report sections whose numbers are references to product cells, and a recorded verdict per hypothesis. The tool validates structure, hashes and references and manages links; it never builds products and never judges. Starts from the guide-study sub-skill, which finds the current stage of the study and leads the person through the cycle (hypothesis, sources, frozen rule, data, products, verdict, report, presentation, next hypothesis). Routes to sub-skills for registering a source, drafting a hypothesis and its decision rule, designing a product, writing a report section, judging a hypothesis, reading the study status, and migrating an existing project, and (after the study) writing a paper from one or more studies and revising it after review. Use when the user mentions paperflow, a study folder with STUDY.yaml, a hypothesis or decision rule to register or freeze, registering a reference or a quote check, a data manifest or hashes, a product or its lineage, tracing a number in a report to its data, a verdict, stale products, reading the study in Paperflow Viewer (`paperflow viewer`), "validate the study", "what next", or the start of any research work.
+description: Build and keep a research study as checkable records with the paperflow command-line tool - sources (references), hypotheses split into questions, a decision rule frozen before the data, datasets with hashed manifests, products (tables, statistics, charts) with declared lineage, report sections whose numbers are references to product cells, and a recorded verdict per hypothesis. The tool validates structure, hashes and references and manages links; it never builds products and never judges. Starts from the guide-study sub-skill, which finds the current stage of the study and leads the person through the cycle (hypothesis, sources, questions, frozen rule, data, products, verdict, report, presentation, next hypothesis). Routes to sub-skills for registering a source, drafting a hypothesis, splitting it into questions, writing its decision rule, designing a product, writing a report section, judging a hypothesis, reading the study status, and migrating an existing project, and (after the study) writing a paper from one or more studies and revising it after review. Use when the user mentions paperflow, a study folder with STUDY.yaml, a hypothesis or decision rule to register or freeze, registering a reference or a quote check, a data manifest or hashes, a product or its lineage, tracing a number in a report to its data, a verdict, stale products, reading the study in Paperflow Viewer (`paperflow viewer`), "validate the study", "what next", or the start of any research work.
 ---
 
 # paperflow
 
-A study is a folder of small files: sources, hypotheses, datasets, rules, products and a report. The `paperflow` command checks that the folder follows the agreed structure and that every reference, hash and quote holds. **It does not build products and does not judge conclusions.** You (the LLM) or a person do the research work; the tool is the constraint gate you run it against.
+A study is a folder of small files: sources, hypotheses, questions, datasets, rules, products and a report. A hypothesis is split into questions that can be studied separately; each question has its own data; a product answers one or more questions. The `paperflow` command checks that the folder follows the agreed structure and that every reference, hash and quote holds. **It does not build products and does not judge conclusions.** You (the LLM) or a person do the research work; the tool is the constraint gate you run it against.
 
 ## The CLI
 
@@ -15,7 +15,7 @@ Run `paperflow <command> [study-dir]`. If it is not on `PATH`, run `node <paperf
 | --- | --- |
 | Check everything | `paperflow validate --json` |
 | Create a study | `paperflow init <dir> --name <n> --title <t> --purpose <p>` |
-| New object with a fresh ID | `paperflow new source\|hypothesis\|dataset\|rule\|product\|section ...` |
+| New object with a fresh ID | `paperflow new source\|hypothesis\|question\|dataset\|rule\|product\|section ...` |
 | Add or remove a reference | `paperflow link <from> <to> [--role ...]`, `paperflow unlink <from> <to>` |
 | Freeze a decision rule (or freeze it again after a declared change) | `paperflow freeze H-001 --by llm` |
 | Write a dataset manifest (file hashes and `dir_sha256`) | `paperflow manifest D-001` |
@@ -46,12 +46,13 @@ At the start of every session, and whenever a step is finished, follow [guide-st
 ## The order of work
 
 1. **Sources** first: [register-source](register-source/SKILL.md).
-2. **Hypotheses** next, with a decision rule that is **frozen before the data exists**: [draft-hypothesis](draft-hypothesis/SKILL.md).
-3. **Data and products**: collect or derive data and write its manifest, then design and record products: [design-product](design-product/SKILL.md).
-4. **Verdicts**: [judge-hypothesis](judge-hypothesis/SKILL.md).
-5. **Report text** from the recorded verdicts: [write-section](write-section/SKILL.md).
-6. **A paper** from one or more finished studies, as its own root that never changes them: [write-paper](write-paper/SKILL.md), then [revise-paper](revise-paper/SKILL.md) after review. The layout is in [references/paper-layout.md](references/paper-layout.md).
-7. **Anytime**: [read-status](read-status/SKILL.md) to see what needs attention; [migrate](migrate/SKILL.md) to bring an existing project into this structure. A new hypothesis starts the order again.
+2. **Hypotheses** next: [draft-hypothesis](draft-hypothesis/SKILL.md).
+3. **Questions**: split each hypothesis into questions **with the person**, then write the decision rule, which is **frozen before the data exists**: [draft-questions](draft-questions/SKILL.md), then [draft-hypothesis](draft-hypothesis/SKILL.md).
+4. **Data and products**: collect or derive data and write its manifest, then design and record products: [design-product](design-product/SKILL.md).
+5. **Verdicts**: [judge-hypothesis](judge-hypothesis/SKILL.md).
+6. **Report text** from the recorded verdicts: [write-section](write-section/SKILL.md).
+7. **A paper** from one or more finished studies, as its own root that never changes them: [write-paper](write-paper/SKILL.md), then [revise-paper](revise-paper/SKILL.md) after review. The layout is in [references/paper-layout.md](references/paper-layout.md).
+8. **Anytime**: [read-status](read-status/SKILL.md) to see what needs attention; [migrate](migrate/SKILL.md) to bring an existing project into this structure. A new hypothesis starts the order again.
 
 The folder layout and the fields of every object are in [references/study-layout.md](references/study-layout.md). Hashes are written by `paperflow manifest` and `paperflow seal`; do not compute or type them by hand.
 
