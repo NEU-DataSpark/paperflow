@@ -1,0 +1,164 @@
+import { z } from "zod"
+
+import { ALIAS_PATTERN, parseRef, type RefKind } from "./paper-ref.ts"
+import { SUPPORTED_MAJOR } from "./schema.ts"
+
+// Metadata schema of the objects in a paper root (the file that marks it is PAPER.yaml). See docs/use-cases/uc-3-author.md.
+// A paper reads studies and never writes to them. Like a study, it is a folder of small files; unknown fields are kept and ignored,
+// and a file that does not match is reported as E-SCHEMA. Rules that need more than the shape (do the references resolve, is a hypothesis accounted for)
+// belong to the paper validation, not here.
+// Names of files, ID prefixes and vocabularies are provisional until the CLI uses them.
+
+export { SUPPORTED_MAJOR }
+
+const version = z.string().regex(/^\d+\.\d+$/, 'must look like "1.0"')
+const date = z.string().regex(/^\d{4}-\d{2}-\d{2}(T[0-9:.+\-Z]+)?$/, "must be a date (2026-12-20) or an RFC 3339 timestamp")
+const sha = z.string().regex(/^[0-9a-f]{64}$/, "must be a lowercase SHA-256")
+
+/** `PS-1`, `PS-2.1`: paper sections are numbered without padding, like report sections `R-1`, `R-3.2`. */
+export const paperSectionId = z.string().regex(/^PS-\d+(\.\d+)*$/, "must look like PS-1 or PS-2.1")
+/** `V-001`: one review comment. */
+export const reviewId = z.string().regex(/^V-\d{3,}$/, "must look like V-001")
+/** `v1`, `v2`: a snapshot of the paper. */
+export const snapshotVersion = z.string().regex(/^v\d+$/, "must look like v1")
+
+const qualified = (kinds?: RefKind[]) =>
+  z.string().refine(
+    (text) => {
+      const ref = parseRef(text)
+      return ref !== undefined && (kinds === undefined || kinds.includes(ref.kind))
+    },
+    kinds ? `must be alias:ID of a ${kinds.join(" or ")}, like assoc:${kinds[0] === "hypothesis" ? "H-001" : kinds[0] === "section" ? "R-1" : "P-001"}` : "must be alias:ID, like assoc:H-001",
+  )
+
+/** Any object of a study: `assoc:H-001`. */
+export const anyRef = qualified()
+export const hypothesisRef = qualified(["hypothesis"])
+export const reportSectionRef = qualified(["section"])
+
+export const PaperSchema = z.looseObject({
+  name: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_-]*$/),
+  title: z.string().optional(),
+  schema_version: version,
+  language: z.string().optional(),
+  /** Free text: where the paper is meant to go. Paperflow does not read it. */
+  venue: z.string().optional(),
+  /** Alias → path of a study root, relative to this root. The alias is part of every reference to a study object. */
+  studies: z
+    .record(z.string(), z.string().min(1))
+    .refine((m) => Object.keys(m).length > 0, "a paper needs at least one study")
+    .refine((m) => Object.keys(m).every((alias) => ALIAS_PATTERN.test(alias)), "an alias is lowercase letters, digits, - and _, and starts with a letter"),
+})
+
+export const SELECTION_ROLES = ["result", "limitation"] as const
+
+/** scope.yaml: what the paper is about. Every active hypothesis of a referenced study is either selected or excluded with a reason. */
+export const ScopeSchema = z.looseObject({
+  schema_version: version,
+  main_claim: z.string().min(1),
+  decided_by: z.string().optional(),
+  selected: z
+    .array(
+      z.looseObject({
+        ref: hypothesisRef,
+        /** `result`: reported as a finding. `limitation`: only in limitations or future work (an untested hypothesis can only be this). */
+        role: z.enum(SELECTION_ROLES),
+        note: z.string().optional(),
+      }),
+    )
+    .default([]),
+  excluded: z.array(z.looseObject({ ref: hypothesisRef, reason: z.string().min(1) })).default([]),
+})
+
+export const MATERIAL_ROLES = ["claim", "evidence", "background", "method", "limits", "dropped"] as const
+
+/** materials.yaml: the role of each object the paper draws on. The set of objects the paper uses is derived from references, not stored here. */
+export const MaterialsSchema = z.looseObject({
+  schema_version: version,
+  sorted_by: z.string().optional(),
+  items: z.array(z.looseObject({ ref: anyRef, role: z.enum(MATERIAL_ROLES), note: z.string().optional() })).default([]),
+})
+
+export const SECTION_KINDS = ["abstract", "introduction", "related_work", "methods", "results", "discussion", "limitations", "conclusion", "appendix", "other"] as const
+
+const OutlineSection = z
+  .looseObject({
+    id: paperSectionId,
+    title: z.string().min(1),
+    kind: z.enum(SECTION_KINDS),
+    status: z.enum(["active", "retired"]).default("active"),
+    superseded_by: z.string().optional(),
+    /** The hypotheses this section reports. */
+    answers: z.array(hypothesisRef).default([]),
+    /** Study objects the section draws on. */
+    uses: z.array(anyRef).default([]),
+    /** The content is a study's report section, taken as it is. */
+    from: reportSectionRef.optional(),
+    /** The content is this paper's own text: `text.md#ps-3`. */
+    text: z
+      .string()
+      .regex(/^[^#\s]+#[a-z0-9-]+$/, "must look like text.md#ps-3")
+      .optional(),
+    /** The own text replaces a study's report section. Never blocked: it is recorded, with the hash of that section at the time. */
+    overrides: reportSectionRef.optional(),
+    overrides_sha256: sha.optional(),
+  })
+  .superRefine((s, ctx) => {
+    const fail = (message: string, path: string) => ctx.addIssue({ code: "custom", message, path: [path] })
+    if (s.status === "retired") return
+    if ((s.from === undefined) === (s.text === undefined)) fail("a section has exactly one source of content: from (a report section) or text (its own)", s.from ? "from" : "text")
+    if (s.overrides && !s.text) fail("overrides needs the paper's own text", "overrides")
+    if (s.overrides && !s.overrides_sha256) fail("overrides needs overrides_sha256, the hash of the replaced section", "overrides_sha256")
+    if (s.overrides_sha256 && !s.overrides) fail("overrides_sha256 without overrides", "overrides_sha256")
+  })
+
+/** outline.yaml: the sections in reading order. Nesting is in the ID (`PS-2.1` is under `PS-2`), as for report sections. */
+export const OutlineSchema = z.looseObject({
+  schema_version: version,
+  sections: z.array(OutlineSection).default([]),
+})
+
+export const DISPOSITIONS = ["pending", "addressed", "partly", "declined"] as const
+
+/** reviews/V-001.yaml: one reviewer comment. Only the gist and the response are stored, never the full text or the reviewer's identity. */
+export const ReviewSchema = z
+  .looseObject({
+    id: reviewId,
+    schema_version: version,
+    /** The snapshot the comment is about. */
+    on: snapshotVersion,
+    /** An anonymous label such as `R1`. */
+    label: z.string().min(1),
+    gist: z.string().min(1),
+    /** What the comment concerns: study objects (`assoc:P-001`) or paper sections (`PS-2`). */
+    concerns: z.array(z.string().refine((s) => parseRef(s) !== undefined || paperSectionId.safeParse(s).success, "must be alias:ID or PS-N")).default([]),
+    disposition: z.enum(DISPOSITIONS).default("pending"),
+    response: z.string().optional(),
+    /** What was changed or added because of the comment: study objects and paper sections. Each added object carries `origin: V-00N` in its own record. */
+    changes: z.array(z.string().refine((s) => parseRef(s) !== undefined || paperSectionId.safeParse(s).success, "must be alias:ID or PS-N")).default([]),
+    responded_by: z.string().optional(),
+    resolved_in: snapshotVersion.optional(),
+  })
+  .superRefine((r, ctx) => {
+    if (r.disposition === "declined" && !r.response) ctx.addIssue({ code: "custom", message: "a declined comment needs a response that gives the reason", path: ["response"] })
+  })
+
+/** snapshots/v1.yaml: the paper as it was when it was submitted. Lists are sorted, so the file is deterministic. */
+export const SnapshotSchema = z.looseObject({
+  schema_version: version,
+  version: snapshotVersion,
+  taken_at: date.optional(),
+  based_on: snapshotVersion.optional(),
+  /** Hash of the record of every study object the paper used. */
+  objects: z.array(z.looseObject({ ref: anyRef, sha256: sha })).default([]),
+  /** Hash of the text of every paper section, whether its own or the report section it takes. */
+  sections: z.array(z.looseObject({ id: paperSectionId, sha256: sha })).default([]),
+})
+
+export type Paper = z.infer<typeof PaperSchema>
+export type Scope = z.infer<typeof ScopeSchema>
+export type Materials = z.infer<typeof MaterialsSchema>
+export type Outline = z.infer<typeof OutlineSchema>
+export type OutlineSectionRecord = z.infer<typeof OutlineSection>
+export type Review = z.infer<typeof ReviewSchema>
+export type Snapshot = z.infer<typeof SnapshotSchema>
