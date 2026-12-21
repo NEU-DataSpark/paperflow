@@ -22,6 +22,12 @@ const tree = (dir: string): Record<string, string> => {
   return out
 }
 
+/** IDs of the questions of a study copy, none for a study that has none. */
+function questionIds(study: string): string[] {
+  const dir = join(study, "questions")
+  return existsSync(dir) ? readdirSync(dir).flatMap((f) => (/^Q-\d+\.yaml$/.test(f) ? [f.replace(".yaml", "")] : [])) : []
+}
+
 interface Built {
   root: string
   study: string
@@ -59,6 +65,8 @@ function build(options: { studies?: number; section?: "report" | "own"; fixture?
       { ref: `${a}:r`, role: "method" },
       { ref: `${a}:R-1`, role: "evidence" },
       { ref: `${a}:S-001`, role: "background" },
+      // A study that splits its hypotheses into questions has them in the inventory too.
+      ...questionIds(join(root, `study-${a}`)).map((id) => ({ ref: `${a}:${id}`, role: "method" })),
     ]),
   })
   if ((options.section ?? "report") === "report") {
