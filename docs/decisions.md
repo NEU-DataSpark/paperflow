@@ -2,7 +2,7 @@
 
 Status: 2026-12-20. This records the decisions made so far, the changes to the research structure spec, and the open items. A copy of the draft spec is in [`spec/SPEC.md`](spec/SPEC.md) (v0.1, from `docs/research-structure/` in `aicr-asr-research`). Section numbers below refer to it.
 
-"Decided" means the project owner said so explicitly. "Proposed" means it was suggested but not yet confirmed, and must be confirmed before implementation. Nothing is proposed at the moment.
+"Decided" means the project owner said so explicitly. "Proposed" means it was suggested but not yet confirmed, and must be confirmed before implementation. "Implemented, to confirm" means the implementation had to fix a detail the spec leaves open; it is listed in section 3.5 and is changed if the project owner disagrees.
 
 ## 1. Scope
 
@@ -129,6 +129,23 @@ What the CLI checks:
 - **Freshness.** This product has no `inputs` (its input is the whole study). `paperflow graph --check` regenerates the diagram and compares it byte by byte with the product file; a difference gives exit code 1. `validate` does not regenerate it.
 - Expected results: `paperflow-demo/products/P-002/overview.svg` is itself the expected diagram, and `paperflow-demo/expected/` holds `README.md` and `graph.mmd` (the validation result is in `validate.yaml`). They were produced by a throwaway script following the rules above. The real implementation must reproduce them byte by byte.
 
+### 3.5 Validation details fixed by the implementation (implemented, to confirm)
+
+These are details the spec and the decisions above leave open. They were fixed while implementing `validate` (steps 1 to 4) and are covered by the fixtures and the demo.
+
+| # | Detail | Fixed as |
+| --- | --- | --- |
+| V1 | What "in use" means for `W-UNVERIFIED` | A source is "in use" when a hypothesis `basis` or a `{{cite:...}}` in report text relies on it. A source only listed in a dataset's `method.cites` or a rule's `cites` does not warn. `valid-minimal` and the demo both need this reading |
+| V2 | `W-SRC-LINK-ONLY` | Only for `type: web` sources without a stored copy. Other source types without a copy do not warn, but still cannot be `verified` (`E-VERIFIED`) |
+| V3 | `E-RULE-FROZEN` without version history | The CLI has no previous version to compare with. It reports the error when the recomputed hash differs from `frozen_sha256`, when a registered hypothesis has no `frozen_sha256`, or when a frozen rule has no `changes` entry. Bumping `version`, adding a `changes` entry and running `freeze` makes the hash match again |
+| V4 | `E-HASH-OUT` (new code) | A product output file is missing, or its SHA-256 differs from the one recorded in `product.json`. A stale product is a different thing (`W-STALE`): its inputs or rules changed, not its outputs |
+| V5 | `E-VERDICT` also covers a missing `judged_by` | The format in 3.2 lists it. `E-BY-MISSING` stays for `verified.by` and `frozen_by` (D16) |
+| V6 | What makes a product stale | An input hash in `product.json` differs from the `dir_sha256` of that dataset's manifest; a rule file's version or hash differs from the one recorded; a rule declared as `name@version` in `products.yaml` is at another version; the inputs declared in `products.yaml` differ from the ones in `product.json`. Parameters and code hashes are not used (G7) |
+| V7 | `E-LIMITS` | An empty `limits` is an error only when a report section uses the product, as in the spec |
+| V8 | `W-ORPHAN-H` | The hypothesis expects no product, or none of them has a `product.json` yet |
+| V9 | Files in external storage | If `raw.storage` is `external` and a file listed in a manifest is not on this machine, `validate` does not report it. The other hash checks still run |
+| V10 | The registry | `validate` writes `.paperflow/registry.json` unless `--no-registry` is given. It has no timestamp and the same study gives the same bytes. `.paperflow/` is ignored by git in both repositories |
+
 ## 4. Skills
 
 Every step of the research chain is iterated by an LLM, so Skills are the main way in. They guide the LLM to produce objects in the agreed structure, run `paperflow validate --json` in a loop and fix the reported issues until it passes.
@@ -157,10 +174,10 @@ Adjusted from spec §15. Each step is accepted against the example in `paperflow
 | Step | Content | Acceptance |
 | --- | --- | --- |
 | 0 | Skeleton (done): `vp` toolchain, `--help`, `--version`, exit-code contract, tests | `pnpm typecheck`, `pnpm test`, `pnpm check` and `pnpm build` pass |
-| 1 | Scan all objects, write `registry.json`, report duplicate IDs, dangling references and disallowed edges | `tests/fixtures/e-ref-dangling`, `e-ref-kind-bad-edge` and `e-id-dup` give the matching error codes |
-| 2 | Reference library and data manifest: hash checks, web snapshots, quote matching | `e-src-web-no-accessed`, `w-src-link-only`, `e-verified-link-only`, `e-hash-data-mismatch`; the three web sources in `paperflow-demo` pass |
-| 3 | Product envelope validation: `limits`, `status`, stale detection | `e-limits-missing`, `e-status-note-missing`, `w-stale-rule-changed` |
-| 4 | Hypotheses: freeze hash, `freeze`, verdict record validation | The five verdict records in `paperflow-demo` are complete; `e-rule-frozen-changed`, `e-verdict-invalid`, `w-evidence-partial` |
+| 1 (done) | Scan all objects, write `registry.json`, report duplicate IDs, dangling references and disallowed edges | `tests/fixtures/e-ref-dangling`, `e-ref-kind-bad-edge` and `e-id-dup` give the matching error codes |
+| 2 (done) | Reference library and data manifest: hash checks, web snapshots, quote matching | `e-src-web-no-accessed`, `w-src-link-only`, `e-verified-link-only`, `e-hash-data-mismatch`; the three web sources in `paperflow-demo` pass |
+| 3 (done) | Product envelope validation: `limits`, `status`, stale detection | `e-limits-missing`, `e-status-note-missing`, `w-stale-rule-changed` |
+| 4 (validation done) | Hypotheses: freeze hash, `freeze`, verdict record validation. The `freeze` command itself is built in step 6 | The five verdict records in `paperflow-demo` are complete; `e-rule-frozen-changed`, `e-verdict-invalid`, `w-evidence-partial` |
 | 5 | Query commands: `get`, `ls`, `refs`, `used-by`, `trace`, `impact`, plus `readme` and `graph` | A number in the report can be traced to its product, data, rule, hypothesis and references. The output of `readme` and `graph` (`README.md`, `graph.mmd`, and the overview diagram from `graph --format svg`) is byte-identical to `expected/` and `products/P-002/overview.svg` in `paperflow-demo` |
 | 6 | `link`/`unlink`, `new`, `init`, `retire`, `freeze` | `validate` still passes after changing a reference |
 | 7 | Skills | Using the Skills, build from scratch in an empty directory a small study that passes `validate` |

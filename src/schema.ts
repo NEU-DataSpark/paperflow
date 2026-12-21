@@ -1,0 +1,254 @@
+import { z } from "zod"
+
+// Metadata schema of every object kind. Unknown fields are kept and ignored (spec section 13).
+// A file that does not match is reported as E-SCHEMA. Rules that need more than the shape (links, hashes, vocabularies of records) live in validate.ts.
+
+export const SUPPORTED_MAJOR = "1"
+
+const idOf = (prefix: string) => z.string().regex(new RegExp(`^${prefix}-\\d{3,}$`), `must look like ${prefix}-001`)
+export const sourceId = idOf("S")
+export const hypothesisId = idOf("H")
+export const datasetId = idOf("D")
+export const productId = idOf("P")
+export const sectionId = z.string().regex(/^R-\d+(\.\d+)*$/, "must look like R-1 or R-3.2")
+
+const version = z.string().regex(/^\d+\.\d+$/, 'must look like "1.0"')
+const date = z.string().regex(/^\d{4}-\d{2}-\d{2}(T[0-9:.+\-Z]+)?$/, "must be a date (2026-12-20) or an RFC 3339 timestamp")
+const ruleRef = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_-]*@\d+$/, "must look like name@3")
+const scalar = z.union([z.string(), z.number(), z.boolean()])
+
+export const StudySchema = z.looseObject({
+  name: z.string().min(1),
+  title: z.string().optional(),
+  schema_version: version,
+  language: z.string().optional(),
+  purpose: z.string().optional(),
+})
+
+export const SOURCE_TYPES = ["paper", "web", "dataset", "document", "standard", "other"] as const
+
+export const SourceSchema = z.looseObject({
+  id: sourceId,
+  schema_version: version,
+  type: z.enum(SOURCE_TYPES),
+  status: z.enum(["active", "retired"]).default("active"),
+  superseded_by: z.string().optional(),
+  csl: z.looseObject({}).optional(),
+  url: z.string().optional(),
+  accessed: date.optional(),
+  copy: z
+    .looseObject({
+      file: z.string(),
+      sha256: z.string(),
+      text: z.string().optional(),
+      text_sha256: z.string().optional(),
+    })
+    .optional(),
+  license_note: z.string().optional(),
+  verified: z
+    .looseObject({
+      status: z.enum(["verified", "unverified", "stale"]),
+      by: z.string().optional(),
+      date: date.optional(),
+      method: z.enum(["read", "quote-check"]).optional(),
+    })
+    .optional(),
+  tags: z.array(z.string()).default([]),
+})
+
+export const BASIS_ROLES = ["motivates", "defines_method", "provides_threshold", "baseline", "counterexample", "context"] as const
+export const TEST_OPS = ["not_null", ">", ">=", "<", "<=", "==", "!=", "in", "between"] as const
+
+const Combine = z.looseObject({ all: z.array(z.string()).optional(), any: z.array(z.string()).optional() })
+
+export const HypothesisSchema = z.looseObject({
+  id: hypothesisId,
+  schema_version: version,
+  title: z.string().min(1),
+  statement: z.string().optional(),
+  prediction: z.string().optional(),
+  drafted_by: z.string().optional(),
+  lifecycle: z.enum(["draft", "registered", "retired"]),
+  registered_at: date.optional(),
+  superseded_by: z.string().optional(),
+  basis: z
+    .array(
+      z.looseObject({
+        source: z.string(),
+        role: z.enum(BASIS_ROLES),
+        locator: z.string().optional(),
+        claim: z.string().optional(),
+        quote: z.string().optional(),
+      }),
+    )
+    .default([]),
+  data_needs: z.array(z.string()).default([]),
+  expects: z.array(z.string()).default([]),
+  report_slot: z.string().optional(),
+  decision_rule: z
+    .looseObject({
+      version: z.number().int().min(1),
+      frozen_at: date,
+      frozen_sha256: z.string().optional(),
+      frozen_by: z.string().optional(),
+      tests: z
+        .array(
+          z.looseObject({
+            id: z.string(),
+            product: z.string(),
+            where: z.record(z.string(), scalar).default({}),
+            field: z.string(),
+            op: z.enum(TEST_OPS),
+            value: z.unknown().optional(),
+          }),
+        )
+        .default([]),
+      support_if: Combine.optional(),
+      refute_if: Combine.optional(),
+    })
+    .optional(),
+  changes: z.array(z.looseObject({ date: date, what: z.string(), why: z.string().optional() })).default([]),
+  verdict: z
+    .looseObject({
+      status: z.string(),
+      judged_by: z.string().optional(),
+      judged_at: date.optional(),
+      evidence: z.array(z.string()).default([]),
+      reasons: z.string().default(""),
+    })
+    .optional(),
+})
+
+const Column = z.looseObject({
+  name: z.string(),
+  type: z.enum(["string", "int", "float", "bool", "date"]),
+  role: z.string(),
+  unit: z.string().optional(),
+  format: z.string().optional(),
+  label: z.string().optional(),
+})
+
+export const DatasetSchema = z.looseObject({
+  id: datasetId,
+  schema_version: version,
+  title: z.string().min(1),
+  status: z.enum(["active", "retired"]).default("active"),
+  superseded_by: z.string().optional(),
+  serves: z.array(z.string()).default([]),
+  method: z
+    .looseObject({
+      protocol: z.string().optional(),
+      cites: z.array(z.looseObject({ source: z.string(), role: z.string().optional(), locator: z.string().optional() })).default([]),
+      collect: z.string().optional(),
+      params: z.record(z.string(), z.unknown()).optional(),
+      environment: z.string().optional(),
+    })
+    .optional(),
+  runs: z.string().optional(),
+  collected_at: date.optional(),
+  raw: z.looseObject({ storage: z.enum(["git", "external"]), uri: z.string().optional(), readonly: z.boolean().optional() }),
+  manifest: z.string(),
+  tables: z.array(z.looseObject({ name: z.string(), file: z.string(), key: z.array(z.string()).default([]), columns: z.array(Column).default([]) })).default([]),
+  derive: z.looseObject({ rules: z.array(z.string()).default([]), command: z.string().optional() }).optional(),
+})
+
+export const ManifestSchema = z.looseObject({
+  schema_version: version,
+  files: z.array(z.looseObject({ path: z.string(), sha256: z.string(), bytes: z.number().int().optional() })),
+  dir_sha256: z.string(),
+})
+
+export const RuleSchema = z.looseObject({
+  name: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_-]*$/),
+  schema_version: version,
+  version: z.number().int().min(1),
+  cites: z.array(z.looseObject({ source: z.string(), role: z.string().optional(), locator: z.string().optional() })).default([]),
+  params: z.record(z.string(), z.unknown()).optional(),
+  definitions: z.record(z.string(), z.unknown()).optional(),
+  changes: z.array(z.looseObject({ version: z.number().int().optional(), date: date, what: z.string(), why: z.string().optional() })).default([]),
+})
+
+export const PRODUCT_KINDS = ["stat", "table", "chart", "matrix", "text", "study-overview"] as const
+export const PRODUCT_STATUSES = ["ok", "partial", "failed", "not_computed"] as const
+
+export const ProductRegistrySchema = z.looseObject({
+  products: z
+    .array(
+      z.looseObject({
+        id: z.string(),
+        kind: z.string(),
+        inputs: z.array(z.string()).default([]),
+        rules: z.array(ruleRef).default([]),
+        tests: z.array(z.string()).default([]),
+        params: z.record(z.string(), z.unknown()).optional(),
+        builder: z.string().optional(),
+        produced_with: z.string().optional(),
+      }),
+    )
+    .default([]),
+})
+
+export const ProductSchema = z.looseObject({
+  id: productId,
+  schema_version: version,
+  kind: z.string(),
+  purpose: z.string().optional(),
+  title: z.string().min(1),
+  question: z.string().min(1),
+  tests: z.array(z.string()),
+  inputs: z.array(z.looseObject({ ref: z.string(), sha256: z.string() })),
+  rules: z.array(z.looseObject({ name: z.string(), version: z.number().int(), sha256: z.string() })),
+  code: z.looseObject({ commit: z.string().nullable().optional(), sha256: z.string().nullable().optional() }),
+  params: z.record(z.string(), z.unknown()),
+  outputs: z.array(z.looseObject({ role: z.string(), path: z.string(), sha256: z.string() })),
+  key: z.array(z.string()).optional(),
+  columns: z.array(Column).optional(),
+  limits: z.array(z.looseObject({ text: z.string(), severity: z.enum(["info", "warn"]) })),
+  status: z.enum(PRODUCT_STATUSES),
+  status_note: z.string().default(""),
+  built_at: z.string().optional(),
+  links: z.array(z.looseObject({ rel: z.string(), target: z.string() })).default([]),
+})
+
+export const ReportSchema = z.looseObject({
+  title: z.string(),
+  language: z.string().optional(),
+  sections: z
+    .array(
+      z.looseObject({
+        id: sectionId,
+        title: z.string(),
+        opening: z.string().optional(),
+        answers: z.array(z.string()).default([]),
+        uses: z.array(z.string()).default([]),
+        blocks: z.array(z.looseObject({ product: z.string().optional(), as: z.string().optional(), collapsed: z.boolean().optional(), text: z.string().optional() })).default([]),
+      }),
+    )
+    .default([]),
+})
+
+export const PagesSchema = z.looseObject({
+  pages: z
+    .array(
+      z.looseObject({
+        route: z.string(),
+        title: z.string(),
+        kind: z.enum(["read", "explore"]),
+        sections: z.array(z.string()).default([]),
+        products: z.array(z.string()).default([]),
+        controls: z.array(z.string()).default([]),
+      }),
+    )
+    .default([]),
+})
+
+export type StudyConfig = z.infer<typeof StudySchema>
+export type Source = z.infer<typeof SourceSchema>
+export type Hypothesis = z.infer<typeof HypothesisSchema>
+export type Dataset = z.infer<typeof DatasetSchema>
+export type Manifest = z.infer<typeof ManifestSchema>
+export type Rule = z.infer<typeof RuleSchema>
+export type ProductRegistry = z.infer<typeof ProductRegistrySchema>["products"][number]
+export type Product = z.infer<typeof ProductSchema>
+export type Report = z.infer<typeof ReportSchema>
+export type Pages = z.infer<typeof PagesSchema>

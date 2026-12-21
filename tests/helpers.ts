@@ -47,7 +47,7 @@ export function execOrSkip(ctx: TestContext, argv: readonly string[]): Result {
 }
 
 export function validate(ctx: TestContext, dir: string): Issue[] {
-  const result = execOrSkip(ctx, ["validate", dir, "--json"])
+  const result = execOrSkip(ctx, ["validate", dir, "--json", "--no-registry"])
   const parsed = JSON.parse(result.out) as { issues: Issue[] }
   return parsed.issues
 }

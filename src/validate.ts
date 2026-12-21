@@ -1,0 +1,411 @@
+import { existsSync, readFileSync } from "node:fs"
+import { join, posix } from "node:path"
+
+import { readTable, type CsvTable } from "./csv.ts"
+import { collectEdges, splitRuleRef, type Edge } from "./edges.ts"
+import { dirSha256, frozenRuleHash, sha256 } from "./hash.ts"
+import type { Issue, IssueLog } from "./issues.ts"
+import { PRODUCT_KINDS, type Hypothesis, type Product } from "./schema.ts"
+import { loadStudy, registeredObjects, type Loaded, type ProductObject, type Registered, type Study } from "./study.ts"
+import { CELL_RE, findBareNumber, textBlocks } from "./text.ts"
+
+export const VERDICT_STATUSES = ["untested", "inconclusive", "supported", "refuted", "mixed", "not_supported"] as const
+/** Verdicts that claim something, so they must cite evidence. */
+const NEEDS_EVIDENCE = new Set(["supported", "refuted", "mixed", "not_supported"])
+/** Verdicts that rely on the products being sound; citing a partial or stale product for them gives W-EVIDENCE-PARTIAL. */
+const RELIES_ON_PRODUCTS = new Set(["supported", "refuted"])
+
+/** Outputs each product kind must have (spec section 8.3; `study-overview` is decision D18). */
+const REQUIRED_OUTPUTS: Record<string, string[]> = {
+  stat: ["data"],
+  table: ["data"],
+  chart: ["data", "chart"],
+  matrix: ["data"],
+  text: ["text"],
+  "study-overview": ["image"],
+}
+/** Kinds whose rows are addressed by a key. */
+const KEYED_KINDS = new Set(["table", "matrix", "stat"])
+/** Kinds whose data columns are described by `columns`. */
+const COLUMN_KINDS = new Set(["table", "chart", "matrix"])
+
+export interface StaleProduct {
+  id: string
+  reason: string
+}
+
+export interface Validation {
+  study: Study
+  edges: Edge[]
+  stale: StaleProduct[]
+  /** All issues, sorted by code and ID. */
+  issues: Issue[]
+}
+
+export function hasErrors(issues: readonly Issue[]): boolean {
+  return issues.some((i) => i.severity === "error")
+}
+
+const normalise = (text: string) => text.replace(/\s+/g, " ").trim()
+
+function readText(study: Study, rel: string): string | undefined {
+  const path = join(study.root, rel)
+  return existsSync(path) ? readFileSync(path, "utf8") : undefined
+}
+
+function fileHash(study: Study, rel: string): string | undefined {
+  const path = join(study.root, rel)
+  return existsSync(path) ? sha256(readFileSync(path)) : undefined
+}
+
+/** Why a product no longer matches the data and rules it was built from. Empty when it is fresh or has not been built. */
+export function staleReasons(study: Study, product: ProductObject): string[] {
+  const envelope = product.envelope?.data
+  if (!envelope) return []
+  const reasons: string[] = []
+
+  for (const input of envelope.inputs) {
+    const dataset = study.datasets.find((d) => d.id === input.ref)
+    if (dataset?.manifest && dataset.manifest.dir_sha256 !== input.sha256) reasons.push(`data ${input.ref} changed`)
+  }
+  const changedRules = new Set<string>()
+  for (const recorded of envelope.rules) {
+    const rule = study.rules.find((r) => r.id === recorded.name)
+    if (!rule) continue
+    if (rule.data.version !== recorded.version) reasons.push(`rule ${recorded.name} changed ${recorded.version} -> ${rule.data.version}`)
+    else if (rule.sha256 !== recorded.sha256) reasons.push(`rule ${recorded.name} changed without a version bump`)
+    else continue
+    changedRules.add(recorded.name)
+  }
+  if (product.declared) {
+    for (const ref of product.declared.rules) {
+      const { name, version } = splitRuleRef(ref)
+      const rule = study.rules.find((r) => r.id === name)
+      if (rule && !changedRules.has(name) && version !== undefined && rule.data.version !== version) reasons.push(`rule ${name} is now version ${rule.data.version}, declared ${version}`)
+    }
+    const declaredInputs = [...product.declared.inputs].sort().join(",")
+    const recordedInputs = envelope.inputs
+      .map((i) => i.ref)
+      .sort()
+      .join(",")
+    if (declaredInputs !== recordedInputs) reasons.push("declared inputs differ from the inputs recorded in the envelope")
+  }
+  return [...new Set(reasons)].sort()
+}
+
+/** Reads the `data` output of a product as a table, or undefined when it has none or the file is missing. */
+function dataTable(study: Study, product: Loaded<Product>): CsvTable | undefined {
+  const output = product.data.outputs.find((o) => o.role === "data")
+  if (!output) return undefined
+  const text = readText(study, posix.join(product.dir, output.path))
+  return text === undefined ? undefined : readTable(text)
+}
+
+const keyOf = (row: Record<string, string>, key: readonly string[]) => key.map((k) => row[k] ?? "").join("|")
+
+export function validateStudy(dir: string): Validation {
+  const study = loadStudy(dir)
+  const log = study.issues
+  const reg = registeredObjects(study)
+  const edges = collectEdges(study)
+
+  checkReferences(study, log, reg, edges)
+  checkSources(study, log, edges)
+  checkDatasets(study, log)
+  const stale = checkProducts(study, log, edges)
+  checkHypotheses(study, log, stale)
+  checkReport(study, log)
+
+  return { study, edges, stale, issues: log.sorted() }
+}
+
+function checkReferences(study: Study, log: IssueLog, reg: Map<string, Registered>, edges: readonly Edge[]): void {
+  for (const edge of edges) {
+    const target = reg.get(edge.to)
+    if (!target) log.add("E-REF", edge.from, edge.file, `${edge.from} refers to ${edge.to} (${edge.rel}), which does not exist`)
+    else if (target.kind !== edge.expects) log.add("E-REF-KIND", edge.from, edge.file, `${edge.from} refers to ${edge.to} (${edge.rel}), which is a ${target.kind}; this field takes a ${edge.expects}`)
+  }
+  for (const page of study.pages?.data.pages ?? []) {
+    for (const id of page.sections) if (reg.get(id)?.kind !== "section") log.add("E-REF", "", "presentation/pages.yaml", `page ${page.route} lists section ${id}, which does not exist`)
+    for (const id of page.products) if (reg.get(id)?.kind !== "product") log.add("E-REF", "", "presentation/pages.yaml", `page ${page.route} lists product ${id}, which does not exist`)
+  }
+}
+
+function checkSources(study: Study, log: IssueLog, edges: readonly Edge[]): void {
+  const usedAsEvidence = new Set(edges.filter((e) => e.rel === "basis" || e.rel === "cite").map((e) => e.to))
+  const used = new Set(edges.filter((e) => e.expects === "source").map((e) => e.to))
+
+  for (const source of study.sources) {
+    const s = source.data
+    const dir = source.dir
+
+    if (s.copy) {
+      const copyHash = fileHash(study, posix.join(dir, s.copy.file))
+      if (copyHash === undefined) log.add("E-HASH-SRC", source.id, source.file, `the copy ${s.copy.file} is missing`)
+      else if (copyHash !== s.copy.sha256) log.add("E-HASH-SRC", source.id, source.file, `the copy ${s.copy.file} does not match the recorded hash`)
+      if (s.copy.text !== undefined) {
+        const textHash = fileHash(study, posix.join(dir, s.copy.text))
+        if (textHash === undefined) log.add("E-HASH-SRC", source.id, source.file, `the text ${s.copy.text} is missing`)
+        else if (s.copy.text_sha256 !== undefined && textHash !== s.copy.text_sha256) log.add("E-HASH-SRC", source.id, source.file, `the text ${s.copy.text} does not match the recorded hash`)
+      }
+    }
+
+    if (s.type === "web") {
+      if (!s.url || !s.accessed) log.add("E-SRC-WEB", source.id, source.file, "a web source needs both `url` and `accessed`")
+      if (!s.copy) log.add("W-SRC-LINK-ONLY", source.id, source.file, "the source has no stored copy, so its quotes cannot be checked and it cannot be verified")
+    }
+
+    if (s.verified?.status === "verified") {
+      if (!s.verified.by) log.add("E-BY-MISSING", source.id, source.file, "`verified.by` is missing: record who verified the source (`llm` or a person's name)")
+      else if (s.verified.by === "llm-draft") log.add("E-VERIFIED", source.id, source.file, "a source registered as `llm-draft` cannot be `verified`")
+      if (!s.copy) log.add("E-VERIFIED", source.id, source.file, "a source with no stored copy cannot be `verified`")
+    } else if (usedAsEvidence.has(source.id)) {
+      log.add("W-UNVERIFIED", source.id, source.file, "the source is used as evidence but is not verified")
+    }
+
+    if (s.status !== "retired" && !used.has(source.id)) log.add("W-ORPHAN-S", source.id, source.file, "no object uses this source")
+  }
+
+  for (const hypothesis of study.hypotheses) {
+    for (const basis of hypothesis.data.basis) {
+      if (basis.quote === undefined) continue
+      const source = study.sources.find((s) => s.id === basis.source)
+      if (!source?.data.copy?.text) continue
+      const text = readText(study, posix.join(source.dir, source.data.copy.text))
+      if (text !== undefined && !normalise(text).includes(normalise(basis.quote))) {
+        log.add("E-QUOTE", hypothesis.id, hypothesis.file, `the quote from ${basis.source} is not in ${source.data.copy.text}`)
+      }
+    }
+  }
+}
+
+function checkDatasets(study: Study, log: IssueLog): void {
+  for (const dataset of study.datasets) {
+    const manifest = dataset.manifest
+    if (manifest) {
+      const manifestRel = posix.join(dataset.dir, dataset.data.manifest)
+      const external = dataset.data.raw.storage === "external"
+      for (const entry of manifest.files) {
+        const actual = fileHash(study, posix.join(dataset.dir, entry.path))
+        // A file kept in external storage may not be on this machine; `verify --offline` reports it as not checked.
+        if (actual === undefined) {
+          if (!external) log.add("E-HASH-DATA", dataset.id, manifestRel, `${entry.path} is listed in the manifest but is missing`)
+        } else if (actual !== entry.sha256) log.add("E-HASH-DATA", dataset.id, manifestRel, `${entry.path} does not match the hash in the manifest`)
+      }
+      if (dirSha256(manifest.files) !== manifest.dir_sha256) log.add("E-HASH-DATA", dataset.id, manifestRel, "dir_sha256 does not match the file list of the manifest")
+    }
+    if (dataset.data.status !== "retired" && dataset.data.serves.length === 0) log.add("W-ORPHAN-D", dataset.id, dataset.file, "the dataset serves no hypothesis")
+  }
+}
+
+/** Checks every product and returns the stale ones. */
+function checkProducts(study: Study, log: IssueLog, edges: readonly Edge[]): StaleProduct[] {
+  const presented = new Set(edges.filter((e) => e.rel === "uses").map((e) => e.to))
+  const stale: StaleProduct[] = []
+
+  for (const product of study.products) {
+    const envelope = product.envelope
+    if (!envelope) continue
+    const p = envelope.data
+
+    if (product.declared && product.declared.kind !== p.kind) log.add("E-SCHEMA", product.id, envelope.file, `kind is ${p.kind} here but ${product.declared.kind} in products/products.yaml`)
+    if (p.limits.length === 0 && presented.has(product.id)) log.add("E-LIMITS", product.id, envelope.file, "the product has no `limits` but a report section uses it")
+    if (p.status !== "ok" && p.status_note.trim() === "") log.add("E-STATUS-NOTE", product.id, envelope.file, `status is ${p.status} but \`status_note\` is empty`)
+    if (p.tests.length === 0 && p.purpose !== "context") log.add("W-ORPHAN-P", product.id, envelope.file, "the product tests no hypothesis and is not `purpose: context`")
+
+    checkOutputs(study, log, envelope)
+    checkTable(study, log, envelope)
+
+    const reasons = staleReasons(study, product)
+    if (reasons.length > 0) {
+      stale.push({ id: product.id, reason: reasons.join("; ") })
+      log.add("W-STALE", product.id, envelope.file, `the product is stale: ${reasons.join("; ")}`)
+    }
+  }
+  return stale.sort((a, b) => (a.id < b.id ? -1 : 1))
+}
+
+function checkOutputs(study: Study, log: IssueLog, envelope: Loaded<Product>): void {
+  const p = envelope.data
+  const required = REQUIRED_OUTPUTS[p.kind]
+  if (!required) log.add("E-KIND", envelope.id, envelope.file, `kind ${p.kind} is not one of ${PRODUCT_KINDS.join(", ")}`)
+  else {
+    for (const role of required) if (!p.outputs.some((o) => o.role === role)) log.add("E-KIND", envelope.id, envelope.file, `a ${p.kind} product needs an output with role ${role}`)
+  }
+  for (const output of p.outputs) {
+    const actual = fileHash(study, posix.join(envelope.dir, output.path))
+    if (actual === undefined) log.add("E-HASH-OUT", envelope.id, envelope.file, `the output ${output.path} is missing`)
+    else if (actual !== output.sha256) log.add("E-HASH-OUT", envelope.id, envelope.file, `the output ${output.path} does not match the recorded hash`)
+  }
+}
+
+function checkTable(study: Study, log: IssueLog, envelope: Loaded<Product>): void {
+  const p = envelope.data
+  if (COLUMN_KINDS.has(p.kind) && (p.columns === undefined || p.columns.length === 0)) log.add("E-COLUMNS", envelope.id, envelope.file, `a ${p.kind} product needs \`columns\``)
+  if (KEYED_KINDS.has(p.kind) && (p.key === undefined || p.key.length === 0)) log.add("E-KEY", envelope.id, envelope.file, `a ${p.kind} product needs a \`key\``)
+
+  const names = (p.columns ?? []).map((c) => c.name)
+  for (const k of p.key ?? []) if (names.length > 0 && !names.includes(k)) log.add("E-KEY", envelope.id, envelope.file, `key column ${k} is not in \`columns\``)
+
+  const table = dataTable(study, envelope)
+  if (!table) return
+  if (names.length > 0) {
+    const missing = names.filter((n) => !table.header.includes(n))
+    const extra = table.header.filter((h) => !names.includes(h))
+    if (missing.length > 0 || extra.length > 0) {
+      log.add(
+        "E-COLUMNS",
+        envelope.id,
+        envelope.file,
+        `the data columns do not match \`columns\`${missing.length > 0 ? `; missing: ${missing.join(", ")}` : ""}${extra.length > 0 ? `; not described: ${extra.join(", ")}` : ""}`,
+      )
+    }
+  }
+  const key = p.key ?? []
+  if (key.length === 0 || key.some((k) => !table.header.includes(k))) return
+  const seen = new Set<string>()
+  for (const row of table.rows) {
+    const value = keyOf(row, key)
+    if (key.some((k) => /[|@}]/.test(row[k] ?? ""))) log.add("E-KEY", envelope.id, envelope.file, `key value ${value} contains one of | @ }`)
+    if (seen.has(value)) log.add("E-KEY", envelope.id, envelope.file, `the key ${value} is not unique`)
+    seen.add(value)
+  }
+}
+
+function checkHypotheses(study: Study, log: IssueLog, stale: readonly StaleProduct[]): void {
+  const staleIds = new Set(stale.map((s) => s.id))
+
+  for (const h of study.hypotheses) {
+    const d = h.data
+    const rule = d.decision_rule
+
+    if (rule) {
+      if (rule.frozen_sha256 === undefined) {
+        if (d.lifecycle === "registered") log.add("E-RULE-FROZEN", h.id, h.file, "the hypothesis is registered but its decision rule has no `frozen_sha256`; run `paperflow freeze`")
+      } else {
+        if (frozenRuleHash(rule) !== rule.frozen_sha256)
+          log.add("E-RULE-FROZEN", h.id, h.file, "the decision rule changed after it was frozen: bump `version`, add a `changes` entry and freeze it again")
+        if (d.changes.length === 0) log.add("E-RULE-FROZEN", h.id, h.file, "a frozen decision rule needs at least one `changes` entry")
+        if (!rule.frozen_by) log.add("E-BY-MISSING", h.id, h.file, "`decision_rule.frozen_by` is missing: record who froze the rule (`llm` or a person's name)")
+      }
+      checkRuleTests(study, log, h)
+    }
+
+    if (d.verdict) checkVerdict(study, log, h, staleIds)
+    else if (rule?.frozen_sha256 !== undefined) log.add("W-NO-VERDICT", h.id, h.file, "the decision rule is frozen but no verdict is recorded")
+
+    if (!d.basis.some((b) => b.role === "counterexample" || b.role === "baseline")) log.add("W-NO-COUNTER", h.id, h.file, "`basis` has no counterexample or baseline source")
+
+    if (rule) {
+      for (const id of d.data_needs) {
+        const collected = study.datasets.find((x) => x.id === id)?.data.collected_at
+        if (collected && isLate(rule.frozen_at, collected)) log.add("W-RULE-LATE", h.id, h.file, `the rule was frozen (${rule.frozen_at}) after ${id} was collected (${collected})`)
+      }
+    }
+
+    if (d.lifecycle !== "retired") {
+      const built = d.expects.some((id) => study.products.find((p) => p.id === id)?.envelope !== undefined)
+      if (!built) log.add("W-ORPHAN-H", h.id, h.file, d.expects.length === 0 ? "the hypothesis expects no product" : "none of the expected products has been built")
+    }
+  }
+}
+
+/** G5: with dates only, the same day does not count as late. */
+function isLate(frozen: string, collected: string): boolean {
+  if (frozen.length === 10 || collected.length === 10) return frozen.slice(0, 10) > collected.slice(0, 10)
+  return Date.parse(frozen) > Date.parse(collected)
+}
+
+function checkRuleTests(study: Study, log: IssueLog, h: Loaded<Hypothesis>): void {
+  const rule = h.data.decision_rule
+  if (!rule) return
+  const ids = new Set<string>()
+  for (const test of rule.tests) {
+    if (ids.has(test.id)) log.add("E-RULE-TEST", h.id, h.file, `test ${test.id} is defined twice`)
+    ids.add(test.id)
+    const product = study.products.find((p) => p.id === test.product)
+    const columns = product?.envelope?.data.columns?.map((c) => c.name)
+    if (!product) continue // a dangling product is reported as E-REF
+    if (!columns) continue // not built yet, so there are no columns to check
+    if (!columns.includes(test.field)) log.add("E-RULE-TEST", h.id, h.file, `test ${test.id}: ${test.product} has no column ${test.field}`)
+    for (const key of Object.keys(test.where)) if (!columns.includes(key)) log.add("E-RULE-TEST", h.id, h.file, `test ${test.id}: ${test.product} has no column ${key} to select rows with`)
+  }
+  for (const [name, combine] of [
+    ["support_if", rule.support_if],
+    ["refute_if", rule.refute_if],
+  ] as const) {
+    for (const id of [...(combine?.all ?? []), ...(combine?.any ?? [])]) if (!ids.has(id)) log.add("E-RULE-TEST", h.id, h.file, `${name} refers to test ${id}, which is not defined`)
+  }
+}
+
+function checkVerdict(study: Study, log: IssueLog, h: Loaded<Hypothesis>, staleIds: ReadonlySet<string>): void {
+  const verdict = h.data.verdict
+  if (!verdict) return
+  const bad = (message: string) => log.add("E-VERDICT", h.id, h.file, message)
+
+  const known = (VERDICT_STATUSES as readonly string[]).includes(verdict.status)
+  if (!known) bad(`verdict status ${verdict.status} is not one of ${VERDICT_STATUSES.join(", ")}`)
+  if (verdict.reasons.trim() === "") bad("the verdict has no `reasons`")
+  if (!verdict.judged_by) bad("the verdict has no `judged_by` (`llm` or a person's name)")
+  if (known && NEEDS_EVIDENCE.has(verdict.status) && verdict.evidence.length === 0) bad(`a ${verdict.status} verdict must cite evidence`)
+
+  const products = new Map(study.products.map((p) => [p.id, p]))
+  for (const id of verdict.evidence) {
+    const product = products.get(id)
+    if (!product) {
+      bad(`evidence ${id} is not a product of this study`)
+      continue
+    }
+    if (RELIES_ON_PRODUCTS.has(verdict.status) && product.envelope && (product.envelope.data.status !== "ok" || staleIds.has(id))) {
+      log.add("W-EVIDENCE-PARTIAL", h.id, h.file, `a ${verdict.status} verdict cites ${id}, which is ${product.envelope.data.status !== "ok" ? product.envelope.data.status : "stale"}`)
+    }
+  }
+}
+
+function checkReport(study: Study, log: IssueLog): void {
+  const products = new Map(study.products.map((p) => [p.id, p]))
+  const tables = new Map<string, CsvTable | undefined>()
+  const tableOf = (id: string) => {
+    if (!tables.has(id)) {
+      const envelope = products.get(id)?.envelope
+      tables.set(id, envelope ? dataTable(study, envelope) : undefined)
+    }
+    return tables.get(id)
+  }
+
+  for (const entry of study.sections) {
+    const section = entry.section
+    if (section.answers.length === 0 && section.uses.length === 0 && !section.blocks.some((b) => b.product !== undefined))
+      log.add("W-UNUSED-SECTION", entry.id, entry.file, "the section answers no hypothesis and uses no product")
+
+    const prose: { file: string; text: string }[] = []
+    if (section.opening !== undefined) prose.push({ file: entry.file, text: section.opening })
+    for (const block of textBlocks(study, entry)) {
+      if (block.body === undefined) log.add("E-REF", entry.id, entry.file, `the text block ${block.file}#${block.anchor} was not found`)
+      else prose.push({ file: block.file, text: block.body })
+    }
+
+    for (const { file, text } of prose) {
+      const number = findBareNumber(text)
+      if (number !== undefined) log.add("E-NUMBER", entry.id, file, `bare number ${number} in text; write it as a {{cell:...}} reference or as {{literal: ...}}`)
+
+      for (const m of text.matchAll(CELL_RE)) {
+        const [, productId = "", key = "", column = ""] = m
+        const product = products.get(productId)
+        if (!product) {
+          log.add("E-REF", entry.id, file, `the text refers to a cell of ${productId}, which does not exist`)
+          continue
+        }
+        const envelope = product.envelope
+        const table = tableOf(productId)
+        if (!envelope || !table) {
+          log.add("E-KEY", entry.id, file, `the text refers to a cell of ${productId}, which has no data table`)
+          continue
+        }
+        const row = table.rows.find((r) => keyOf(r, envelope.data.key ?? []) === key)
+        if (!row) log.add("E-KEY", entry.id, file, `${productId} has no row with key ${key}`)
+        else if (!table.header.includes(column)) log.add("E-KEY", entry.id, file, `${productId} has no column ${column}`)
+      }
+    }
+  }
+}
