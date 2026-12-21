@@ -1,5 +1,5 @@
 {
-  "name": "paperflow",
+  "name": "@neu-dataspark/paperflow",
   "version": "0.0.0",
   "description": "CLI for the structure, references and checks of a research study",
   "license": "Apache-2.0",
@@ -10,6 +10,9 @@
   "files": [
     "dist"
   ],
+  "publishConfig": {
+    "access": "public"
+  },
   "engines": {
     "node": ">=22"
   },
