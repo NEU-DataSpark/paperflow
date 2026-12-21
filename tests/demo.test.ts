@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync } from "node:fs"
+import { existsSync, mkdtempSync, readFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { describe, expect, it } from "vite-plus/test"
@@ -41,5 +41,20 @@ describe.skipIf(skipDemo)("paperflow-demo", () => {
     expect(result.exit).toBe(0)
     expect(readFileSync(join(outDir, "README.md"), "utf8")).toBe(read("expected/README.md"))
     expect(readFileSync(join(outDir, "graph.mmd"), "utf8")).toBe(read("expected/graph.mmd"))
+  })
+})
+
+// The example paper in paperflow-demo reads the demo study and must not change it.
+const PAPER = join(DEMO_DIR, "papers", "associativity")
+
+describe.skipIf(skipDemo || !existsSync(join(PAPER, "PAPER.yaml")))("the example paper in paperflow-demo", () => {
+  it("validates without errors, and its export index is the one in expected/paper-index.json", (ctx) => {
+    const checked = execOrSkip(ctx, ["paper", "validate", PAPER, "--json"])
+    expect(checked.exit).toBe(0)
+    expect((JSON.parse(checked.out) as { issues: { severity: string }[] }).issues.filter((i) => i.severity === "error")).toEqual([])
+
+    const out = join(mkdtempSync(join(tmpdir(), "paperflow-paper-")), "index.json")
+    expect(execOrSkip(ctx, ["paper", "export", PAPER, "--out", out]).exit).toBe(0)
+    expect(readFileSync(out, "utf8")).toBe(read("expected/paper-index.json"))
   })
 })
