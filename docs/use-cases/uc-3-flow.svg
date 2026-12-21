@@ -19,7 +19,7 @@ text{font-family:"Noto Sans CJK SC","PingFang SC","Microsoft YaHei",system-ui,sa
 <rect x="28" y="108" width="212" height="520" rx="10" fill="#eef2f7" stroke="#94a3b8" stroke-width="1.2"/>
 <rect x="20" y="100" width="212" height="520" rx="10" fill="#f8fafc" stroke="#64748b" stroke-width="1.4"/>
 <text x="34" y="122" class="h">Study root (existing)</text><text x="34" y="138" class="m">STUDY.yaml · one or many (aliases)</text>
-<rect x="36" y="150" width="180" height="32" rx="6" class="chip"/><text x="126" y="171" text-anchor="middle" class="s">Hypothesis H</text>
+<rect x="36" y="150" width="180" height="32" rx="6" class="chip"/><text x="126" y="171" text-anchor="middle" class="s">Hypothesis H → Questions Q</text>
 <line x1="126" y1="182" x2="126" y2="198" class="ln" marker-end="url(#ar)"/>
 <rect x="36" y="198" width="180" height="32" rx="6" class="chip"/><text x="126" y="219" text-anchor="middle" class="s">Source S</text>
 <line x1="126" y1="230" x2="126" y2="246" class="ln" marker-end="url(#ar)"/>

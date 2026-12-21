@@ -1,10 +1,10 @@
 // References from a paper into its studies. A paper can draw on several studies, and every study numbers its objects from 001, so every reference carries the alias that PAPER.yaml gives the study:
-// `assoc:H-001`, `assoc:R-2`, `assoc:rule-name@3`, and for a cell `assoc:P-001#key@column`. The grammar of `{{cell:...}}` and `{{cite:...}}` markers in text is unchanged: the same markers take a qualified ID.
+// `assoc:H-001`, `assoc:Q-002` (a question a hypothesis is split into), `assoc:R-2`, `assoc:rule-name@3`, and for a cell `assoc:P-001#key@column`. The grammar of `{{cell:...}}` and `{{cite:...}}` markers in text is unchanged: the same markers take a qualified ID.
 
 export const ALIAS_PATTERN = /^[a-z][a-z0-9_-]*$/
 
 /** The kinds of study object a paper can point at. */
-export type RefKind = "source" | "hypothesis" | "dataset" | "product" | "section" | "rule"
+export type RefKind = "source" | "hypothesis" | "question" | "dataset" | "product" | "section" | "rule"
 
 export interface Ref {
   alias: string
@@ -20,8 +20,8 @@ export interface CellRef {
   column: string
 }
 
-const KIND_BY_PREFIX: Record<string, RefKind> = { S: "source", H: "hypothesis", D: "dataset", P: "product" }
-const NUMBERED = /^([SHDP])-\d{3,}$/
+const KIND_BY_PREFIX: Record<string, RefKind> = { S: "source", H: "hypothesis", Q: "question", D: "dataset", P: "product" }
+const NUMBERED = /^([SHQDP])-\d{3,}$/
 const REPORT_SECTION = /^R-\d+(\.\d+)*$/
 const RULE = /^[A-Za-z0-9][A-Za-z0-9_-]*(@\d+)?$/
 
@@ -31,7 +31,7 @@ export function kindOfLocalId(id: string): RefKind | undefined {
   if (numbered) return KIND_BY_PREFIX[numbered[1]!]
   if (REPORT_SECTION.test(id)) return "section"
   // `S-1` and `R` are not rules: a name that looks like a malformed ID is rejected rather than read as a rule.
-  if (/^[SHDPR]-/.test(id)) return undefined
+  if (/^[SHQDPR]-/.test(id)) return undefined
   return RULE.test(id) ? "rule" : undefined
 }
 

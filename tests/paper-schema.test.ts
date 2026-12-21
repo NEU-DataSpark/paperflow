@@ -12,6 +12,7 @@ describe("references into a study", () => {
     expect(parseRef("assoc:H-001")).toEqual({ alias: "assoc", id: "H-001", kind: "hypothesis" })
     expect(parseRef("assoc:R-3.2")).toEqual({ alias: "assoc", id: "R-3.2", kind: "section" })
     expect(parseRef("b2:S-010")?.kind).toBe("source")
+    expect(parseRef("assoc:Q-002")).toEqual({ alias: "assoc", id: "Q-002", kind: "question" })
     expect(parseRef("assoc:float-rule@3")).toEqual({ alias: "assoc", id: "float-rule@3", kind: "rule" })
     expect(formatRef(parseRef("assoc:D-002")!)).toBe("assoc:D-002")
   })
@@ -67,6 +68,15 @@ describe("scope.yaml", () => {
     expect(ScopeSchema.safeParse({ ...base, main_claim: "x", excluded: [{ ref: "assoc:H-002", reason: "" }] }).success).toBe(false)
     expect(ScopeSchema.safeParse({ ...base, main_claim: "x", selected: [{ ref: "H-001", role: "result" }] }).success).toBe(false)
     expect(ScopeSchema.safeParse({ ...base, main_claim: "x", selected: [{ ref: "assoc:P-001", role: "result" }] }).success).toBe(false)
+  })
+})
+
+describe("questions", () => {
+  it("are detail: usable as material and as a concern, never as a selected hypothesis", () => {
+    expect(MaterialsSchema.safeParse({ ...base, items: [{ ref: "assoc:Q-001", role: "method" }] }).success).toBe(true)
+    expect(ReviewSchema.safeParse({ id: "V-002", ...base, on: "v1", label: "R2", gist: "g", concerns: ["assoc:Q-001"] }).success).toBe(true)
+    expect(OutlineSchema.safeParse({ ...base, sections: [{ id: "PS-1", title: "t", kind: "methods", text: "text.md#ps-1", uses: ["assoc:Q-001"] }] }).success).toBe(true)
+    expect(ScopeSchema.safeParse({ ...base, main_claim: "x", selected: [{ ref: "assoc:Q-001", role: "result" }] }).success).toBe(false)
   })
 })
 
