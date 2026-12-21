@@ -1,0 +1,32 @@
+{
+  "name": "paperflow",
+  "version": "0.0.0",
+  "description": "CLI for the structure, references and checks of a research study",
+  "license": "Apache-2.0",
+  "type": "module",
+  "bin": {
+    "paperflow": "./dist/cli.mjs"
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "vp pack",
+    "dev": "vp pack --watch",
+    "check": "vp check",
+    "typecheck": "tsc --noEmit",
+    "lint": "vp lint .",
+    "fmt": "vp fmt",
+    "test": "vp test run"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.2",
+    "typescript": "~5.9",
+    "vite": "catalog:",
+    "vite-plus": "catalog:"
+  },
+  "packageManager": "pnpm@12.16.1"
+}
