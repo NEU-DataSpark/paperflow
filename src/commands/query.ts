@@ -3,6 +3,7 @@ import { stringify } from "yaml"
 import { EXIT, type ExitCode } from "../exit-codes.ts"
 import { collectEdges } from "../edges.ts"
 import type { Io } from "../io.ts"
+import { stageView } from "../stage.ts"
 import { impact, KIND_ORDER, listEntries, parseCellRef, readCell, trace, type Entry, type Related } from "../query.ts"
 import { loadStudy, registeredObjects, type Kind, type Study } from "../study.ts"
 import { hasErrors, validateStudy } from "../validate.ts"
@@ -137,12 +138,17 @@ export function statusCommand(dir: string, options: QueryOptions, io: Io): ExitC
   const attention = result.issues.filter((i) => ATTENTION.includes(i.code)).map((i) => ({ code: i.code, id: i.id, message: i.message }))
   const errors = result.issues.filter((i) => i.severity === "error").length
 
-  if (options.json) json(io, { study: result.study.config.data.name, errors, warnings: result.issues.length - errors, verdicts, stale: result.stale, attention })
+  const stages = stageView(result.study, new Set(result.stale.map((s) => s.id)))
+
+  if (options.json) json(io, { study: result.study.config.data.name, errors, warnings: result.issues.length - errors, verdicts, stale: result.stale, attention, stages })
   else {
     io.out(
       `Study ${result.study.config.data.name}: ${errors} error${errors === 1 ? "" : "s"}, ${result.issues.length - errors} warning${result.issues.length - errors === 1 ? "" : "s"}\n\nRecorded verdicts\n`,
     )
     for (const v of verdicts) io.out(`  ${v.id}  ${v.verdict}${v.judgedBy ? ` (${v.judgedBy})` : ""}  ${v.title}\n`)
+    io.out(`\nStages (next: ${stages.next})\n`)
+    if (stages.hypotheses.length === 0) io.out("  no active hypothesis\n")
+    for (const h of stages.hypotheses) io.out(`  ${h.id}  ${h.stage}${h.skill === "none" ? "" : ` -> ${h.skill}`}  ${h.reason}\n`)
     io.out(result.stale.length === 0 ? "\nNo stale products\n" : `\nStale products\n${result.stale.map((s) => `  ${s.id}  ${s.reason}\n`).join("")}`)
     if (attention.length > 0) io.out(`\nNeeds attention\n${attention.map((a) => `  ${a.code}  ${a.id}  ${a.message}\n`).join("")}`)
   }

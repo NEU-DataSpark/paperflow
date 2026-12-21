@@ -1,0 +1,68 @@
+import type { Study } from "./study.ts"
+
+/**
+ * Where a hypothesis stands in the research cycle. The stage is the earliest step that is not finished, read from the records only:
+ * it judges nothing about the research, it only says which Skill the work continues with.
+ */
+export type Stage = "rule" | "data" | "products" | "verdict" | "report" | "done"
+
+export interface HypothesisStage {
+  id: string
+  title: string
+  stage: Stage
+  /** The Skill that handles this stage (`none` when the hypothesis is done). */
+  skill: string
+  /** One line that says why the hypothesis is at this stage. */
+  reason: string
+}
+
+export interface StageView {
+  /** `hypothesis` when the study has no active hypothesis, `next-hypothesis` when every one is done, otherwise the earliest stage of any hypothesis. */
+  next: Stage | "hypothesis" | "next-hypothesis"
+  hypotheses: HypothesisStage[]
+}
+
+const SKILL: Record<Stage, string> = {
+  rule: "draft-hypothesis",
+  data: "design-product",
+  products: "design-product",
+  verdict: "judge-hypothesis",
+  report: "write-section",
+  done: "none",
+}
+
+const ORDER: Stage[] = ["rule", "data", "products", "verdict", "report", "done"]
+
+/** Computes the stage of every active hypothesis. `staleProducts` are the IDs of the products that no longer match their data or rules. */
+export function stageView(study: Study, staleProducts: ReadonlySet<string>): StageView {
+  const sections = study.sections.filter((s) => s.section.status !== "retired")
+  const hypotheses: HypothesisStage[] = study.hypotheses
+    .filter((h) => h.data.lifecycle !== "retired")
+    .map((h): HypothesisStage => {
+      const at = (stage: Stage, reason: string): HypothesisStage => ({ id: h.id, title: h.data.title, stage, skill: SKILL[stage], reason })
+      const rule = h.data.decision_rule
+      if (!rule?.frozen_sha256) return at("rule", "the decision rule is not frozen")
+
+      const empty = h.data.data_needs.filter((id) => (study.datasets.find((d) => d.id === id)?.manifest?.files.length ?? 0) === 0)
+      if (h.data.data_needs.length === 0) return at("data", "no dataset is declared")
+      if (empty.length > 0) return at("data", `no data recorded in the manifest of ${empty.join(", ")}`)
+
+      const unbuilt = h.data.expects.filter((id) => {
+        const product = study.products.find((p) => p.id === id)
+        return product?.envelope?.data.status !== "ok" || staleProducts.has(id)
+      })
+      if (h.data.expects.length === 0) return at("products", "no product is expected")
+      if (unbuilt.length > 0) return at("products", `${unbuilt.join(", ")} not built, not ok or stale`)
+
+      const verdict = h.data.verdict?.status
+      if (!verdict || verdict === "untested") return at("verdict", "no verdict is recorded")
+
+      if (!sections.some((s) => s.section.answers.includes(h.id))) return at("report", "no report section answers it")
+      return at("done", "verdict recorded and a report section answers it")
+    })
+    .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+
+  if (hypotheses.length === 0) return { next: "hypothesis", hypotheses }
+  const earliest = hypotheses.reduce((min, h) => (ORDER.indexOf(h.stage) < ORDER.indexOf(min) ? h.stage : min), "done" as Stage)
+  return { next: earliest === "done" ? "next-hypothesis" : earliest, hypotheses }
+}

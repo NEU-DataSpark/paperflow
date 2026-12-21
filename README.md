@@ -6,7 +6,7 @@ The CLI manages the folder structure, the common definitions and queries, and th
 
 ## Skills
 
-`skills/paperflow/` holds the Skills that guide an LLM through the research chain with the CLI: register a source, draft and freeze a hypothesis, design a product, write a report section, judge a hypothesis, read the status, and migrate an existing project. Start from `skills/paperflow/SKILL.md`. No other tool is needed for hashes: `paperflow manifest` and `paperflow seal` write them.
+`skills/paperflow/` holds the Skills that guide an LLM and the person it works with through the whole research cycle with the CLI: `guide-study` finds the current stage and says what to do next (it asks for a hypothesis when there is none, and offers the next one when a loop is done); the other Skills cover how to register a source, draft and freeze a hypothesis, design a product, write a report section, judge a hypothesis, read the status, and migrate an existing project. Start from `skills/paperflow/SKILL.md`. No other tool is needed for hashes: `paperflow manifest` and `paperflow seal` write them.
 
 ## Commands
 
@@ -15,7 +15,7 @@ Every command takes an optional study folder (default `.`) and `--json`. Exit co
 | Command | What it does |
 | --- | --- |
 | `init`, `new`, `link`, `unlink`, `retire` | Create a study, allocate IDs and templates, edit references, retire an object |
-| `validate`, `verify`, `status` | Check structure and hashes, check recorded hashes only, show verdicts and what needs attention |
+| `validate`, `verify`, `status` | Check structure and hashes, check recorded hashes only, show verdicts, the stage of each hypothesis and what needs attention |
 | `freeze <H-001> --by <who>` | Freeze a decision rule. A frozen rule changes only with a higher `version` and a `changes` entry for it; unchanged content never gets another `frozen_by` |
 | `manifest <D-001>` | Write the dataset manifest (file hashes and `dir_sha256`) |
 | `seal <P-001>` or `seal <S-001>` | Fill in the hashes of a product envelope (inputs, rules, outputs) or of a source copy |

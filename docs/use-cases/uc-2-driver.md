@@ -21,7 +21,7 @@
 
 ## Main flow
 
-Each step ends with `paperflow validate --json`. The loop is always: change one object, validate, read every issue, fix errors, then read or accept the warnings.
+The `guide-study` Skill leads this flow: at the start of a session it reads the study, finds the earliest unfinished stage, and says what to do next and which decision belongs to the Driver. Without a hypothesis it asks the Driver for one; when every hypothesis has a verdict and the report is shown it asks what to test next, and the cycle starts again. Each step ends with `paperflow validate --json`. The loop is always: change one object, validate, read every issue, fix errors, then read or accept the warnings.
 
 1. **Start the study.** `paperflow init <dir> --name <n> --title <t> --purpose <one sentence>`. The Driver writes the purpose. For an existing project, use the `migrate` Skill instead: copy, never move; record what happened, not what should have; never backdate.
 2. **Register sources.** For each reference, `paperflow new source --type paper|web|...`, then fill in the metadata and, where the license allows, a stored copy with its extracted text. `paperflow seal S-001` fills the copy hashes. The source is `verified` only after someone read it and a quote check passed; otherwise it stays `unverified` and `W-UNVERIFIED` will say so. Skill: `register-source`.
@@ -29,9 +29,9 @@ Each step ends with `paperflow validate --json`. The loop is always: change one 
 4. **Fix the decision rule before the data exists.** Write the rule's `tests`, `support_if` and `refute_if`, then `paperflow freeze H-001 --by <who>`. The frozen hash, version and actor are recorded. Skill: `draft-hypothesis`.
 5. **Collect data.** `paperflow new dataset`, describe the method in `method.md`, collect into `raw/` and `derived/` with whatever tooling suits the study, then `paperflow manifest D-001` to record every file's SHA-256 and `dir_sha256`. Definitions that decide results (what is counted, how things are compared) go in a versioned rule file, `paperflow new rule --name <n>`.
 6. **Build products.** Declare the lineage in `products/products.yaml`, build the table, statistic or chart with your own tools, write the envelope `products/P-001/product.json` with empty hashes, include honest `limits` and a `status`, then `paperflow seal P-001`. Paperflow never runs the build. Skill: `design-product`.
-7. **Write the report.** `paperflow new section`, then prose in `presentation/text.md` where every figure is `{{cell:P-001#key@column}}` and every source is `{{cite:S-001}}`. A bare number is rejected (`E-NUMBER`). Skill: `write-section`.
-8. **Judge.** When the evidence exists and `validate` and `verify` are clean, the Driver or the LLM compares the product values to the frozen rule, exactly as registered, and writes the `verdict` with `judged_by`, `evidence` and honest `reasons`. A product that is partial, failed or stale is not evidence: judge `inconclusive` or rebuild first. Skill: `judge-hypothesis`.
-9. **Review and hand off.** `paperflow status` for what needs attention, `paperflow verify`, then `paperflow readme --out-dir <dir>` and `paperflow graph --format svg --out <file>`. Commit the generated files, and let CI run `validate`, `readme --check` and `graph --check`. The study is now ready for the Reader (UC-1).
+7. **Judge.** When the evidence exists and `validate` and `verify` are clean, the Driver or the LLM compares the product values to the frozen rule, exactly as registered, and writes the `verdict` with `judged_by`, `evidence` and honest `reasons`. A product that is partial, failed or stale is not evidence: judge `inconclusive` or rebuild first. Skill: `judge-hypothesis`.
+8. **Write the report.** `paperflow new section`, then prose in `presentation/text.md` where every figure is `{{cell:P-001#key@column}}` and every source is `{{cite:S-001}}`. A bare number is rejected (`E-NUMBER`). Skill: `write-section`. Write it from the recorded verdicts.
+9. **Present and hand off.** `paperflow status` for what needs attention, `paperflow verify`, then `paperflow readme --out-dir <dir>` and `paperflow graph --format svg --out <file>`. Commit the generated files, and let CI run `validate`, `readme --check` and `graph --check`. The study is now ready for the Reader (UC-1).
 
 ## Keeping it honest when things change
 
@@ -70,8 +70,8 @@ The product meets this use case when each statement is true.
 
 ## Gaps against these expectations today
 
-1. **No single view of "what to do next".** `status` groups warnings but does not map each to the Skill or command that resolves it. The `read-status` Skill does this by prose; the CLI does not.
-2. **No step-level progress.** The CLI cannot say "the study has sources and hypotheses but no data yet". The Driver infers stage from `ls` and `status`.
+1. **Closed in the Skills: "what to do next".** `guide-study` maps the state of the study to the next stage, the Skill that handles it and the decision the Driver owns. The CLI still does not map a warning to a Skill.
+2. **Closed: step-level progress.** `paperflow status` shows the stage of every hypothesis (`rule`, `data`, `products`, `verdict`, `report`, `done`), the Skill that handles it and why, read from the records only. It says where the work stands, not whether the research is good.
 3. **Closed: the report can be previewed.** `paperflow render --out-dir <dir>` shows the prose with the numbers filled in, together with the verdicts, the limits of each product and every warning, so the Driver sees what the Reader will see while the work is unfinished. It works on a study that has warnings; a study with errors is refused and the errors are listed, so `validate` comes first.
 4. **Reviewer sign-off is not a first-class record.** `W-SAME-ACTOR` flags the problem, but there is no record for "a second person reviewed this verdict" that clears it.
 5. **Data collection and product building are outside Paperflow by design.** The Driver gets no help knowing whether a product can be rebuilt from the recorded `code`, `inputs` and `rules`. This is by design (the CLI never builds), and the use case relies on the `code` fields in the envelope being honest. Whether that is enough is a decision for the Driver's team.

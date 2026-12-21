@@ -1,6 +1,6 @@
 ---
 name: paperflow
-description: Build and keep a research study as checkable records with the paperflow command-line tool - sources (references), hypotheses with a decision rule frozen before the data, datasets with hashed manifests, products (tables, statistics, charts) with declared lineage, report sections whose numbers are references to product cells, and a recorded verdict per hypothesis. The tool validates structure, hashes and references and manages links; it never builds products and never judges. Routes to sub-skills for registering a source, drafting a hypothesis and its decision rule, designing a product, writing a report section, judging a hypothesis, reading the study status, and migrating an existing project. Use when the user mentions paperflow, a study folder with STUDY.yaml, a hypothesis or decision rule to register or freeze, registering a reference or a quote check, a data manifest or hashes, a product or its lineage, tracing a number in a report to its data, a verdict, stale products, or "validate the study".
+description: Build and keep a research study as checkable records with the paperflow command-line tool - sources (references), hypotheses with a decision rule frozen before the data, datasets with hashed manifests, products (tables, statistics, charts) with declared lineage, report sections whose numbers are references to product cells, and a recorded verdict per hypothesis. The tool validates structure, hashes and references and manages links; it never builds products and never judges. Starts from the guide-study sub-skill, which finds the current stage of the study and leads the person through the cycle (hypothesis, sources, frozen rule, data, products, verdict, report, presentation, next hypothesis). Routes to sub-skills for registering a source, drafting a hypothesis and its decision rule, designing a product, writing a report section, judging a hypothesis, reading the study status, and migrating an existing project. Use when the user mentions paperflow, a study folder with STUDY.yaml, a hypothesis or decision rule to register or freeze, registering a reference or a quote check, a data manifest or hashes, a product or its lineage, tracing a number in a report to its data, a verdict, stale products, "validate the study", "what next", or the start of any research work.
 ---
 
 # paperflow
@@ -38,14 +38,18 @@ Run `paperflow <command> [study-dir]`. If it is not on `PATH`, run `node <paperf
 
 Never "fix" an issue by loosening the truth: do not invent a quote to pass `E-QUOTE`, do not mark a source `verified` to pass `W-UNVERIFIED`, do not edit a frozen rule without bumping its version and adding a `changes` entry for it, and do not write a number into a report to avoid a cell reference.
 
+## Start here
+
+At the start of every session, and whenever a step is finished, follow [guide-study](guide-study/SKILL.md). It reads the study, finds the earliest unfinished stage and says what to do next and what the person must decide. With no hypothesis yet it asks the person for one; with a hypothesis it moves on to data, then products, a verdict, the report and the presentation page, and then asks what to test next. The person owns the question, the decision rules and the acceptance of warnings: you do the legwork and stop to ask at those points.
+
 ## The order of work
 
 1. **Sources** first: [register-source](register-source/SKILL.md).
 2. **Hypotheses** next, with a decision rule that is **frozen before the data exists**: [draft-hypothesis](draft-hypothesis/SKILL.md).
 3. **Data and products**: collect or derive data and write its manifest, then design and record products: [design-product](design-product/SKILL.md).
-4. **Report text**: [write-section](write-section/SKILL.md).
-5. **Verdicts**: [judge-hypothesis](judge-hypothesis/SKILL.md).
-6. **Anytime**: [read-status](read-status/SKILL.md) to see what needs attention; [migrate](migrate/SKILL.md) to bring an existing project into this structure.
+4. **Verdicts**: [judge-hypothesis](judge-hypothesis/SKILL.md).
+5. **Report text** from the recorded verdicts, then the presentation page with `paperflow render`: [write-section](write-section/SKILL.md).
+6. **Anytime**: [read-status](read-status/SKILL.md) to see what needs attention; [migrate](migrate/SKILL.md) to bring an existing project into this structure. A new hypothesis starts the order again.
 
 The folder layout and the fields of every object are in [references/study-layout.md](references/study-layout.md). Hashes are written by `paperflow manifest` and `paperflow seal`; do not compute or type them by hand.
 
