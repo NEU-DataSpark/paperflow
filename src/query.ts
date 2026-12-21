@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs"
 import { join, posix } from "node:path"
 
-import { readTable } from "./csv.ts"
+import { readTable, type CsvTable } from "./csv.ts"
 import { collectEdges, type Edge } from "./edges.ts"
 import type { Kind, Study } from "./study.ts"
 
@@ -117,6 +117,14 @@ export interface CellValue {
 export function parseCellRef(ref: string): { product: string; key?: string; column?: string } | undefined {
   const m = /^([A-Z]-\d+)(?:#([^@]*)(?:@(.+))?)?$/.exec(ref)
   return m ? { product: m[1]!, key: m[2], column: m[3] } : undefined
+}
+
+/** The `data` output of a product read as a table, or undefined when the product has no envelope, no data output or the file is missing. Only reads. */
+export function productTable(study: Study, product: string): CsvTable | undefined {
+  const envelope = study.products.find((p) => p.id === product)?.envelope
+  const output = envelope?.data.outputs.find((o) => o.role === "data")
+  const path = envelope && output ? join(study.root, posix.join(envelope.dir, output.path)) : undefined
+  return path !== undefined && existsSync(path) ? readTable(readFileSync(path, "utf8")) : undefined
 }
 
 /** Looks a cell up in the `data` output of its product. Only reads; never computes. */

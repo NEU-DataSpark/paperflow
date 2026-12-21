@@ -25,6 +25,7 @@ Run `paperflow <command> [study-dir]`. If it is not on `PATH`, run `node <paperf
 | Where does the study stand | `paperflow status` |
 | Check recorded hashes | `paperflow verify [--offline]` |
 | Overview and graph | `paperflow readme --out-dir <dir>`, `paperflow graph --format svg\|mermaid` |
+| The presentation page (report with its numbers filled in) | `paperflow render --out-dir <dir>` |
 
 `new`, `link`, `unlink`, `retire` and `freeze` edit only the field they own and keep comments and layout. `manifest` and `seal` only read files and fill in hash fields: they produce no content, and no other tool is needed for hashes. Prefer them to hand-editing references. Edit the other fields (titles, statements, rules, definitions) by hand.
 

@@ -2,6 +2,7 @@ import { Command, CommanderError } from "commander"
 
 import pkg from "../package.json" with { type: "json" }
 import { graphCommand, readmeCommand, type GraphOptions, type ReadmeCommandOptions } from "./commands/graph.ts"
+import { renderCommand, type RenderOptions } from "./commands/render.ts"
 import { freezeCommand, initCommand, linkCommand, newCommand, retireCommand, unlinkCommand, type EditOptions } from "./commands/edit.ts"
 import { manifestCommand, sealCommand, type SealOptions } from "./commands/seal.ts"
 import { verifyCommand, type VerifyOptions } from "./commands/verify.ts"
@@ -49,6 +50,15 @@ function buildProgram(io: Io, finish: (code: ExitCode) => void): Command {
     .option("--check", "compare with the existing files and exit 1 when they differ; write nothing")
     .option("--json", "print the result as JSON")
     .action((dir: string, options: ReadmeCommandOptions) => finish(readmeCommand(dir, options, io)))
+
+  program
+    .command("render")
+    .description("Write the presentation page (index.html) of a study: overview, verdicts, report with its numbers, sources, products and warnings. Refuses a study with errors")
+    .argument("[study-dir]", "root of the study", ".")
+    .requiredOption("--out-dir <dir>", "folder to write index.html into")
+    .option("--check", "compare with the existing file and exit 1 when they differ; write nothing")
+    .option("--json", "print the result as JSON")
+    .action((dir: string, options: RenderOptions) => finish(renderCommand(dir, options, io)))
 
   const root = (cmd: Command) => cmd.argument("[study-dir]", "root of the study", ".").option("--json", "print the result as JSON")
 

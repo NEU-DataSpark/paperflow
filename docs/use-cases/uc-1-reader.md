@@ -45,7 +45,7 @@ The reader should not have to browse the folder tree. Seven places carry the who
 
    Zero errors says the structure and hashes hold. It says nothing about whether the conclusion is right. The verdict column says who judged: `(llm)` is a different weight from a named person.
 3. **Read one hypothesis end to end.** `paperflow get H-001` shows the statement, the prediction, the `basis` (which source motivates it, with a verbatim quote), the frozen `decision_rule` and the `verdict` with its `reasons`. The reader checks three things: the rule has `frozen_at` and `frozen_by`; there is a `counterexample` or `baseline` in the basis (otherwise `W-NO-COUNTER`); the `reasons` state the limits.
-4. **Read the report.** In `presentation/text.md` each paragraph sits under a heading such as `## r-1`. Numbers appear as `{{cell:P-001#integer@violations}}` and citations as `{{cite:S-001}}`. A bare number in this prose would have been rejected by `validate` (`E-NUMBER`), so every figure the reader sees has a product behind it.
+4. **Read the report.** In `presentation/text.md` each paragraph sits under a heading such as `## r-1`. Numbers appear as `{{cell:P-001#integer@violations}}` and citations as `{{cite:S-001}}`. A bare number in this prose would have been rejected by `validate` (`E-NUMBER`), so every figure the reader sees has a product behind it. To read the report with the numbers filled in, open the page written by `paperflow render --out-dir <dir>`: each number is the value of its cell, listed again in a table of figures with its `trace` command.
 5. **Trace a number that matters.** `paperflow trace 'P-001#integer@violations'` prints the cell value and the chain behind it:
 
    ```
@@ -82,23 +82,23 @@ The product meets this use case when each statement is true for the demo study a
 - [ ] Output is deterministic (sorted by ID, no timestamps), so two readers of the same commit see the same thing.
 - [ ] The tool never states a conclusion about the research question that no recorded verdict states.
 
-### Expectations for the `render` command (once it exists)
+### Expectations for the `render` command
 
-These close gap 1. They follow from the checks above, not from a finished design, so adjust them to the command as built.
+These closed gap 1. `tests/render.test.ts` checks them against fixtures and the demo study.
 
-- [ ] The rendered report contains no placeholder: every `{{cell:...}}` is replaced by the product's value, shown with the column's `unit` and `format`, and every `{{cite:...}}` by a citation with a reference list built from the sources.
-- [ ] Render refuses to produce a report from a study that has errors, and says why. It never prints a number that `validate` would have rejected.
-- [ ] The rendered report keeps what the reader needs to doubt it: the section's hypotheses with their recorded verdicts and actors, and each product's `limits` and `status`.
-- [ ] A rendered number can be traced back. The reader can go from a figure to its `trace` chain, for example through the cell reference kept next to it, or a link, or a table of figures.
-- [ ] Render is read-only on the study, deterministic (same commit, same output) and has a `--check` mode like `readme` and `graph`, so CI can confirm the committed report is current.
-- [ ] Stale or non-`ok` products are visible in the rendered report, not hidden.
+- [x] The rendered report contains no placeholder: every `{{cell:...}}` is replaced by the product's value, shown with the column's `unit` and `format`, and every `{{cite:...}}` by a citation with a reference list built from the sources.
+- [x] Render refuses to produce a report from a study that has errors, and says why. It never prints a number that `validate` would have rejected.
+- [x] The rendered report keeps what the reader needs to doubt it: the section's hypotheses with their recorded verdicts and actors, and each product's `limits` and `status`.
+- [x] A rendered number can be traced back. The reader can go from a figure to its `trace` chain, for example through the cell reference kept next to it, or a link, or a table of figures.
+- [x] Render is read-only on the study, deterministic (same commit, same output) and has a `--check` mode like `readme` and `graph`, so CI can confirm the committed report is current.
+- [x] Stale or non-`ok` products are visible in the rendered report, not hidden.
 
 ## Gaps against these expectations today
 
 These are real differences between what this use case expects and what the current CLI and demo do. They are listed so they get decided, not hidden.
 
-1. **The report cannot be read as prose yet: a `render` command is not built.** The placeholders are not the problem. `presentation/text.md` deliberately stores `{{cell:...}}` and `{{cite:...}}` instead of values, because that is what lets `validate` reject a bare number (`E-NUMBER`) or a dangling reference (`E-REF`) and lets `trace` walk from a sentence to its data. What is missing is the output step: nothing turns that source text into a finished report with the numbers filled in and a reference list. The `render` command now being built is the intended fix, and it needs no change to the placeholder design. Until it ships, the reader substitutes values by hand or uses `trace` cell by cell. This is the largest gap for step 4. The expectations the command should meet for this use case are in the next section.
+1. **Closed: the report can be read as prose.** `paperflow render` writes one HTML page in which every `{{cell:...}}` is replaced by the product's value and every `{{cite:...}}` links to its source. The placeholders stay in `presentation/text.md`, so `validate` still rejects a bare number (`E-NUMBER`) and a dangling reference (`E-REF`) and `trace` still walks from a sentence to its data. The expectations the command meets are in the next section.
 2. **The generated overview shows verdicts but not their reasons.** The `README.md` table lists the recorded verdict, basis, data and products. The `reasons`, the evidence list, the actor, and warnings are in `status` and the hypothesis file, not in the overview a no-CLI reader opens first.
 3. **`paperflow get` shows raw YAML.** Step 3 works, but the reader sees the whole file, and there is no focused "one hypothesis, its rule, its evidence and its warnings" view.
-4. **No statement of what was not checked.** A reader who runs only `validate` may take `0 errors` as more than it is. Neither `status` nor the overview says that `validate` does not test whether the products can be rebuilt or whether the conclusion is right.
+4. **Partly closed: what was not checked.** The rendered page ends with a fixed statement that `0 errors` does not mean the conclusion is right and that no product was rebuilt. `status` and the generated `README.md` still do not say it.
 5. **A reader without the CLI cannot re-check hashes.** The study does not say which of its guarantees depend on running the CLI.
