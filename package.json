@@ -1,6 +1,6 @@
 {
   "name": "@neu-dataspark/paperflow",
-  "version": "0.0.0",
+  "version": "0.0.1-dev.local.1",
   "description": "CLI for the structure, references and checks of a research study",
   "license": "Apache-2.0",
   "repository": {
