@@ -16,8 +16,8 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Existing stable release tag to publish, vX.Y.Z (empty publishes the package.json version from the current ref)
-        required: false
+        description: Existing stable release tag to publish, vX.Y.Z
+        required: true
         type: string
 
 permissions:
@@ -151,10 +151,13 @@ jobs:
         env:
           RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag || github.ref_name }}
         run: |
-          version="${RELEASE_TAG#v}"
-          if [ -z "$version" ] || [ "$version" = "$RELEASE_TAG" ]; then
-            version="$(node -p "require('./package.json').version")"
+          # Only a stable tag vX.Y.Z is published here. There is no fallback to package.json: its version is a local development
+          # version, and publishing it would move the npm `latest` tag to a prerelease.
+          if ! printf '%s\n' "$RELEASE_TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "::error::Expected a stable release tag vX.Y.Z, got '${RELEASE_TAG}'"
+            exit 1
           fi
+          version="${RELEASE_TAG#v}"
           echo "version=${version}" >> "$GITHUB_OUTPUT"
           echo "Resolved release version: ${version}"
 
