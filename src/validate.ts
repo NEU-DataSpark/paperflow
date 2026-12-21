@@ -15,7 +15,7 @@ const NEEDS_EVIDENCE = new Set(["supported", "refuted", "mixed", "not_supported"
 /** Verdicts that rely on the products being sound; citing a partial or stale product for them gives W-EVIDENCE-PARTIAL. */
 const RELIES_ON_PRODUCTS = new Set(["supported", "refuted"])
 
-/** Outputs each product kind must have (spec section 8.3; `study-overview` is decision D18). */
+/** Outputs each product kind must have (`study-overview` is the overview the CLI draws itself). */
 const REQUIRED_OUTPUTS: Record<string, string[]> = {
   stat: ["data"],
   table: ["data"],
@@ -74,7 +74,7 @@ export function staleReasons(study: Study, product: ProductObject): string[] {
     if (!rule) continue
     if (rule.data.version !== recorded.version) reasons.push(`rule ${recorded.name} changed ${recorded.version} -> ${rule.data.version}`)
     else if (ruleContentHash(rule.data) !== recorded.sha256) {
-      // Before decision D30 the recorded hash covered the whole rule file. A hash that is still the hash of the unchanged file was written that way: say so, never accept it silently.
+      // Earlier versions of the CLI recorded a hash that covered the whole rule file. A hash that is still the hash of the unchanged file was written that way: say so, never accept it silently.
       if (recorded.sha256 === rule.sha256) reasons.push(`rule ${recorded.name}: the recorded hash uses the old whole-file hash scheme; run \`paperflow seal ${product.id}\` to record the current one`)
       else reasons.push(`rule ${recorded.name} changed without a version bump`)
     } else continue
@@ -323,8 +323,8 @@ function checkHypotheses(study: Study, log: IssueLog, stale: readonly StaleProdu
 const actor = (value: string | undefined) => value?.trim().toLowerCase() ?? ""
 
 /**
- * W-SAME-ACTOR (decision D32): the same actor is recorded as the verifier of a source the hypothesis relies on, as the one who froze its rule and as the one who judged the verdict.
- * It only compares three records. It does not evaluate the verdict (D12) and says nothing about whether it is right.
+ * W-SAME-ACTOR: the same actor is recorded as the verifier of a source the hypothesis relies on, as the one who froze its rule and as the one who judged the verdict.
+ * It only compares three records. It does not evaluate the verdict and says nothing about whether it is right.
  */
 function checkSameActor(study: Study, log: IssueLog, h: Loaded<Hypothesis>): void {
   const frozenBy = actor(h.data.decision_rule?.frozen_by)
@@ -343,7 +343,7 @@ function checkSameActor(study: Study, log: IssueLog, h: Loaded<Hypothesis>): voi
   )
 }
 
-/** G5: with dates only, the same day does not count as late. */
+/** With dates only, the same day does not count as late. */
 function isLate(frozen: string, collected: string): boolean {
   if (frozen.length === 10 || collected.length === 10) return frozen.slice(0, 10) > collected.slice(0, 10)
   return Date.parse(frozen) > Date.parse(collected)

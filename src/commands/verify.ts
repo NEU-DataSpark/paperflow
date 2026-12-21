@@ -22,7 +22,7 @@ interface NotChecked {
 /**
  * Checks every hash recorded in the study: dataset manifests, source copies and product outputs.
  * A file in external storage that is not on this machine cannot be checked. With `--offline` it is reported as "not checked"
- * and only the hashes recorded in git are compared (decision D27); without it, the missing file is an error.
+ * and only the hashes recorded in git are compared; without it, the missing file is an error.
  */
 export function verifyCommand(dir: string, options: VerifyOptions, io: Io): ExitCode {
   const result = validateStudy(dir)

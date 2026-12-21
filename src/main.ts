@@ -22,7 +22,6 @@ function buildProgram(io: Io, finish: (code: ExitCode) => void): Command {
     .configureOutput({ writeOut: io.out, writeErr: io.err })
     .exitOverride()
     .allowExcessArguments(false)
-    .addHelpText("after", "\nSee docs/decisions.md for the design.")
 
   program
     .command("validate")

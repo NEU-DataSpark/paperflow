@@ -9,7 +9,7 @@ import { dirSha256, ruleContentHash, sha256 } from "../hash.ts"
 import type { Io } from "../io.ts"
 import { loadStudy, type Study } from "../study.ts"
 
-// `manifest` and `seal` only read files and fill in hash fields. They produce no content and invent no field, so they stay inside decisions D2 and G10.
+// `manifest` and `seal` only read files and fill in hash fields. They produce no content and invent no field, so they stay inside the rule that the CLI never builds products and never judges a verdict.
 
 export interface SealOptions {
   json?: boolean

@@ -1,6 +1,6 @@
 import type { Model } from "./model.ts"
 
-// The study overview diagram, drawn by the CLI itself (decision D17, section 3.4). Five columns from left to right:
+// The study overview diagram, drawn by the CLI itself. Five columns from left to right:
 // sources, hypotheses, datasets, products that test a hypothesis, and the report. The same study always gives the same bytes.
 
 const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)

@@ -23,7 +23,7 @@ interface Group {
   nodes: { node: string; text: string }[]
 }
 
-/** The complete relationship graph as a Mermaid flowchart (decision D17, section 3.4). Arrows point from the object that refers to the object it refers to. */
+/** The complete relationship graph as a Mermaid flowchart. Arrows point from the object that refers to the object it refers to. */
 export function renderMermaid(model: Model): string {
   const groups: Group[] = [
     { key: "S", title: "Sources", nodes: model.sources.map((s) => ({ node: nodeId(s.id), text: label(s.id, s.title) })) },

@@ -1,6 +1,6 @@
 import { z } from "zod"
 
-// Metadata schema of every object kind. Unknown fields are kept and ignored (spec section 13).
+// Metadata schema of every object kind. Unknown fields are kept and ignored.
 // A file that does not match is reported as E-SCHEMA. Rules that need more than the shape (links, hashes, vocabularies of records) live in validate.ts.
 
 export const SUPPORTED_MAJOR = "1"

@@ -38,7 +38,7 @@ const usage = (io: Io, message: string): ExitCode => {
 // ---------------------------------------------------------------- freeze
 
 /**
- * Freezes the decision rule of a hypothesis: writes `frozen_sha256` (decision D13), `frozen_by` (D16) and `frozen_version` (D29).
+ * Freezes the decision rule of a hypothesis: writes `frozen_sha256`, `frozen_by` and `frozen_version`.
  * A rule that already has a hash is only frozen again when its content changed together with a higher `version` and a `changes` entry for that version;
  * then `frozen_at` is set to the time of the new freeze. With unchanged content, `frozen_by` is never overwritten.
  */
@@ -80,7 +80,7 @@ export function freezeCommand(id: string, dir: string, options: EditOptions, io:
         // The hash covers `version`, so the frozen version is known: a missing or wrong `frozen_version` is corrected to it.
         changed = recordedBy === undefined || lastVersion !== version
       } else {
-        // Changed content: a new freeze needs a higher version and a `changes` entry for it (decision D29).
+        // Changed content: a new freeze needs a higher version and a `changes` entry for it.
         const changes = (doc.get("changes") as { toJSON: () => { version?: number }[] } | null)?.toJSON() ?? []
         if (lastVersion === undefined)
           return refuse(
@@ -169,7 +169,7 @@ function writeNew(study: Study, file: string, content: string): void {
   writeFileSync(path, content)
 }
 
-/** Allocates the next ID of a kind and writes a template that passes `validate`, to be filled in. Products get a registry entry only: the producer writes the envelope (decision D2). */
+/** Allocates the next ID of a kind and writes a template that passes `validate`, to be filled in. Products get a registry entry only: the producer writes the envelope. */
 export function newCommand(kind: string, dir: string, options: EditOptions, io: Io): ExitCode {
   if (!NEW_KINDS.includes(kind as (typeof NEW_KINDS)[number])) return usage(io, `unknown kind '${kind}'; use ${NEW_KINDS.join(", ")}`)
   const study = openStudy(dir, io)

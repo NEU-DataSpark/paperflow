@@ -4,7 +4,7 @@ import { join } from "node:path"
 import { writeAtomic } from "./fs.ts"
 import type { Validation } from "./validate.ts"
 
-/** Where the cache lives, relative to the study root. The folder is not in git (decision D27). */
+/** Where the cache lives, relative to the study root. The folder is not in git. */
 export const REGISTRY_PATH = ".paperflow/registry.json"
 
 interface RegistryObject {

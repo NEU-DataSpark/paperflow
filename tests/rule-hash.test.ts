@@ -11,7 +11,7 @@ const read = (dir: string, file: string) => readFileSync(join(dir, file), "utf8"
 const write = (dir: string, file: string, text: string) => writeFileSync(join(dir, file), text)
 const codes = (dir: string) => issuesOf(dir).map((i) => i.code)
 
-describe("ruleContentHash (decision D30)", () => {
+describe("ruleContentHash", () => {
   const rule = { name: "r", version: 1, params: { k: 1 }, definitions: { a: "b" } }
 
   it("covers only version, params and definitions", () => {
@@ -70,7 +70,7 @@ describe("a product stays fresh when only what the rule cites or records changes
 })
 
 describe("an envelope sealed with the old whole-file rule hash", () => {
-  /** The envelope of valid-minimal with the rule hash the CLI wrote before D29: the SHA-256 of the whole rule file. */
+  /** The envelope of valid-minimal with the rule hash the CLI wrote when it hashed the whole file: the SHA-256 of the whole rule file. */
   function legacy() {
     const dir = copyFixture("valid-minimal")
     const envelope = JSON.parse(read(dir, "products/P-001/product.json"))

@@ -1,4 +1,4 @@
-/** One finding of `paperflow validate` (docs/decisions.md, section 3.1). */
+/** One finding of `paperflow validate`. */
 export interface Issue {
   /** Stable code such as `E-REF`. Codes starting with `E-` are errors and codes starting with `W-` are warnings. */
   code: string

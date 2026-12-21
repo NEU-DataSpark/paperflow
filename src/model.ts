@@ -4,7 +4,7 @@ import { splitRuleRef } from "./edges.ts"
 import type { Study } from "./study.ts"
 
 // A flat, sorted view of a study that the README, the Mermaid graph and the SVG diagram are drawn from.
-// It reads object metadata only, never product contents (decision D17). Folds declarations that are the inverse of each other (D17).
+// It reads object metadata only, never product contents. Folds declarations that are the inverse of each other.
 
 export interface SourceNode {
   id: string

@@ -1,6 +1,6 @@
 # What `paperflow validate` must report for each fixture. valid-minimal must have no errors.
 # `errors` must match exactly. Warnings listed must appear. W-NO-COUNTER appears in every fixture because their `basis` is empty, and is not listed.
-# Codes are the ones in docs/decisions.md section 3 and SPEC.md section 12; only the listed codes may appear.
+# Codes are the ones in skills/paperflow/references/issues.md; only the listed codes may appear.
 # The CLI does not compute verdicts. Every hypothesis carries a recorded `verdict`; the CLI checks only its form and evidence.
 valid-minimal:
   errors: []
@@ -20,7 +20,7 @@ e-src-web-no-accessed:
 w-src-link-only:
   errors: []
   warnings: [W-SRC-LINK-ONLY]
-  note: "a web source with `url` and `accessed` but no stored copy is allowed (D24, D26); E-QUOTE is skipped for it"
+  note: "a web source with `url` and `accessed` but no stored copy is allowed; E-QUOTE is skipped for it"
 e-verified-link-only:
   errors: [E-VERIFIED]
   warnings: [W-SRC-LINK-ONLY]

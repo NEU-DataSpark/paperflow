@@ -6,7 +6,7 @@ export interface Edge {
   from: string
   to: string
   rel: string
-  /** The kind the target must have (spec section 3, the table of allowed edges). */
+  /** The kind the target must have. */
   expects: Kind
   /** File that declares the reference, relative to the study root. */
   file: string

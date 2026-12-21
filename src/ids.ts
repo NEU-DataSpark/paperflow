@@ -22,7 +22,7 @@ function highest(study: Study, prefix: string): number {
   return max
 }
 
-/** The next free ID of a kind. An ID, once used, is never reused (spec section 3). */
+/** The next free ID of a kind. An ID, once used, is never reused. */
 export function nextId(study: Study, kind: NumberedKind): string {
   const number = highest(study, PREFIX[kind]) + 1
   // Report sections are numbered without padding (R-1, R-3.2); the other IDs have at least three digits.

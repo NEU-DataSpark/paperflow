@@ -1,6 +1,6 @@
 const pad = (n: number, width = 2) => String(n).padStart(width, "0")
 
-/** The calendar date in the local time zone, as `2026-12-20` (decision D33). The local date is the one a person sees on their own calendar. */
+/** The calendar date in the local time zone, as `2026-12-20`. The local date is the one a person sees on their own calendar. */
 export function localDate(now: Date = new Date()): string {
   return `${pad(now.getFullYear(), 4)}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
 }

@@ -6,7 +6,7 @@ import type { TestContext } from "vite-plus/test"
 import { EXIT } from "../src/exit-codes.ts"
 import { run, type Io } from "../src/main.ts"
 
-/** One issue in the `--json` output of `paperflow validate` (docs/decisions.md, section 3.1). */
+/** One issue in the `--json` output of `paperflow validate`. */
 export interface Issue {
   code: string
   severity: "error" | "warning"

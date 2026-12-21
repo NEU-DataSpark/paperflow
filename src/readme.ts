@@ -26,7 +26,7 @@ function imageLink(model: Model, options: ReadmeOptions): string | undefined {
   return options.outDirInStudy === undefined ? `../${model.overviewImage}` : posix.relative(options.outDirInStudy || ".", model.overviewImage)
 }
 
-/** The study overview `README.md` (decision D17, section 3.4). It reads object metadata only. */
+/** The study overview `README.md`. It reads object metadata only. */
 export function renderReadme(model: Model, options: ReadmeOptions = {}): string {
   const image = imageLink(model, options)
   const blocks: string[] = [

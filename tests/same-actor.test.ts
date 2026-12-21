@@ -13,7 +13,7 @@ const change = (dir: string, file: string, from: string | RegExp, to: string) =>
 }
 const same = (dir: string) => issuesOf(dir).filter((i) => i.code === "W-SAME-ACTOR")
 
-describe("W-SAME-ACTOR (decision D32)", () => {
+describe("W-SAME-ACTOR", () => {
   it("warns once for a hypothesis whose verifier, freezer and judge are the same actor", () => {
     const found = same(copyFixture("w-same-actor"))
     expect(found).toHaveLength(1)

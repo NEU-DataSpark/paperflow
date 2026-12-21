@@ -174,7 +174,7 @@ describe("freeze", () => {
   it("repairs a changed rule once version is bumped and changes has an entry for it, and says the rule was refrozen", () => {
     const dir = copyOf("e-rule-frozen-changed")
     expect(errors(dir).map((e) => e.code)).toEqual(["E-RULE-FROZEN"])
-    // Since decision D29 `freeze` no longer repairs a changed rule on its own: the edit must be declared first.
+    // `freeze` no longer repairs a changed rule on its own: the edit must be declared first.
     expect(exec(["freeze", "H-001", dir, "--by", "A. Person"]).exit).toBe(EXIT.FAILED)
     const file = join(dir, "hypotheses/H-001.yaml")
     writeFileSync(

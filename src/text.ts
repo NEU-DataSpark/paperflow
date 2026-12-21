@@ -3,7 +3,7 @@ import { join, posix } from "node:path"
 
 import type { SectionObject, Study } from "./study.ts"
 
-/** `{{cite:S-001}}` and `{{cell:P-003#key@column}}` references in report text (decision D11). */
+/** `{{cite:S-001}}` and `{{cell:P-003#key@column}}` references in report text. */
 export const CITE_RE = /\{\{cite:([^}\s]+)\}\}/g
 export const CELL_RE = /\{\{cell:([^#}\s]+)#([^@}]*)@([^}]+)\}\}/g
 
@@ -54,7 +54,7 @@ export function citedIds(text: string): string[] {
 }
 
 /**
- * Finds the first bare number in prose (decision G9): Arabic digits outside headings, fenced code, code spans, `{{...}}` references and IDs.
+ * Finds the first bare number in prose: Arabic digits outside headings, fenced code, code spans, `{{...}}` references and IDs.
  * Returns the offending fragment, or undefined when the text has none.
  */
 export function findBareNumber(text: string): string | undefined {
