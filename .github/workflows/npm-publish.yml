@@ -1,0 +1,176 @@
+name: Publish npm
+
+# Publishes @neu-dataspark/paperflow to npm through npm trusted publishing (OIDC).
+# No npm token is stored in this repository: the trusted publisher entry on npmjs.com
+# must point at this repository and at the workflow file name `npm-publish.yml`.
+
+on:
+  push:
+    branches:
+      - main
+  release:
+    types:
+      - published
+  # Stable publish of an existing release tag. A release published with GITHUB_TOKEN does not
+  # fire the release event, so a workflow can dispatch this one instead.
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing stable release tag to publish, vX.Y.Z (empty publishes the package.json version from the current ref)
+        required: false
+        type: string
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: npm-publish-${{ github.event_name }}-${{ inputs.tag || github.ref || github.run_id }}
+  cancel-in-progress: false
+
+env:
+  # The demo study is a mandatory acceptance target: a missing demo fails the tests instead of skipping them.
+  PAPERFLOW_REQUIRE_DEMO: "1"
+
+jobs:
+  publish-dev:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: paperflow
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: paperflow
+
+      - uses: actions/checkout@v7
+        with:
+          repository: NEU-DataSpark/paperflow-demo
+          path: paperflow-demo
+
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: paperflow/package.json
+
+      # Node 24 ships an npm that supports trusted publishing (npm 11.5.1 or newer).
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: paperflow/pnpm-lock.yaml
+          registry-url: https://registry.npmjs.org
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Verify lockfile stability
+        run: git diff --exit-code -- pnpm-lock.yaml
+
+      - name: Check (format and lint)
+        run: pnpm check
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Test
+        run: pnpm test
+
+      - name: Resolve dev version
+        id: version
+        run: |
+          base_version="$(node -p "require('./package.json').version")"
+          dev_version="${base_version}-dev.${{ github.run_number }}"
+          echo "version=${dev_version}" >> "$GITHUB_OUTPUT"
+          echo "Resolved dev version: ${dev_version}"
+
+      - name: Stamp dev version
+        env:
+          DEV_VERSION: ${{ steps.version.outputs.version }}
+        run: npm version --no-git-tag-version --allow-same-version "$DEV_VERSION"
+
+      - name: Build
+        run: pnpm build
+
+      - name: Smoke test the built command
+        run: node dist/cli.mjs --version
+
+      - name: Verify package contents
+        run: npm pack --dry-run
+
+      - name: Publish dev version to npm
+        run: npm publish --tag dev --access public --provenance
+
+  publish-release:
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'release' && github.event.action == 'published' && !github.event.release.prerelease && !github.event.release.draft)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: paperflow
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: paperflow
+          ref: ${{ github.event.release.tag_name || inputs.tag || github.ref }}
+
+      - uses: actions/checkout@v7
+        with:
+          repository: NEU-DataSpark/paperflow-demo
+          path: paperflow-demo
+
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: paperflow/package.json
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: paperflow/pnpm-lock.yaml
+          registry-url: https://registry.npmjs.org
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Verify lockfile stability
+        run: git diff --exit-code -- pnpm-lock.yaml
+
+      - name: Check (format and lint)
+        run: pnpm check
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Test
+        run: pnpm test
+
+      - name: Resolve release version
+        id: version
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag || github.ref_name }}
+        run: |
+          version="${RELEASE_TAG#v}"
+          if [ -z "$version" ] || [ "$version" = "$RELEASE_TAG" ]; then
+            version="$(node -p "require('./package.json').version")"
+          fi
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+          echo "Resolved release version: ${version}"
+
+      - name: Stamp release version
+        env:
+          RELEASE_VERSION: ${{ steps.version.outputs.version }}
+        run: npm version --no-git-tag-version --allow-same-version "$RELEASE_VERSION"
+
+      - name: Build
+        run: pnpm build
+
+      - name: Smoke test the built command
+        run: node dist/cli.mjs --version
+
+      - name: Verify package contents
+        run: npm pack --dry-run
+
+      - name: Publish to npm
+        run: npm publish --access public --provenance

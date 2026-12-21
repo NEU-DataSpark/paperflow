@@ -3,6 +3,10 @@
   "version": "0.0.0",
   "description": "CLI for the structure, references and checks of a research study",
   "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/NEU-DataSpark/paperflow.git"
+  },
   "type": "module",
   "bin": {
     "paperflow": "./dist/cli.mjs"
