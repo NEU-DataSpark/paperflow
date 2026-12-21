@@ -99,7 +99,7 @@ derive: {rules: ["equality@2"], command: "..."}
 
 ## Product
 
-`products/products.yaml` declares lineage: `{id: P-001, kind: table, inputs: [D-001], rules: ["equality@2"], tests: [H-001]}`. `kind` is one of `stat`, `table`, `chart`, `matrix`, `text`, `study-overview`. Whoever builds the product writes `products/P-001/product.json`:
+`products/products.yaml` declares lineage: `{id: P-001, kind: table, inputs: [D-001], rules: ["equality@2"], tests: [H-001]}`. `kind` is one of `stat`, `table`, `chart`, `matrix`, `text`. Whoever builds the product writes `products/P-001/product.json`:
 
 `id`, `schema_version`, `kind`, `title`, `question`, `tests`, `inputs` (`{ref: D-001, sha256: <dir_sha256 of the dataset manifest>}`), `rules` (`{name, version, sha256: <hash of the rule's version, params and definitions>}`), `code` (`{path, commit, sha256}`), `params`, `outputs` (`{role, path, sha256}`; a table needs role `data`), `key`, `columns` (`{name, type, role, unit, format, label}`), `limits` (`{text, severity: info|warn}`), `status` (`ok | partial | failed | not_computed`), `status_note` (required when status is not `ok`), `built_at`, `links`. Write the envelope with empty `sha256` values and run `paperflow seal P-001`: it fills in `inputs[].sha256`, `rules[].sha256` and `outputs[].sha256` and nothing else.
 

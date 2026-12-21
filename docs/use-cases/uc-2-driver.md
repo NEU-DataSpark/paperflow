@@ -65,7 +65,7 @@ The product meets this use case when each statement is true.
 - [ ] A number cannot enter the report without a product behind it.
 - [ ] Every Skill works with the commands as they exist: each command, option and issue code a Skill names is real. `tests/skills.test.ts` replays a study built by following them.
 - [ ] The Driver can recover from a failed validation using only the issue's `code`, `id`, `file` and `message` and [`skills/paperflow/references/issues.md`](../../skills/paperflow/references/issues.md).
-- [ ] The generated overview and graph match the study (`readme --check`, `graph --check` exit `0`), so what the Reader sees is what the Driver recorded.
+- [ ] The generated overview and graph match the study (`readme --check`, and `graph --check --out <file>` when the study keeps a graph file, exit `0`), so what the Reader sees is what the Driver recorded.
 - [ ] All generated output is deterministic, so it can be committed and compared in CI.
 
 ## Gaps against these expectations today

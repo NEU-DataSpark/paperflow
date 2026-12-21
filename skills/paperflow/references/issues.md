@@ -19,7 +19,7 @@
 | `E-BY-MISSING` | `verified.by` or `decision_rule.frozen_by` is missing | Record `llm` or a person's name |
 | `E-LIMITS` | A product used by a report section has no `limits` | Add the honest limits of the product (what it cannot show) |
 | `E-STATUS-NOTE` | Product `status` is not `ok` and `status_note` is empty | Explain why in `status_note` |
-| `E-KIND` | Unknown product `kind`, or a required output role is missing (`data` for table, stat, matrix and chart; `chart` for chart; `text` for text; `image` for study-overview) | Fix the kind or add the output |
+| `E-KIND` | Unknown product `kind`, or a required output role is missing (`data` for table, stat, matrix and chart; `chart` for chart; `text` for text) | Fix the kind or add the output |
 | `E-COLUMNS` | A table, chart or matrix has no `columns`, or the data file's header does not match them | Describe every column; make names match the header |
 | `E-KEY` | The `key` is missing, not in `columns`, not unique, or a key value contains `\|`, `@` or `}`; also a `{{cell:...}}` row or column that does not exist | Fix the key or the cell reference |
 | `E-NUMBER` | A bare number in report text | Replace with `{{cell:P-001#key@column}}`, or `{{literal: 2}}` for a number that is not data |

@@ -25,7 +25,7 @@ The reader should not have to browse the folder tree. Seven places carry the who
 
 ## Main flow
 
-1. **Get the overview.** Open the generated `README.md` (written by `paperflow readme`) and the overview diagram `products/P-002/overview.svg`. The diagram reads left to right: sources, hypotheses coloured by their recorded verdict, data, products, result.
+1. **Get the overview.** Open the generated `README.md` (written by `paperflow readme`) or, better, a viewer such as Paperflow Viewer (`paperflow viewer` runs it in a throwaway Docker or Podman container, deleted when the Reader stops it), which draws the lineage diagram from the records and keeps nothing in the study. The diagram reads left to right: sources, hypotheses coloured by their recorded verdict, data, products, result.
 2. **Ask for the state.** Run `paperflow status`. The reader sees the recorded verdicts first, then stale products, then what needs attention:
 
    ```

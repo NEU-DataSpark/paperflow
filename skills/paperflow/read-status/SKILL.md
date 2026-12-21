@@ -1,6 +1,6 @@
 ---
 name: read-status
-description: Read where a paperflow study stands and what needs attention - recorded verdicts, stale products, unverified or link-only sources, hypotheses without a verdict, orphaned objects - and answer questions about relationships (what a number comes from, what a change affects). Use when the user asks for the state of a study, what to do next, what is stale or unverified, where a number in a report comes from, what a change to a rule, dataset or source would affect, or wants an overview or graph.
+description: Read where a paperflow study stands and what needs attention - recorded verdicts, stale products, unverified or link-only sources, hypotheses without a verdict, orphaned objects - and answer questions about relationships (what a number comes from, what a change affects). Use when the user asks for the state of a study, what to do next, what is stale or unverified, where a number in a report comes from, what a change to a rule, dataset or source would affect, wants an overview or graph, or wants to read or browse the study in Paperflow Viewer (`paperflow viewer`: a throwaway Docker or Podman container) or to update or remove the viewer image.
 ---
 
 # Read the status of a study
@@ -26,7 +26,19 @@ Run `impact` before changing a rule, a dataset or a source: it lists the dataset
 
 ## Overview
 
-`paperflow readme --out-dir <dir>` writes `README.md` (counts, tables of every object kind, the recorded verdicts) and `graph.mmd` (the full relationship graph). `paperflow graph --format svg --out <file>` draws the overview image. Add `--check` to compare with the existing files without writing; a difference is exit code `1`. The output is deterministic, so commit it and let CI check it.
+`paperflow readme --out-dir <dir>` writes `README.md` (counts, tables of every object kind, the recorded verdicts) and `graph.mmd` (the full relationship graph). `paperflow graph --format svg --out <file>` draws the overview image. Both are opt-in: a study does not need to keep them, because a viewer such as Paperflow Viewer draws the lineage from the records. Add `--check` (with `--out` for `graph`) to compare with an existing file without writing; a difference is exit code `1`. The output is deterministic.
+
+## Viewer
+
+`paperflow viewer [study-dir]` shows the study in Paperflow Viewer, a documentation site that follows the study while it runs. It needs Docker or Podman and never writes to the study.
+
+- **What it does.** Pulls the image `ghcr.io/neu-dataspark/paperflow-viewer:edge` when it is missing, starts a throwaway container with the study mounted read-only, prints `http://localhost:8080` (this machine only; `--port <n>` changes it) and stays in the foreground. When it stops, the container is deleted and the pulled image is kept.
+- **Updates.** The time of the last pull is recorded outside the study. When it is more than a day old, the next start tries to pull again; if that fails (offline) it warns and uses the local image. `--no-update` skips the refresh.
+- **Runtime and image.** `--runtime docker|podman` (or `PAPERFLOW_CONTAINER_RUNTIME`; otherwise the first one that works), `--image <ref>` (or `PAPERFLOW_VIEWER_IMAGE`). Docker and Podman keep separate images and separate pull records.
+- **Manage the image.** `paperflow viewer status` shows whether the image is pulled, when it was last pulled and whether the next start refreshes it; `paperflow viewer update` pulls now; `paperflow viewer remove` deletes the image and its pull record (it asks nothing, so say what will go before running it). Each takes `--runtime`, `--image` and `--json`.
+- **Exit codes.** `0` after a normal stop, `2` for a wrong port, folder or runtime name, `3` when no runtime works, the image cannot be pulled or the container program fails.
+
+The viewer holds the terminal until it is stopped, and a pull downloads an image. So give the person the command to run in their own terminal, and start it yourself only when they ask. If you start it in the background, the container is named `paperflow-viewer-<port>`; stop it with `docker stop paperflow-viewer-<port>` (or `podman stop ...`), which also deletes it. A study folder named `update`, `remove` or `status` is written `./update`.
 
 ## Hashes
 
