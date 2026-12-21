@@ -1,0 +1,157 @@
+# Paperflow decision log
+
+Status: 2026-12-20. This records the decisions made so far, the changes to the research structure spec, and the open items. A copy of the draft spec is in [`spec/SPEC.md`](spec/SPEC.md) (v0.1, from `docs/research-structure/` in `aicr-asr-research`). Section numbers below refer to it.
+
+"Decided" means the project owner said so explicitly. "Proposed" means it was suggested but not yet confirmed, and must be confirmed before implementation.
+
+## 1. Scope
+
+Paperflow is a repository made of a TypeScript command-line tool (the CLI) and a matching set of Skills. It supports the construction process of basic research.
+
+**The CLI is the constraint gate and the structure-and-relationship manager of a research project.** It is responsible for:
+
+- Folder structure: `init` creates the skeleton, `new` allocates an ID and writes a template, `retire` marks an object retired.
+- Common definitions: the metadata schema of each object kind, exported as JSON Schema.
+- Common queries: `get`, `ls`, `refs`, `used-by`, `trace`, `impact`, and the orphaned and stale objects reported by `status`.
+- Link management: `link` and `unlink` add and remove reference edges between objects, and the CLI checks for dangling references and disallowed edges.
+- Validation: `validate`, `verify`, `freeze`. It checks that the format is correct, the files are complete, references and hashes are consistent, and rules follow the constraints.
+
+**The CLI is not responsible for:**
+
+- How products are produced, or what format the data has. Both are left very free.
+- **Judging whether a research conclusion holds.** Every step of the research chain is iterated by an LLM: the data comes from code written by an LLM, the intermediate research comes from an LLM analysing the raw data with that code, and the interface is assembled by an LLM from the intermediate research. Whether a conclusion holds is also judged by an LLM (or a person) and recorded in the agreed format. The CLI only checks that the record is complete and that the evidence it cites exists. It does not recompute the verdict and does not replace the judgment.
+
+## 2. Decided
+
+| # | Decision | Notes |
+| --- | --- | --- |
+| D1 | The CLI is written in TypeScript, with a matching set of Skills | |
+| D2 | **The CLI does not build products** | Remove the `builder` field, `study build`, `study derive` and incremental builds from the spec (§8.1, §11, §15 step 3). The producer writes the product envelope itself; the CLI only validates it |
+| D3 | **Data format is free** | The spec has three layers. The fixed core (directories, IDs, metadata, reference edges, hashes, status, `limits`) is validated strictly. The free payload (`raw/`, `derived/`, product output files) only has its path and hash registered. The optional convention (`kind`, `columns`, `key`, `{{cell:...}}`) is validated only when declared (columns exist, keys are unique, cited cells exist), and **is not used to compute conclusions** |
+| D4 | Rendering moves out of Paperflow | A free data format cannot be rendered uniformly. The rendering rules in §9 become a contract for renderers, and rendering is implemented elsewhere |
+| D5 | The runtime is Node, published to npm, `npx paperflow` is supported | `engines.node` in `package.json` is provisionally `>=22`, see Q2 |
+| D6 | **No single-file binary (exe)** | Users are assumed to have a Node runtime. Distribution is only through npm and `npx`. (`vp pack --exe` was tried and works, but is not used) |
+| D7 | pnpm is the package manager and Vite Plus (`vp`) is the build tool | Same as the other frontends in this monorepo. `packageManager` is pinned to `pnpm@12.16.1` |
+| D8 | License Apache-2.0, copyright NEU DataSpark | Already in `LICENSE` and `NOTICE` |
+| D9 | Formatting: no semicolons, `printWidth: 200` | The project owner's rule for all repositories. `fmt` ignores Markdown, JSON, YAML, SVG, lockfiles and `docs/spec/` |
+| D10 | The example is in `paperflow-demo`; test fixtures are in this repository | The root of `paperflow-demo` is the root of the example study (associativity of addition; expected results in `expected/validate.yaml`), with no `studies/` subdirectory. Test fixtures with deliberate mistakes are in `paperflow/tests/fixtures/` (expected error codes in `tests/fixtures/EXPECTED.yaml`) |
+| D11 | **Cell references use `@` between key and column** (was G1) | `{{cell:P-003#key@column}}`. Multi-part keys are joined with `\|`. A key may not contain `\|`, `@` or `}`. `paperflow-demo` already uses this. The `docs/spec/SPEC.md` copy keeps the old syntax; this document takes precedence |
+| D12 | **The CLI does not compute or judge conclusions** (was §3.3) | The verdict of a hypothesis is judged by an LLM (or a person) and recorded in the hypothesis file in the format in 3.2. The CLI only validates the format, completeness and evidence references. The structured `tests` in `decision_rule` become a record of criteria registered in advance. The CLI does not evaluate them; it only checks that the products they cite exist (`E-RULE-TEST`) |
+| D13 | **Freeze hash plus a `freeze` command** (was G2) | `decision_rule.frozen_sha256` is the SHA-256 of the `decision_rule` content, canonicalised with RFC 8785 (JCS), excluding `frozen_sha256` itself and `frozen_by`. `paperflow freeze H-001` writes it. The validator recomputes it, and reports `E-RULE-FROZEN` when it differs and there is no `version` bump and no `changes` entry |
+| D14 | **A hypothesis verdict has six values** (was G3) | One more than the five in the spec: `not_supported`, see 3.2. This is a vocabulary for records, not something the CLI computes |
+| D15 | **G4 to G10 are adopted as a whole**, with G4 adjusted because of D12 | See 3.3 |
+| D16 | **`verified` and freezing are open to LLMs** (was Q8) | The spec §14 restriction that models may not mark `verified` or freeze rules is not adopted. Both an LLM and a person may set a source's `verified` and freeze a decision rule, but the actor must be recorded: `verified.by` and `decision_rule.frozen_by` (the value is `llm` or a person's name). `frozen_by` does not take part in the D13 hash. A missing actor record is reported as `E-BY-MISSING`. A source without a `verified` record still gets `W-UNVERIFIED` |
+| D17 | **The CLI generates a study overview and relationship graphs programmatically from existing data** | `paperflow readme` generates the overview `README.md`. `paperflow graph` generates the relationship graph of all objects (Mermaid, `.mmd`) or an SVG. They read only object metadata, never product contents, and the output is deterministic (objects sorted by ID, no timestamps), so the same input gives byte-identical output. See 3.4 |
+| D18 | **The overview SVG is a product of the study and part of the report** | The overview diagram is registered as a product (`kind: study-overview`, `purpose: context`, `tests: []`, output role `image`) and the report section embeds it with `{product: P-002, as: image}`. So it has an envelope, `limits` and hashes like any other product, and it appears in the relationship graph. It is produced with `paperflow graph --format svg --out <file in the product>`. The CLI only writes the file; the producer writes the envelope (D2, G10). See 3.4 |
+| D19 | **All repository content is in English** | Documentation, code, comments, commit messages, pull request text, CLI output and error messages, fixtures, and the demo. This is also written in `AGENTS.md` |
+
+## 3. Specification details
+
+### 3.1 Command-line contract (proposed, to be confirmed)
+
+Skills and CI both depend on it, so it is fixed first:
+
+- Every command supports `--json`. Each issue has a stable code (`E-REF` and so on), an object ID and a file location.
+- Exit codes: `0` no issues, `1` validation errors, `2` command-line usage error, `3` internal error or not implemented yet. Already in `src/exit-codes.ts`.
+- `registry.json` is a cache and is not in git. It is written atomically (write a temporary file, then rename).
+- Offline mode: when `raw` is in external storage and not on this machine, `verify --offline` only checks the hashes recorded in git and clearly marks the result as "not checked".
+
+### 3.2 Format of the hypothesis verdict (D12, D14)
+
+A hypothesis file gains a `verdict`, written by whoever judged it (usually an LLM):
+
+```yaml
+verdict:
+  status: supported      # untested | inconclusive | supported | refuted | mixed | not_supported
+  judged_by: llm         # llm or a person's name
+  judged_at: 2026-12-20
+  evidence: [P-001]      # IDs of the products the judgment relies on
+  reasons: "One or two sentences on why"
+```
+
+| Value | Meaning |
+| --- | --- |
+| `untested` | There is no evidence yet |
+| `inconclusive` | There is evidence, but not enough to judge (product missing, stale, failed or partial, or too few samples) |
+| `supported` | The evidence meets the support condition registered in advance |
+| `refuted` | The evidence meets the refute condition registered in advance |
+| `mixed` | Both the support and the refute condition are met, which means the rule is badly written and a person must handle it |
+| `not_supported` | The evidence is sufficient, but neither the support nor the refute condition is met |
+
+What the CLI checks:
+
+- `E-VERDICT`: `status` is not in the table above; `reasons` is empty; `evidence` contains an ID that does not exist; `evidence` is empty for `supported`, `refuted`, `mixed` or `not_supported`.
+- `W-EVIDENCE-PARTIAL`: a `supported` or `refuted` verdict cites a product whose status is not `ok`, or that is stale.
+- `W-NO-VERDICT`: the hypothesis has a frozen decision rule but no `verdict`.
+
+### 3.3 How the remaining gaps are handled (G4 to G10, adopted)
+
+| # | Gap | Handling |
+| --- | --- | --- |
+| G4 | Where the evidence count of `min_evidence` comes from | Remove the field. The required sample size is written in the criteria text or in `tests` of the `decision_rule` as a record; the CLI does not evaluate it (D12). Already removed in `paperflow-demo` |
+| G5 | `W-RULE-LATE` cannot tell the order of freezing and collecting on the same day | Dates may be written as RFC 3339 timestamps. With dates only, the same day does not count as "late" |
+| G6 | What is hashed: file bytes or canonicalised content | Files are always hashed by bytes, which is simple and reproducible. Canonicalisation is used only for the rule content in D13. The cost is that a formatting change makes dependent objects stale |
+| G7 | The CLI cannot recompute `code.sha256` and `params` in a product envelope | They are declared information. Only their format is checked, and they are not used to decide staleness |
+| G8 | A data source has no suitable `role` in references | Add `data_source` |
+| G9 | What counts as a "bare number" for `E-NUMBER` | Arabic digits in prose. Headings, IDs, code spans and `{{literal: ...}}` are exempt. Numerals written as words are not checked |
+| G10 | Who writes the product envelope | The producer. An optional `paperflow seal P-003` may be added later; it only reads the output files and fills in the hash fields, and produces no content |
+
+### 3.4 Overview, overview diagram and relationship graph (D17)
+
+- `paperflow readme --out-dir <dir> [--check]` writes two files into the directory: `README.md` (the study overview, embedding the overview-diagram product) and `graph.mmd` (the complete relationship graph).
+- `paperflow graph --format svg|mermaid [--out <file>]` writes only one of the graphs.
+- Without `--out` or `--out-dir`, output goes to standard output (`readme` requires `--out-dir`). With `--check`, nothing is written; the output is compared with the existing files, and a difference gives exit code 1. This is for CI.
+- The SVG is drawn by the CLI itself and needs no external renderer or browser. The layout has five columns from left to right: the **start** (sources), hypotheses, data, products, and the **result** (the report section). Hypothesis nodes are coloured by the recorded `verdict` and show its value. The result card on the right shows the report section title, its `opening`, which hypotheses it answers and the number of each verdict value. The study title is at the top and a colour legend for the verdict values is at the bottom.
+- The SVG draws only the main lineage: hypothesis to source (`basis`), hypothesis to data (`data_needs`), product to data (`inputs`) and report to product (`uses`). Other references (rules, `expects`, `answers`) are only in the complete graph in `graph.mmd`.
+- The overview `README.md` contains: the title and purpose, the overview diagram, the number of objects of each kind, and tables of hypotheses (with the recorded `verdict`), datasets, products, rules, sources and report sections.
+- `graph.mmd` is a Mermaid flowchart with one group per object kind. Edges come from references: hypothesis to source (`basis`), data (`data_needs`) and product (`expects`); dataset to source (`cites`) and rule (`derive.rules`); product to data (`inputs`) and rule (`rules`); report section to hypothesis (`answers`) and product (`uses`). Declarations that are the inverse of each other (such as `data_needs` in a hypothesis and `serves` in a dataset) give a single edge.
+- The output is deterministic: objects are sorted by ID, there are no timestamps, and the same input gives byte-identical output. In the SVG, titles are wrapped to the node width and broken at word boundaries (CJK characters are estimated at 12 px and Latin characters at 6.6 px), and truncated with an ellipsis beyond the line limit. In `graph.mmd`, a node label is the ID plus the title, with the title truncated at 20 characters.
+- The generated text (headings, table headers, column names in the diagram) is always English and does not change with the study's `language`. Object titles are written as they are.
+- It reads only object metadata, never product contents.
+- **The overview diagram is a product of the study (D18).** It is a product of `kind: study-overview` whose file is `products/<ID>/overview.svg`. The report section references it, so it appears in the README and in the report. `paperflow readme` finds this product (at most one) and embeds the image in the README with a relative path. Without such a product, the README has no picture.
+- **Avoiding a cycle.** The diagram does not draw this product or anything that only references it. The rule: the product column of the SVG draws only products with a non-empty `tests` (products that provide evidence for a hypothesis). A product with `purpose: context` is not drawn, so the content of the diagram does not depend on itself. The complete graph in `graph.mmd` draws all products.
+- **Freshness.** This product has no `inputs` (its input is the whole study). `paperflow graph --check` regenerates the diagram and compares it byte by byte with the product file; a difference gives exit code 1. `validate` does not regenerate it.
+- Expected results: `paperflow-demo/products/P-002/overview.svg` is itself the expected diagram, and `paperflow-demo/expected/` holds `README.md` and `graph.mmd` (the validation result is in `validate.yaml`). They were produced by a throwaway script following the rules above. The real implementation must reproduce them byte by byte.
+
+## 4. Skills
+
+Every step of the research chain is iterated by an LLM, so Skills are the main way in. They guide the LLM to produce objects in the agreed structure, run `paperflow validate --json` in a loop and fix the reported issues until it passes.
+
+Draft list of Skills: register a reference (extract the `quote` and run `E-QUOTE`), draft a hypothesis and its decision rule, design a product (`kind`, column roles, `limits`), draft a report section (numbers are written only as references), judge a hypothesis and record it as in 3.2, read the `status` output, and migrate an existing project. They are proposed to be packaged as a Skill Kit and declared in `skillKits` of `.hagicode/project.yaml`. How Skills versions map to CLI versions is not decided.
+
+The `skills/` directory is created once the CLI has commands to call.
+
+## 5. Open questions
+
+| # | Item | Notes |
+| --- | --- | --- |
+| Q1 | npm package name | `paperflow` for now. The intranet npm mirror cannot be reached from this machine, so it was not confirmed whether the name is taken on public npm. If it is taken, use a scoped name |
+| Q2 | Minimum Node version | `>=22` for now. It depends on whether a newer API is used |
+| Q3 | Command-line argument parsing | A dependency-free hand-written dispatcher for now. Decide on a library once there are more commands. A library affects `npx` start-up time and package size |
+| Q4 | YAML library and schema library | Proposed `yaml` plus `zod` (zod can export JSON Schema). Confirm at implementation step 1 |
+| Q5 | Ownership of the spec copy | `docs/spec/` is a copy now. Which side is authoritative later, and how the two are kept in sync |
+| Q6 | The other open items in spec §17 | Where the root directory lives, where the cited PDFs and web snapshots go, the metadata format (CSL-JSON or BibTeX), the numbering range, language, privacy |
+| Q7 | Intranet npm mirror | `pnpm install` could not reach the intranet mirror `truenas.local` from the sandbox, so the skeleton's dependencies were installed from public npm. The lockfile contains no mirror address (checked). On a machine that can reach the intranet mirror, `pnpm install --frozen-lockfile` should reproduce it, but this has not been verified |
+
+## 6. Implementation order
+
+Adjusted from spec §15. Each step is accepted against the example in `paperflow-demo` and the fixtures in `tests/fixtures/` (all fixture names in the table are under `tests/fixtures/`):
+
+| Step | Content | Acceptance |
+| --- | --- | --- |
+| 0 | Skeleton (done): `vp` toolchain, `--help`, `--version`, exit-code contract, tests | `pnpm typecheck`, `pnpm test`, `pnpm check` and `pnpm build` pass |
+| 1 | Scan all objects, write `registry.json`, report duplicate IDs, dangling references and disallowed edges | `tests/fixtures/e-ref-dangling`, `e-ref-kind-bad-edge` and `e-id-dup` give the matching error codes |
+| 2 | Reference library and data manifest: hash checks, web snapshots, quote matching | `e-src-web-no-snapshot`, `e-hash-data-mismatch`; the three web sources in `paperflow-demo` pass |
+| 3 | Product envelope validation: `limits`, `status`, stale detection | `e-limits-missing`, `e-status-note-missing`, `w-stale-rule-changed` |
+| 4 | Hypotheses: freeze hash, `freeze`, verdict record validation | The five verdict records in `paperflow-demo` are complete; `e-rule-frozen-changed`, `e-verdict-invalid`, `w-evidence-partial` |
+| 5 | Query commands: `get`, `ls`, `refs`, `used-by`, `trace`, `impact`, plus `readme` and `graph` | A number in the report can be traced to its product, data, rule, hypothesis and references. The output of `readme` and `graph` (`README.md`, `graph.mmd`, and the overview diagram from `graph --format svg`) is byte-identical to `expected/` and `products/P-002/overview.svg` in `paperflow-demo` |
+| 6 | `link`/`unlink`, `new`, `init`, `retire`, `freeze` | `validate` still passes after changing a reference |
+| 7 | Skills | Using the Skills, build from scratch in an empty directory a small study that passes `validate` |
+
+`valid-minimal` must keep passing at every step.
+
+## 7. Conventions
+
+- Everything in this repository is in English: documentation, code, comments, commit messages, pull request text, CLI output and error messages, and fixtures (D19). `AGENTS.md` states this for agents.
+- `paperflow-demo` is also entirely in English (README, object files, report text, expected results).
+- Commit inside the child repository. Do not commit the contents of `repos/` to the root repository.

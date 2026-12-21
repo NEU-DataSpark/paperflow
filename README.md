@@ -1,7 +1,19 @@
 # Paperflow
 
-Paperflow 是一个由 CLI 与 Skills 组成的仓库,用于围绕基础科研的构建过程。
+Paperflow is a repository made of a CLI and a matching set of Skills. It supports the construction process of basic research.
 
-## 许可证
+The CLI manages the folder structure, the common definitions and queries, and the links between research objects, and it validates that a study follows the agreed structure and is complete. It does not build products and does not judge conclusions. See [docs/decisions.md](docs/decisions.md) for the scope and the decisions made so far.
 
-本项目采用 [Apache License 2.0](./LICENSE) 许可,版权归 NEU DataSpark 所有,详见 [NOTICE](./NOTICE)。
+## Development
+
+```sh
+pnpm install
+pnpm check      # format and lint
+pnpm typecheck
+pnpm test
+pnpm build      # writes dist/cli.mjs
+```
+
+## License
+
+This project is licensed under the [Apache License 2.0](./LICENSE). Copyright belongs to NEU DataSpark; see [NOTICE](./NOTICE).

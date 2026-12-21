@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1150 640" width="1150" height="640" font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif">
+  <defs>
+    <marker id="aB" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#1d4f91"/></marker>
+    <marker id="aG" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#6b7078"/></marker>
+  </defs>
+  <rect width="1150" height="640" fill="#fdfdfc"/>
+  <text x="30" y="32" font-size="20" font-weight="700" fill="#1a1c1f">Figure 3: Sources live in a shared library; hypotheses cite them by claim + locator</text>
+
+  <!-- hypothesis -->
+  <rect x="30" y="60" width="330" height="330" rx="8" fill="#fdf1d8" stroke="#d6d9de" stroke-width="1.5"/>
+  <text x="46" y="88" font-size="15" font-weight="700" fill="#1a1c1f" font-family="DejaVu Sans Mono, monospace">H-001.yaml</text>
+  <text x="46" y="112" font-size="13" fill="#2b2f33">basis: (what this hypothesis rests on)</text>
+  <g font-size="12" fill="#2b2f33">
+    <text x="46" y="148" font-weight="700">· S-001</text>
+    <text x="62" y="168">role: motivates</text>
+    <text x="62" y="186">locator: §4.2, p.7</text>
+    <text x="62" y="204">claim: ASR errors affect summaries</text>
+
+    <text x="46" y="244" font-weight="700">· S-002</text>
+    <text x="62" y="264">role: provides threshold</text>
+    <text x="62" y="282">locator: section "Evaluation metrics"</text>
+    <text x="62" y="300">claim: metric definition and scope</text>
+
+    <text x="46" y="340" font-weight="700">· S-003</text>
+    <text x="62" y="360">role: baseline / counterexample</text>
+    <text x="62" y="378">locator: Table 2</text>
+  </g>
+
+  <!-- library -->
+  <rect x="410" y="60" width="340" height="330" rx="8" fill="#ffffff" stroke="#1a1c1f" stroke-width="1.5"/>
+  <text x="426" y="88" font-size="15" font-weight="700" fill="#1a1c1f" font-family="DejaVu Sans Mono, monospace">sources/ (source library)</text>
+  <g stroke="#d6d9de" stroke-width="1.2">
+    <rect x="426" y="104" width="308" height="82" rx="6" fill="#e9eef7"/>
+    <rect x="426" y="198" width="308" height="82" rx="6" fill="#e5f2e9"/>
+    <rect x="426" y="292" width="308" height="82" rx="6" fill="#f3f3f0"/>
+  </g>
+  <g font-size="12" fill="#2b2f33">
+    <text x="438" y="124" font-weight="700">S-001 · paper</text>
+    <text x="438" y="143">DOI, authors, year (CSL-JSON)</text>
+    <text x="438" y="161">local copy PDF + sha256</text>
+    <text x="438" y="179" fill="#2a6f45">verified: checked against source</text>
+
+    <text x="438" y="218" font-weight="700">S-002 · web page</text>
+    <text x="438" y="237">URL, access date</text>
+    <text x="438" y="255">snapshot + sha256 (guards link rot)</text>
+    <text x="438" y="273" fill="#8a5300">verified: not yet checked</text>
+
+    <text x="438" y="312" font-weight="700">S-003 · dataset note / document</text>
+    <text x="438" y="331">source, version, license</text>
+    <text x="438" y="349">local copy + sha256</text>
+    <text x="438" y="367" fill="#2a6f45">verified: checked against source</text>
+  </g>
+
+  <!-- other users -->
+  <g stroke="#d6d9de" stroke-width="1.5">
+    <rect x="800" y="60" width="320" height="92" rx="8" fill="#e5f2e9"/>
+    <rect x="800" y="168" width="320" height="92" rx="8" fill="#e9eef7"/>
+    <rect x="800" y="276" width="320" height="114" rx="8" fill="#f3f3f0"/>
+  </g>
+  <g font-size="12" fill="#2b2f33">
+    <text x="816" y="86" font-weight="700" font-family="DejaVu Sans Mono, monospace">data/D-001/method.md</text>
+    <text x="816" y="108">protocol cites dataset paper,</text>
+    <text x="816" y="126">and collection tool docs</text>
+
+    <text x="816" y="194" font-weight="700" font-family="DejaVu Sans Mono, monospace">rules.yaml</text>
+    <text x="816" y="216">cites for metric definitions and thresholds</text>
+    <text x="816" y="234">the paper that introduced the metric</text>
+
+    <text x="816" y="302" font-weight="700" font-family="DejaVu Sans Mono, monospace">report (bibliography)</text>
+    <text x="816" y="324">auto-compiled from all citations above;</text>
+    <text x="816" y="342">not hand-written; only entries used;</text>
+    <text x="816" y="360">unverified entries are marked</text>
+  </g>
+
+  <!-- arrows hyp -> sources -->
+  <g stroke="#1d4f91" stroke-width="2" fill="none" marker-end="url(#aB)">
+    <path d="M362 145 H424"/><path d="M362 240 H424"/><path d="M362 335 H424"/>
+  </g>
+  <!-- arrows users -> sources -->
+  <g stroke="#6b7078" stroke-width="2" fill="none" marker-end="url(#aG)">
+    <path d="M798 106 H736"/><path d="M798 214 H736"/><path d="M798 330 H736"/>
+  </g>
+  <text x="392" y="132" font-size="11" fill="#1d4f91" text-anchor="middle">cites</text>
+  <text x="767" y="96" font-size="11" fill="#6b7078" text-anchor="middle">cites</text>
+
+  <!-- checks -->
+  <rect x="30" y="414" width="1090" height="122" rx="8" fill="#ffffff" stroke="#1a1c1f" stroke-width="1.5"/>
+  <text x="46" y="440" font-size="14" font-weight="700" fill="#1a1c1f">Validator checks on citations</text>
+  <g font-size="13" fill="#2b2f33">
+    <text x="46" y="466">1. Every cited S-ID exists; library entries no one uses are listed</text>
+    <text x="46" y="488">2. Claim excerpts must be found in the local copy or snapshot, else error</text>
+    <text x="46" y="510">3. Web sources need an access date and snapshot hash; if changed, mark "stale"</text>
+    <text x="620" y="466">4. Unverified sources (verified: false) are marked in the report</text>
+    <text x="620" y="488">5. Key numbers and thresholds trace back to their source</text>
+    <text x="620" y="510">6. Counter-evidence is registered too (role: counterexample)</text>
+  </g>
+  <text x="30" y="568" font-size="12.5" fill="#4d5259">Models may help find candidate sources and extract claims, but only as proposals; an entry is marked verified only after checking the original.</text>
+  <text x="30" y="590" font-size="12.5" fill="#4d5259">One S-ID may be shared by several hypotheses, rules and methods; edit its metadata once and every reference is updated.</text>
+</svg>
