@@ -6,7 +6,7 @@ The CLI manages the folder structure, the common definitions and queries, and th
 
 ## Skills
 
-`skills/paperflow/` holds the Skills that guide an LLM and the person it works with through the whole research cycle with the CLI: `guide-study` finds the current stage and says what to do next (it asks for a hypothesis when there is none, and offers the next one when a loop is done); the other Skills cover how to register a source, draft a hypothesis, split it into questions, write and freeze its decision rule, design a product, write a report section, judge a hypothesis, read the status, and migrate an existing project. Start from `skills/paperflow/SKILL.md`. No other tool is needed for hashes: `paperflow manifest` and `paperflow seal` write them.
+`skills/paperflow/` holds the Skills that guide an LLM and the person it works with through the whole research cycle with the CLI: `guide-study` finds the current stage and says what to do next (it asks for a hypothesis when there is none, and offers the next one when a loop is done); the other Skills cover how to register a source, draft a hypothesis, split it into questions, write and freeze its decision rule, design a product, write a report section, judge a hypothesis, read the status, and migrate an existing project; after the study, `write-paper` builds a paper from one or more studies and `revise-paper` handles review comments. Start from `skills/paperflow/SKILL.md`. No other tool is needed for hashes: `paperflow manifest` and `paperflow seal` write them.
 
 ## Commands
 
@@ -21,10 +21,26 @@ Every command takes an optional study folder (default `.`) and `--json`. Exit co
 | `seal <P-001>` or `seal <S-001>` | Fill in the hashes of a product envelope (inputs, rules, outputs) or of a source copy |
 | `ls`, `get`, `refs`, `used-by`, `trace`, `impact` | Look up objects and what depends on them |
 | `readme`, `graph` | Generate the overview and the relationship graphs (`--check` compares without writing) |
+| `paper init`, `paper new`, `paper validate`, `paper status`, `paper snapshot`, `paper export` | Work on a paper that draws on one or more studies, as its own folder with a `PAPER.yaml`: scope, materials, outline, review comments, versions, and an export index of locations and hashes for a typesetting tool. Paperflow never typesets and never writes to a study (see below) |
 | `viewer [study-dir]` | Show the study in [Paperflow Viewer](https://github.com/NEU-DataSpark/paperflow-viewer): run the published image in a throwaway Docker or Podman container (see below) |
 | `viewer update`, `viewer remove`, `viewer status` | Pull the viewer image now, delete it, show whether it is pulled and when it was last pulled |
 
 The CLI never builds products and never judges a verdict. `manifest` and `seal` only read files and fill in hash fields.
+
+### Paper
+
+`paperflow paper <command> [paper-dir]` works on a paper, which is a folder of its own next to the studies it draws on (use case UC-3 in `docs/use-cases/uc-3-author.md`). It takes the same `--json` option and exit codes as the study commands.
+
+| Command | What it does |
+| --- | --- |
+| `paper init [paper-dir]` | Create the folder skeleton. `--study alias=path` (repeat for several studies), `--claim`, `--name`, `--title`, `--language`, `--venue` |
+| `paper new section [paper-dir]` | Add a section to the outline. `--title`, `--kind`, `--parent`, and one source of content: `--from alias:R-1` (take a study's report section as it is) or `--overrides alias:R-2` (own text that replaces it; records the hash of the replaced section). Without either, the section has its own text in `text.md` |
+| `paper new review [paper-dir]` | Add a review comment as a record. `--on` (the snapshot), `--label`, `--gist`, `--concern` (repeat) |
+| `paper validate`, `paper status` | Check the paper and the references into its studies, or show scope, inventory, outline, comments and the latest snapshot |
+| `paper snapshot` | Record the hash of every study object and section text the paper uses as the next version (`v1`, `v2`) |
+| `paper export [--out <file>]` | Write the export index: paths and hashes, no content. Refused while there are errors, stale inputs, unproduced products or pending comments |
+
+A reference into a study carries the alias defined in `PAPER.yaml`, such as `assoc:H-001`, `assoc:Q-001` or `assoc:P-001#key@column`. The example paper is in the sibling repository `paperflow-demo` under `papers/associativity/`.
 
 ### Viewer
 
