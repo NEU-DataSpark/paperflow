@@ -26,7 +26,7 @@ Find the earliest stage that is not finished (per hypothesis) and work on it.
 | 5. Products | The data exists but a product has no envelope, or is stale, partial or failed | Design the table or chart (columns the rule tests), build it with the study's own tools, record and `paperflow seal` it with honest limits ([design-product](../design-product/SKILL.md)) | The person approves the limits and any partial result |
 | 6. Verdict | Products are `ok` and `paperflow validate` has no errors, but there is `W-NO-VERDICT` | Compare the values with the frozen rule exactly as registered, and record the verdict ([judge-hypothesis](../judge-hypothesis/SKILL.md)). Show the person the tests and values behind it | The person confirms the verdict, names the actor, and decides on `mixed` or a rule change |
 | 7. Report | A verdict is recorded but the answering section is empty or missing | Write the section so every number is a cell reference ([write-section](../write-section/SKILL.md)) | The person reads the prose and approves its claims |
-| 8. Presentation | The report validates | Run `paperflow validate`, then `paperflow readme --out-dir <dir>` and `paperflow render --out-dir <dir>`. Tell the person where `index.html` is and list the remaining warnings as facts ([read-status](../read-status/SKILL.md)) | The person decides which warnings to accept and whether to publish |
+| 8. Presentation | The report validates | Run `paperflow validate`, then `paperflow readme --out-dir <dir>`. Tell the person where `README.md` is and list the remaining warnings as facts ([read-status](../read-status/SKILL.md)) | The person decides which warnings to accept and whether to publish |
 | 9. Next loop | Every hypothesis has a verdict and the report is shown | Ask: *"What did this result make you want to test next?"* Offer follow-ups that the verdicts suggest (an inconclusive or `mixed` one, a limit that was named, a control). A new idea starts again at stage 1 and may reuse sources, datasets and rules | The person chooses whether to start another loop or stop |
 
 Use `paperflow status` after every stage: errors first, then stale products, then hypotheses without a verdict, then evidence quality, then orphans.
@@ -48,6 +48,6 @@ A new hypothesis that reuses a rule, a dataset or a source can make earlier work
 - recording a verdict, and always for `mixed`;
 - accepting a warning instead of fixing it (`W-UNVERIFIED`, `W-RULE-LATE`, `W-SAME-ACTOR`, ...);
 - retiring an object, or changing anything that `paperflow impact` says other objects rely on;
-- publishing or committing the rendered page.
+- publishing or committing the generated overview.
 
 If the person is not there to answer, leave the study valid, say what is waiting for them, and stop.

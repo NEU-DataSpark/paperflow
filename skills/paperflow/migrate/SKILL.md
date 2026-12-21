@@ -25,4 +25,4 @@ The goal is a study folder that passes `paperflow validate` and tells the truth 
 7. **Products.** For each result table or figure, `design-product`: declare lineage, copy the output into `products/P-00N/`, write the envelope with empty hashes and run `paperflow seal P-00N`. If you cannot rebuild a product, record that in `status_note` and the `limits`; do not claim it was built from the data by the recorded rule.
 8. **Report.** Convert the draft report with `write-section`: numbers become cell references; text that cites a source becomes `{{cite:...}}`. A number that has no product behind it needs a product first.
 9. **Verdicts** only when the user asks and the evidence is there (`judge-hypothesis`).
-10. `paperflow validate --json`, `paperflow verify`, `paperflow status`, `paperflow readme --out-dir <dir>`, `paperflow render --out-dir <dir>`. Give the user the remaining warnings as an honest list of gaps in the original.
+10. `paperflow validate --json`, `paperflow verify`, `paperflow status`, `paperflow readme --out-dir <dir>`. Give the user the remaining warnings as an honest list of gaps in the original.

@@ -21,13 +21,8 @@ Every command takes an optional study folder (default `.`) and `--json`. Exit co
 | `seal <P-001>` or `seal <S-001>` | Fill in the hashes of a product envelope (inputs, rules, outputs) or of a source copy |
 | `ls`, `get`, `refs`, `used-by`, `trace`, `impact` | Look up objects and what depends on them |
 | `readme`, `graph` | Generate the overview and the relationship graphs (`--check` compares without writing) |
-| `render --out-dir <dir>` | Write the presentation page `index.html`: overview, recorded verdicts with their actors, the report with its numbers read from the products, sources, products with their limits, warnings. Refuses a study with errors (exit `1`, nothing written); `--check` compares without writing |
 
 The CLI never builds products and never judges a verdict. `manifest` and `seal` only read files and fill in hash fields.
-
-## Presentation in CI
-
-`paperflow render` turns the records of a study into one self-contained HTML page. It arranges what the records already say and analyses nothing, so CI can produce it on every run: `validate`, then `render`, then publish the file. The same commit always gives the same bytes. [docs/examples/study-presentation.yml](docs/examples/study-presentation.yml) is a workflow for a study repository (artifact upload and optional GitHub Pages); this repository's own CI renders the demo study the same way. The page lists every active report section in file order.
 
 ## Development
 

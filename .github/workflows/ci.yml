@@ -62,16 +62,3 @@ jobs:
       - name: Smoke test the built command
         working-directory: paperflow
         run: node dist/cli.mjs --version
-
-      # The presentation page of the demo study. Rendering refuses a study with errors, so this also proves the demo still validates.
-      - name: Render the demo presentation
-        working-directory: paperflow
-        run: node dist/cli.mjs render ../paperflow-demo --out-dir "$RUNNER_TEMP/presentation"
-
-      - name: Upload the demo presentation
-        if: matrix.node == 24
-        uses: actions/upload-artifact@v7
-        with:
-          name: demo-presentation
-          path: ${{ runner.temp }}/presentation/index.html
-          if-no-files-found: error

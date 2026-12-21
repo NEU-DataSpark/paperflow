@@ -25,7 +25,6 @@ Run `paperflow <command> [study-dir]`. If it is not on `PATH`, run `node <paperf
 | Where does the study stand | `paperflow status` |
 | Check recorded hashes | `paperflow verify [--offline]` |
 | Overview and graph | `paperflow readme --out-dir <dir>`, `paperflow graph --format svg\|mermaid` |
-| The presentation page (report with its numbers filled in) | `paperflow render --out-dir <dir>` |
 
 `new`, `link`, `unlink`, `retire` and `freeze` edit only the field they own and keep comments and layout. `manifest` and `seal` only read files and fill in hash fields: they produce no content, and no other tool is needed for hashes. Prefer them to hand-editing references. Edit the other fields (titles, statements, rules, definitions) by hand.
 
@@ -48,7 +47,7 @@ At the start of every session, and whenever a step is finished, follow [guide-st
 2. **Hypotheses** next, with a decision rule that is **frozen before the data exists**: [draft-hypothesis](draft-hypothesis/SKILL.md).
 3. **Data and products**: collect or derive data and write its manifest, then design and record products: [design-product](design-product/SKILL.md).
 4. **Verdicts**: [judge-hypothesis](judge-hypothesis/SKILL.md).
-5. **Report text** from the recorded verdicts, then the presentation page with `paperflow render`: [write-section](write-section/SKILL.md).
+5. **Report text** from the recorded verdicts: [write-section](write-section/SKILL.md).
 6. **Anytime**: [read-status](read-status/SKILL.md) to see what needs attention; [migrate](migrate/SKILL.md) to bring an existing project into this structure. A new hypothesis starts the order again.
 
 The folder layout and the fields of every object are in [references/study-layout.md](references/study-layout.md). Hashes are written by `paperflow manifest` and `paperflow seal`; do not compute or type them by hand.
