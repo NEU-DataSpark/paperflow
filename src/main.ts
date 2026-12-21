@@ -1,6 +1,7 @@
 import { Command, CommanderError } from "commander"
 
 import pkg from "../package.json" with { type: "json" }
+import { graphCommand, readmeCommand, type GraphOptions, type ReadmeCommandOptions } from "./commands/graph.ts"
 import { validateCommand } from "./commands/validate.ts"
 import { EXIT, type ExitCode } from "./exit-codes.ts"
 import { stdIo, type Io } from "./io.ts"
@@ -23,8 +24,6 @@ const PLANNED: Record<string, string> = {
   unlink: "Remove a reference between two objects",
   retire: "Mark an object retired",
   freeze: "Freeze the decision rule of a hypothesis",
-  readme: "Write the study overview and the relationship graph",
-  graph: "Write the relationship graph",
 }
 
 function buildProgram(io: Io, finish: (code: ExitCode) => void): Command {
@@ -46,6 +45,25 @@ function buildProgram(io: Io, finish: (code: ExitCode) => void): Command {
     .option("--json", "print the issues as JSON")
     .option("--no-registry", "do not write .paperflow/registry.json")
     .action((dir: string, options: { json?: boolean; registry?: boolean }) => finish(validateCommand(dir, options, io)))
+
+  program
+    .command("graph")
+    .description("Draw the relationship graph of a study (SVG overview or Mermaid)")
+    .argument("[study-dir]", "root of the study", ".")
+    .option("--format <format>", "svg (the main lineage) or mermaid (every reference)", "svg")
+    .option("--out <file>", "write the graph to a file instead of standard output")
+    .option("--check", "compare with the existing file and exit 1 when they differ; write nothing")
+    .option("--json", "print the result as JSON")
+    .action((dir: string, options: GraphOptions) => finish(graphCommand(dir, options, io)))
+
+  program
+    .command("readme")
+    .description("Write the study overview README.md and graph.mmd into a folder")
+    .argument("[study-dir]", "root of the study", ".")
+    .requiredOption("--out-dir <dir>", "folder to write README.md and graph.mmd into")
+    .option("--check", "compare with the existing files and exit 1 when they differ; write nothing")
+    .option("--json", "print the result as JSON")
+    .action((dir: string, options: ReadmeCommandOptions) => finish(readmeCommand(dir, options, io)))
 
   for (const [name, description] of Object.entries(PLANNED)) {
     program

@@ -2,7 +2,7 @@
 
 Status: 2026-12-20. This records the decisions made so far, the changes to the research structure spec, and the open items. A copy of the draft spec is in [`spec/SPEC.md`](spec/SPEC.md) (v0.1, from `docs/research-structure/` in `aicr-asr-research`). Section numbers below refer to it.
 
-"Decided" means the project owner said so explicitly. "Proposed" means it was suggested but not yet confirmed, and must be confirmed before implementation. "Implemented, to confirm" means the implementation had to fix a detail the spec leaves open; it is listed in section 3.5 and is changed if the project owner disagrees.
+"Decided" means the project owner said so explicitly. "Proposed" means it was suggested but not yet confirmed, and must be confirmed before implementation. "Implemented, to confirm" means the implementation had to fix a detail the spec leaves open and the project owner has not confirmed it yet. Section 3.6 is in this state; section 3.5 was confirmed.
 
 ## 1. Scope
 
@@ -129,9 +129,9 @@ What the CLI checks:
 - **Freshness.** This product has no `inputs` (its input is the whole study). `paperflow graph --check` regenerates the diagram and compares it byte by byte with the product file; a difference gives exit code 1. `validate` does not regenerate it.
 - Expected results: `paperflow-demo/products/P-002/overview.svg` is itself the expected diagram, and `paperflow-demo/expected/` holds `README.md` and `graph.mmd` (the validation result is in `validate.yaml`). They were produced by a throwaway script following the rules above. The real implementation must reproduce them byte by byte.
 
-### 3.5 Validation details fixed by the implementation (implemented, to confirm)
+### 3.5 Validation details fixed by the implementation (confirmed)
 
-These are details the spec and the decisions above leave open. They were fixed while implementing `validate` (steps 1 to 4) and are covered by the fixtures and the demo.
+These are details the spec and the decisions above leave open. They were fixed while implementing `validate` (steps 1 to 4), are covered by the fixtures and the demo, and were confirmed by the project owner.
 
 | # | Detail | Fixed as |
 | --- | --- | --- |
@@ -145,6 +145,22 @@ These are details the spec and the decisions above leave open. They were fixed w
 | V8 | `W-ORPHAN-H` | The hypothesis expects no product, or none of them has a `product.json` yet |
 | V9 | Files in external storage | If `raw.storage` is `external` and a file listed in a manifest is not on this machine, `validate` does not report it. The other hash checks still run |
 | V10 | The registry | `validate` writes `.paperflow/registry.json` unless `--no-registry` is given. It has no timestamp and the same study gives the same bytes. `.paperflow/` is ignored by git in both repositories |
+
+### 3.6 Overview details fixed by the implementation (implemented, to confirm)
+
+Fixed while implementing `readme` and `graph`. The layout rules of the SVG were read from `paperflow-demo/products/P-002/overview.svg` and `expected/`, which the output matches byte for byte. The details below are what that one example does not decide.
+
+| # | Detail | Fixed as |
+| --- | --- | --- |
+| O1 | Link to the overview image in `README.md` | A true relative path when `--out-dir` is inside the study. When it is outside (as in the tests, which write to a temporary folder), the link is `../` plus the path from the study root, which assumes the folder will be placed directly under the root, like `expected/` |
+| O2 | The "Cited by" column of the Sources table | Lists the hypotheses whose `basis` uses the source. `{{cite:...}}` in report text and `cites` of datasets and rules are not listed, because `expected/README.md` lists only hypotheses even though the report cites all three sources |
+| O3 | A hypothesis without a recorded verdict | Shown as `-` in the README and drawn in the `untested` colour in the diagram. An unknown status is drawn in the `untested` colour with its own text |
+| O4 | The verdict counts on the report card | Sorted alphabetically by status (`1 refuted · 4 supported`) |
+| O5 | Folded declarations in `graph.mmd` | The inverse pairs give one edge: `serves` and `data_needs` (`needs`), a product's `tests` and a hypothesis's `expects` and decision-rule tests (`expects`), `report_slot` and `answers` (`answers`). `{{cite:...}}` in text and the `cites` of rules draw no edge, as in `expected/graph.mmd`. A dataset's `cites` is drawn as `cites` |
+| O6 | Sizes in the SVG | A node is 72 px high on a 86 px row. Columns are 176, 232, 196, 176 and 244 px wide with 56 px gaps. Text is wrapped to the node width minus 20 px (the report card: minus 28 px). Title lines per node: 3 for hypotheses and 2 for the others. A report card is as tall as a whole number of rows. Columns are centred on the tallest column |
+| O7 | Known limit | The `Answers ...` line on the report card is not wrapped, so a section that answers many hypotheses runs past the card edge, as it already does in the example |
+| O8 | An empty table in the README | Printed as `None.` |
+| O9 | `--check` | `graph --check` compares with `--out`, or else with the image of the `study-overview` product (svg only). `readme --check` compares both files in `--out-dir`. A missing file counts as different. Neither writes anything |
 
 ## 4. Skills
 
@@ -178,7 +194,7 @@ Adjusted from spec §15. Each step is accepted against the example in `paperflow
 | 2 (done) | Reference library and data manifest: hash checks, web snapshots, quote matching | `e-src-web-no-accessed`, `w-src-link-only`, `e-verified-link-only`, `e-hash-data-mismatch`; the three web sources in `paperflow-demo` pass |
 | 3 (done) | Product envelope validation: `limits`, `status`, stale detection | `e-limits-missing`, `e-status-note-missing`, `w-stale-rule-changed` |
 | 4 (validation done) | Hypotheses: freeze hash, `freeze`, verdict record validation. The `freeze` command itself is built in step 6 | The five verdict records in `paperflow-demo` are complete; `e-rule-frozen-changed`, `e-verdict-invalid`, `w-evidence-partial` |
-| 5 | Query commands: `get`, `ls`, `refs`, `used-by`, `trace`, `impact`, plus `readme` and `graph` | A number in the report can be traced to its product, data, rule, hypothesis and references. The output of `readme` and `graph` (`README.md`, `graph.mmd`, and the overview diagram from `graph --format svg`) is byte-identical to `expected/` and `products/P-002/overview.svg` in `paperflow-demo` |
+| 5 (`readme` and `graph` done) | Query commands: `get`, `ls`, `refs`, `used-by`, `trace`, `impact`, plus `readme` and `graph`. The queries are not built yet | A number in the report can be traced to its product, data, rule, hypothesis and references. The output of `readme` and `graph` (`README.md`, `graph.mmd`, and the overview diagram from `graph --format svg`) is byte-identical to `expected/` and `products/P-002/overview.svg` in `paperflow-demo` |
 | 6 | `link`/`unlink`, `new`, `init`, `retire`, `freeze` | `validate` still passes after changing a reference |
 | 7 | Skills | Using the Skills, build from scratch in an empty directory a small study that passes `validate` |
 
