@@ -61,6 +61,6 @@ Same shape as above, with file paths relative to the paper root. A paper also re
 | `W-UNSORTED` | warning | An object the selected hypotheses reach has no role in `materials.yaml` | Give it a role (`dropped` is a role) |
 | `W-HYPOTHESIS-OMITTED` | warning | A hypothesis selected as a result is answered by no section | Add `answers`, or take the report section that answers it |
 | `W-PRODUCT-NOT-OK` | warning | A product the paper shows is stale, partial, failed or not built. Blocks the export | Rebuild it in the study, or say so in the text |
-| `W-OVERRIDE-SOURCE-CHANGED` | warning | A report section that a paper section replaced has changed since | Read it, follow it or not, then record the new `overrides_sha256` |
+| `W-OVERRIDE-SOURCE-CHANGED` | warning | A report section that a paper section replaced has changed since | Read it, follow it or not, then copy the new hash from the message into `overrides_sha256` |
 | `W-PAPER-STALE` | warning | A study object the paper used changed since the latest snapshot. Blocks the export | Update the affected sections, then `paperflow paper snapshot` |
 | `W-REVIEW-PENDING` | warning | A review comment has no disposition yet. Blocks the export | Decide and respond ([revise-paper](../revise-paper/SKILL.md)) |
