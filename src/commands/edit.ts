@@ -139,7 +139,6 @@ export function initCommand(dir: string, options: EditOptions, io: Io): ExitCode
     "STUDY.yaml": stringify({ name, ...(title ? { title } : {}), schema_version: "1.0", language, ...(options.purpose ? { purpose: String(options.purpose) } : {}) }, { lineWidth: 0 }),
     "products/products.yaml": "# Declared lineage only. Paperflow does not build products.\nproducts: []\n",
     "presentation/report.yaml": stringify({ title: title ?? name, language, sections: [] }, { lineWidth: 0 }),
-    "presentation/pages.yaml": "pages: []\n",
     "presentation/text.md": "",
     "sources/.gitkeep": "",
     "hypotheses/.gitkeep": "",

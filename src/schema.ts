@@ -234,21 +234,6 @@ export const ReportSchema = z.looseObject({
     .default([]),
 })
 
-export const PagesSchema = z.looseObject({
-  pages: z
-    .array(
-      z.looseObject({
-        route: z.string(),
-        title: z.string(),
-        kind: z.enum(["read", "explore"]),
-        sections: z.array(z.string()).default([]),
-        products: z.array(z.string()).default([]),
-        controls: z.array(z.string()).default([]),
-      }),
-    )
-    .default([]),
-})
-
 export type StudyConfig = z.infer<typeof StudySchema>
 export type Source = z.infer<typeof SourceSchema>
 export type Hypothesis = z.infer<typeof HypothesisSchema>
@@ -258,4 +243,3 @@ export type Rule = z.infer<typeof RuleSchema>
 export type ProductRegistry = z.infer<typeof ProductRegistrySchema>["products"][number]
 export type Product = z.infer<typeof ProductSchema>
 export type Report = z.infer<typeof ReportSchema>
-export type Pages = z.infer<typeof PagesSchema>

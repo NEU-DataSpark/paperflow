@@ -11,7 +11,6 @@ rules/<name>.yaml                a versioned definition set (how things are coun
 products/products.yaml           declared lineage of every product (who built from what)
 products/P-001/product.json      envelope written by whoever built the product, plus its output files
 presentation/report.yaml         report sections
-presentation/pages.yaml          pages (optional)
 presentation/text.md             report prose, one `## r-1` heading per section
 .paperflow/registry.json         cache written by `validate`; git-ignored
 ```

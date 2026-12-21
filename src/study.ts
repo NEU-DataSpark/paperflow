@@ -9,7 +9,6 @@ import {
   DatasetSchema,
   HypothesisSchema,
   ManifestSchema,
-  PagesSchema,
   ProductRegistrySchema,
   ProductSchema,
   ReportSchema,
@@ -20,7 +19,6 @@ import {
   type Dataset,
   type Hypothesis,
   type Manifest,
-  type Pages,
   type Product,
   type ProductRegistry,
   type Report,
@@ -71,7 +69,6 @@ export interface Study {
   products: ProductObject[]
   report?: Loaded<Report>
   sections: SectionObject[]
-  pages?: Loaded<Pages>
   issues: IssueLog
 }
 
@@ -192,7 +189,6 @@ export function loadStudy(dir: string): Study {
       if (claim(section.id, "presentation/report.yaml")) study.sections.push({ id: section.id, file: "presentation/report.yaml", section })
     }
   }
-  if (existsSync(join(root, "presentation/pages.yaml"))) study.pages = readObject(study, "presentation/pages.yaml", PagesSchema)
 
   return study
 }

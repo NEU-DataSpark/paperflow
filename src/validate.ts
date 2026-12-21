@@ -128,10 +128,6 @@ function checkReferences(study: Study, log: IssueLog, reg: Map<string, Registere
     if (!target) log.add("E-REF", edge.from, edge.file, `${edge.from} refers to ${edge.to} (${edge.rel}), which does not exist`)
     else if (target.kind !== edge.expects) log.add("E-REF-KIND", edge.from, edge.file, `${edge.from} refers to ${edge.to} (${edge.rel}), which is a ${target.kind}; this field takes a ${edge.expects}`)
   }
-  for (const page of study.pages?.data.pages ?? []) {
-    for (const id of page.sections) if (reg.get(id)?.kind !== "section") log.add("E-REF", "", "presentation/pages.yaml", `page ${page.route} lists section ${id}, which does not exist`)
-    for (const id of page.products) if (reg.get(id)?.kind !== "product") log.add("E-REF", "", "presentation/pages.yaml", `page ${page.route} lists product ${id}, which does not exist`)
-  }
 }
 
 function checkSources(study: Study, log: IssueLog, edges: readonly Edge[]): void {
