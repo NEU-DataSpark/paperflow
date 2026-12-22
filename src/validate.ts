@@ -5,7 +5,7 @@ import { readTable, type CsvTable } from "./csv.ts"
 import { collectEdges, splitRuleRef, type Edge } from "./edges.ts"
 import { dirSha256, frozenRuleHash, ruleContentHash, sha256 } from "./hash.ts"
 import type { Issue, IssueLog } from "./issues.ts"
-import { PRODUCT_KINDS, type Hypothesis, type Product } from "./schema.ts"
+import { CHART_INTENTS, CHART_TYPES, PRODUCT_KINDS, type Hypothesis, type Product } from "./schema.ts"
 import { loadStudy, registeredObjects, type Loaded, type ProductObject, type Registered, type Study } from "./study.ts"
 import { checkAssigned, checkPlan, checkTeam } from "./team.ts"
 import { CELL_RE, findBareNumber, textBlocks } from "./text.ts"
@@ -20,7 +20,8 @@ const RELIES_ON_PRODUCTS = new Set(["supported", "refuted"])
 const REQUIRED_OUTPUTS: Record<string, string[]> = {
   stat: ["data"],
   table: ["data"],
-  chart: ["data", "chart"],
+  // A chart also needs a drawn `chart` output, unless it declares `charts` that a viewer draws from the data.
+  chart: ["data"],
   matrix: ["data"],
   text: ["text"],
 }
@@ -252,6 +253,7 @@ function checkProducts(study: Study, log: IssueLog, edges: readonly Edge[]): Sta
 
     checkOutputs(study, log, envelope)
     checkTable(study, log, envelope)
+    checkCharts(study, log, envelope)
 
     const reasons = staleReasons(study, product)
     if (reasons.length > 0) {
@@ -268,6 +270,8 @@ function checkOutputs(study: Study, log: IssueLog, envelope: Loaded<Product>): v
   if (!required) log.add("E-KIND", envelope.id, envelope.file, `kind ${p.kind} is not one of ${PRODUCT_KINDS.join(", ")}`)
   else {
     for (const role of required) if (!p.outputs.some((o) => o.role === role)) log.add("E-KIND", envelope.id, envelope.file, `a ${p.kind} product needs an output with role ${role}`)
+    if (p.kind === "chart" && !p.outputs.some((o) => o.role === "chart") && (p.charts ?? []).length === 0)
+      log.add("E-KIND", envelope.id, envelope.file, "a chart product needs an output with role chart or at least one entry in `charts`")
   }
   for (const output of p.outputs) {
     const actual = fileHash(study, posix.join(envelope.dir, output.path))
@@ -306,6 +310,76 @@ function checkTable(study: Study, log: IssueLog, envelope: Loaded<Product>): voi
     if (key.some((k) => /[|@}]/.test(row[k] ?? ""))) log.add("E-KEY", envelope.id, envelope.file, `key value ${value} contains one of | @ }`)
     if (seen.has(value)) log.add("E-KEY", envelope.id, envelope.file, `the key ${value} is not unique`)
     seen.add(value)
+  }
+}
+
+const NUMERIC_TYPES = new Set(["int", "float"])
+
+/**
+ * Checks the `charts` of a product against its `columns` and its data (E-CHART). A chart may only name declared columns, measures must be numbers,
+ * an interval needs both bounds and a name, a bar is read from zero, and a log axis needs positive values. Nothing is drawn here.
+ */
+function checkCharts(study: Study, log: IssueLog, envelope: Loaded<Product>): void {
+  const p = envelope.data
+  const charts = p.charts ?? []
+  if (charts.length === 0) return
+  const bad = (chart: string, message: string) => log.add("E-CHART", envelope.id, envelope.file, `chart ${chart}: ${message}`)
+  if (!p.outputs.some((o) => o.role === "data")) log.add("E-CHART", envelope.id, envelope.file, "`charts` are drawn from the data table, but the product has no output with role data")
+  const columns = new Map((p.columns ?? []).map((c) => [c.name, c]))
+  const table = dataTable(study, envelope)
+  const seen = new Set<string>()
+  for (const chart of charts) {
+    if (seen.has(chart.id)) bad(chart.id, "the id is used by another chart of this product")
+    seen.add(chart.id)
+    if (!(CHART_TYPES as readonly string[]).includes(chart.type)) bad(chart.id, `type ${chart.type} is not one of ${CHART_TYPES.join(", ")}`)
+    if (chart.intent !== undefined && !(CHART_INTENTS as readonly string[]).includes(chart.intent)) bad(chart.id, `intent ${chart.intent} is not one of ${CHART_INTENTS.join(", ")}`)
+
+    const known = (name: string, field: string): boolean => {
+      if (columns.has(name)) return true
+      bad(chart.id, `${field} names ${name}, which is not in \`columns\``)
+      return false
+    }
+    const numeric = (name: string, field: string) => {
+      if (known(name, field) && !NUMERIC_TYPES.has(columns.get(name)!.type)) bad(chart.id, `${field} ${name} is ${columns.get(name)!.type}; it must be int or float`)
+    }
+    const values = (name: string) =>
+      table?.header.includes(name)
+        ? table.rows
+            .map((r) => r[name] ?? "")
+            .filter((v) => v.trim() !== "")
+            .map(Number)
+        : []
+
+    const xScale = chart.x.scale ?? "category"
+    if (known(chart.x.column, "x")) {
+      const type = columns.get(chart.x.column)!.type
+      const allNumbers = table !== undefined && values(chart.x.column).every((v) => Number.isFinite(v))
+      if (xScale !== "category" && !NUMERIC_TYPES.has(type) && type !== "date" && !allNumbers)
+        bad(chart.id, `x ${chart.x.column} is ${type} and not every value is a number; a ${xScale} x axis needs int, float or date, or numbers in every cell`)
+      if ((chart.type === "scatter" || chart.type === "bubble") && xScale === "category") bad(chart.id, `a ${chart.type} chart needs a linear or log x axis`)
+      if (xScale === "log" && values(chart.x.column).some((v) => !(v > 0))) bad(chart.id, `x ${chart.x.column} has a value that is not positive, so it cannot go on a log axis`)
+    }
+    if (chart.series !== undefined) known(chart.series, "series")
+    let usesY2 = false
+    for (const y of chart.y) {
+      numeric(y.column, "y")
+      if (y.axis === "y2") usesY2 = true
+      if ((y.low === undefined) !== (y.high === undefined)) bad(chart.id, `y ${y.column} needs both low and high, or neither`)
+      if (y.low !== undefined) numeric(y.low, "low")
+      if (y.high !== undefined) numeric(y.high, "high")
+      const axis = y.axis === "y2" ? chart.axes?.y2 : chart.axes?.y
+      if (axis?.scale === "log" && [y.column, y.low, y.high].some((c) => c !== undefined && values(c).some((v) => !(v > 0))))
+        bad(chart.id, `y ${y.column} has a value that is not positive, so it cannot go on a log axis`)
+    }
+    if (chart.y.some((y) => y.low !== undefined) && !chart.interval?.trim()) bad(chart.id, "an interval is drawn, so `interval` must say what low and high are (for example 95% CI, bootstrap)")
+    if (chart.type === "dumbbell" && chart.y.length !== 2) bad(chart.id, "a dumbbell chart joins exactly two y columns")
+    if (chart.type === "bubble") {
+      if (chart.size === undefined) bad(chart.id, "a bubble chart needs `size`")
+      else numeric(chart.size, "size")
+    }
+    if (chart.type === "bar" && (chart.axes?.y?.zero === false || chart.axes?.y2?.zero === false)) bad(chart.id, "a bar is read from zero, so its axis cannot set `zero: false`")
+    if (chart.type === "bar" && (chart.axes?.y?.scale === "log" || chart.axes?.y2?.scale === "log")) bad(chart.id, "a bar is read from zero, so its axis cannot be log")
+    for (const ref of chart.references) if (ref.axis === "y2" && !usesY2) bad(chart.id, `the reference ${ref.label} is on y2, but no y column is`)
   }
 }
 
@@ -456,6 +530,13 @@ function checkReport(study: Study, log: IssueLog): void {
     const section = entry.section
     if (section.status !== "retired" && section.answers.length === 0 && section.uses.length === 0 && !section.blocks.some((b) => b.product !== undefined))
       log.add("W-UNUSED-SECTION", entry.id, entry.file, "the section answers no hypothesis and uses no product")
+
+    for (const block of section.blocks) {
+      if (block.chart === undefined) continue
+      const envelope = block.product !== undefined ? products.get(block.product)?.envelope : undefined
+      if (block.product === undefined) log.add("E-CHART", entry.id, entry.file, `the block names chart ${block.chart} but no product`)
+      else if (envelope && !(envelope.data.charts ?? []).some((c) => c.id === block.chart)) log.add("E-CHART", entry.id, entry.file, `${block.product} declares no chart ${block.chart}`)
+    }
 
     const prose: { file: string; text: string }[] = []
     if (section.opening !== undefined) prose.push({ file: entry.file, text: section.opening })

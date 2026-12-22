@@ -154,6 +154,38 @@ const Column = z.looseObject({
   label: z.string().optional(),
 })
 
+/** Chart types a product can declare. Paperflow Viewer draws them with Chart.js; any other renderer reads the same declaration. */
+export const CHART_TYPES = ["line", "scatter", "bar", "dumbbell", "bubble"] as const
+/** What a chart is for. The analyze-data Skill picks the type from the intent. */
+export const CHART_INTENTS = ["trend", "comparison", "paired", "tradeoff", "distribution", "relation", "composition"] as const
+const chartAxis = z.looseObject({ label: z.string().optional(), scale: z.enum(["linear", "log"]).optional(), zero: z.boolean().optional() })
+
+/**
+ * A chart declared on a product: which columns of its data table go on which axis. A declaration only names recorded columns and recorded values;
+ * the CLI checks it against `columns` and the data, and never draws it. Type and vocabulary checks live in validate.ts (E-CHART).
+ */
+export const Chart = z.looseObject({
+  id: z.string().regex(/^[a-z][a-z0-9-]*$/, "must be lower case letters, digits and hyphens, like wer-by-speed"),
+  type: z.string(),
+  intent: z.string().optional(),
+  title: z.string().min(1),
+  /** What the chart shows, in words: the alt text, and the text a reader gets without the picture. */
+  alt: z.string().min(1),
+  x: z.looseObject({ column: z.string(), scale: z.enum(["linear", "log", "category"]).optional(), label: z.string().optional() }),
+  /** One entry per measure drawn. `low` and `high` name the columns of an uncertainty interval, `axis: y2` puts the measure on a second axis. */
+  y: z.array(z.looseObject({ column: z.string(), label: z.string().optional(), axis: z.enum(["y", "y2"]).optional(), low: z.string().optional(), high: z.string().optional() })).min(1),
+  /** A column whose values split the rows into one series each (long format). */
+  series: z.string().optional(),
+  /** The column that sets the area of a bubble. */
+  size: z.string().optional(),
+  /** What `low` and `high` are, such as "95% CI, bootstrap over recordings". Required when an interval is drawn. */
+  interval: z.string().optional(),
+  axes: z.looseObject({ y: chartAxis.optional(), y2: chartAxis.optional() }).optional(),
+  /** Lines at recorded values, such as the threshold of a decision rule. */
+  references: z.array(z.looseObject({ axis: z.enum(["x", "y", "y2"]), value: z.number(), label: z.string().min(1) })).default([]),
+})
+export type Chart = z.infer<typeof Chart>
+
 export const DatasetSchema = z.looseObject({
   id: datasetId,
   schema_version: version,
@@ -238,6 +270,8 @@ export const ProductSchema = z.looseObject({
   outputs: z.array(z.looseObject({ role: z.string(), path: z.string(), sha256: z.string() })),
   key: z.array(z.string()).optional(),
   columns: z.array(Column).optional(),
+  /** Charts of the data table, declared by whoever builds the product. */
+  charts: z.array(Chart).optional(),
   limits: z.array(z.looseObject({ text: z.string(), severity: z.enum(["info", "warn"]) })),
   status: z.enum(PRODUCT_STATUSES),
   status_note: z.string().default(""),
@@ -261,7 +295,9 @@ export const ReportSchema = z.looseObject({
         written_at: date.optional(),
         answers: z.array(z.string()).default([]),
         uses: z.array(z.string()).default([]),
-        blocks: z.array(z.looseObject({ product: z.string().optional(), as: z.string().optional(), collapsed: z.boolean().optional(), text: z.string().optional() })).default([]),
+        blocks: z
+          .array(z.looseObject({ product: z.string().optional(), as: z.string().optional(), chart: z.string().optional(), collapsed: z.boolean().optional(), text: z.string().optional() }))
+          .default([]),
       }),
     )
     .default([]),
