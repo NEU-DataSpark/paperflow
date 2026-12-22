@@ -14,7 +14,7 @@ Every command takes an optional study folder (default `.`) and `--json`. Exit co
 
 | Command | What it does |
 | --- | --- |
-| `init`, `new`, `link`, `unlink`, `retire` | Create a study, allocate IDs and templates, edit references, retire an object |
+| `init`, `new`, `link`, `unlink`, `retire` | Create a study (`init --member <id>` also writes `TEAM.yaml` with its first member: every study has a team, and every actor is a member ID), allocate IDs and templates, edit references, retire an object |
 | `validate`, `verify`, `status` | Check structure and hashes, check recorded hashes only, show verdicts, the stage of each hypothesis and what needs attention |
 | `freeze <H-001> --by <who>` | Freeze a decision rule. A frozen rule changes only with a higher `version` and a `changes` entry for it; unchanged content never gets another `frozen_by` |
 | `manifest <D-001>` | Write the dataset manifest (file hashes and `dir_sha256`) |

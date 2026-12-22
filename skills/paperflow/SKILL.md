@@ -17,7 +17,7 @@ Run `paperflow <command> [study-dir]`. If it is not on `PATH`, run `node <paperf
 | Create a study | `paperflow init <dir> --name <n> --title <t> --purpose <p>` |
 | New object with a fresh ID | `paperflow new source\|hypothesis\|question\|dataset\|rule\|product\|section ...` |
 | Add or remove a reference | `paperflow link <from> <to> [--role ...]`, `paperflow unlink <from> <to>` |
-| Freeze a decision rule (or freeze it again after a declared change) | `paperflow freeze H-001 --by llm` |
+| Freeze a decision rule (or freeze it again after a declared change) | `paperflow freeze H-001 --by <member>` |
 | Write a dataset manifest (file hashes and `dir_sha256`) | `paperflow manifest D-001` |
 | Fill in the hashes of a product envelope or a source copy | `paperflow seal P-001`, `paperflow seal S-001` |
 | Retire an object | `paperflow retire <id> [--superseded-by <id>]` |
@@ -60,8 +60,8 @@ The folder layout and the fields of every object are in [references/study-layout
 
 ## Hard rules
 
-- The tool never computes a verdict. A verdict is a record written by whoever judged (`judged_by: llm` or a person's name). See [judge-hypothesis](judge-hypothesis/SKILL.md).
-- Always record the actor and the day: `drafted_by`, `verified.by`, `decision_rule.frozen_by`, `verdict.judged_by`, `collected_by`, `built_by`, `written_by` take `llm` or a person. When the study has a team (`TEAM.yaml`, or the file named by `team:` in `STUDY.yaml`), a person is written as their member ID from `paperflow team`, never a free name; `llm` and `llm-draft` are always allowed. Who is assigned what lives in `PLAN.yaml`, never in the research records; with a team, the current stage of every hypothesis must be assigned (`E-UNASSIGNED`).
+- The tool never computes a verdict. A verdict is a record written by whoever judged (`judged_by: <member ID>`). See [judge-hypothesis](judge-hypothesis/SKILL.md).
+- Every study has a team (`TEAM.yaml`, or the file named by `team:` in `STUDY.yaml`; `E-NO-TEAM` without one). Always record the actor and the day: `drafted_by`, `verified.by`, `decision_rule.frozen_by`, `verdict.judged_by`, `collected_by`, `built_by`, `written_by` take the member ID from `paperflow team` of the person who did the step, never a free name and never a model or agent (`E-ACTOR`). An agent that does the work for a person, you included, is recorded as that person: ask whose name to use when you do not know. Who is assigned what lives in `PLAN.yaml`, never in the research records; the current stage of every hypothesis must be assigned (`E-UNASSIGNED`).
 - IDs are never reused. Retire an object instead of deleting it.
 - Everything written into a study is in the study's language (`STUDY.yaml` `language`); the tool's own output is English.
 - Do not put secrets, accounts or personal data into a study. A team file holds only member IDs, names, roles and periods: no e-mail addresses or accounts.

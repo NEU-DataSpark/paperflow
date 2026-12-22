@@ -24,7 +24,7 @@ describe("questions", () => {
 
   it("must all be listed in the decision rule, so a question added after freezing is an error", () => {
     const dir = copyFixture("valid-minimal")
-    expect(exec(["new", "question", dir, "--title", "A second question", "--hypothesis", "H-001"]).exit).toBe(EXIT.OK)
+    expect(exec(["new", "question", dir, "--title", "A second question", "--hypothesis", "H-001", "--by", "alice"]).exit).toBe(EXIT.OK)
     expect(existsSync(join(dir, "questions/Q-002.yaml"))).toBe(true)
     const found = issues(dir).filter((i) => i.code === "E-RULE-TEST")
     expect(found).toHaveLength(1)
@@ -50,7 +50,7 @@ describe("questions", () => {
 
   it("warn when no test of the rule belongs to a question", () => {
     const dir = copyFixture("valid-minimal")
-    exec(["new", "question", dir, "--title", "A second question", "--hypothesis", "H-001"])
+    exec(["new", "question", dir, "--title", "A second question", "--hypothesis", "H-001", "--by", "alice"])
     change(dir, "hypotheses/H-001.yaml", (t) => t.replace("  questions:\n    - Q-001\n", "  questions:\n    - Q-001\n    - Q-002\n"))
     expect(codes(dir)).toContain("W-Q-NO-TEST H-001")
   })
@@ -78,7 +78,7 @@ describe("questions", () => {
 
   it("leave out retired objects from the overview and the graphs", () => {
     const dir = copyFixture("valid-minimal")
-    exec(["new", "question", dir, "--hypothesis", "H-001", "--title", "Dropped idea"])
+    exec(["new", "question", dir, "--hypothesis", "H-001", "--title", "Dropped idea", "--by", "alice"])
     expect(exec(["retire", "Q-002", dir, "--superseded-by", "Q-001"]).exit).toBe(EXIT.OK)
     const outDir = join(dir, "out")
     expect(exec(["readme", dir, "--out-dir", outDir]).exit).toBe(EXIT.OK)
@@ -91,7 +91,7 @@ describe("questions", () => {
 
   it("need a hypothesis and a known hypothesis when created", () => {
     const dir = copyFixture("valid-minimal")
-    expect(exec(["new", "question", dir, "--title", "No hypothesis"]).exit).toBe(EXIT.USAGE)
-    expect(exec(["new", "question", dir, "--title", "Unknown", "--hypothesis", "H-009"]).exit).toBe(EXIT.USAGE)
+    expect(exec(["new", "question", dir, "--title", "No hypothesis", "--by", "alice"]).exit).toBe(EXIT.USAGE)
+    expect(exec(["new", "question", dir, "--title", "Unknown", "--hypothesis", "H-009", "--by", "alice"]).exit).toBe(EXIT.USAGE)
   })
 })

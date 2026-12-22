@@ -10,7 +10,7 @@ decision_rule:
   version: 1
   frozen_at: 2026-12-20
   frozen_sha256: 6312927344856883aa10cd51cbcb6d7c0c91b8b1a1a00c8de836f3916a7a9993
-  frozen_by: llm
+  frozen_by: alice
   frozen_version: 1
   questions:
     - Q-002
@@ -22,7 +22,7 @@ changes:
   - {date: 2026-12-20, what: "created", why: ""}
 verdict:
   status: supported
-  judged_by: llm
+  judged_by: alice
   judged_at: 2026-12-20
   evidence: [P-001]
   reasons: "No violating triple was found in the sampled data and the pre-registered support test holds. This is not a proof."

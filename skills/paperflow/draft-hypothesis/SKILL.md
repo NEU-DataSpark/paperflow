@@ -9,7 +9,7 @@ A hypothesis is a claim that the data can contradict. Its decision rule says in 
 
 ## Steps
 
-1. `paperflow new hypothesis --title "<short claim>" [--by llm]`. It creates `hypotheses/H-00N.yaml` as a `draft`.
+1. `paperflow new hypothesis --title "<short claim>" --by <member>`, with the member ID of the person the hypothesis comes from. It creates `hypotheses/H-00N.yaml` as a `draft`.
 2. Write `statement` (the claim) and `prediction` (what the data should look like if it is true). One claim per hypothesis. If you cannot imagine data that would refute it, rewrite it.
 3. **Basis.** Register each supporting reference first (`register-source`). Link it: `paperflow link H-00N S-00M --role <role> --locator "<where>" --claim "<what it says>" --quote "<verbatim text>"`. Roles: `motivates`, `defines_method`, `provides_threshold`, `baseline`, `counterexample`, `context`. Include at least one `counterexample` or `baseline` that could contradict the hypothesis, or accept `W-NO-COUNTER` and tell the user.
 4. **Questions and needs.** Before the rule, split the hypothesis into questions **with the person** ([draft-questions](../draft-questions/SKILL.md)); a hypothesis with no question stays at the `questions` stage. Create the dataset and product placeholders with `paperflow new dataset` and `paperflow new product --kind <kind>`; each question links the data it needs (`paperflow link Q-00N D-00K`) and each product links the questions it answers (`paperflow link P-00J Q-00N`). Then `paperflow link H-00N P-00J` (expected product). Link the report slot with `paperflow link H-00N R-1`; this only reserves the slot, the section stays empty until `write-section` fills it, and `paperflow status` keeps the hypothesis at the `report` stage until it has an opening and blocks. Also link the product back to the hypothesis (`paperflow link P-00J H-00N`, see `design-product`). Design the product's columns first (see `design-product`), because the decision rule tests columns.
@@ -30,7 +30,7 @@ A hypothesis is a claim that the data can contradict. Its decision rule says in 
    ```
 
    `questions` lists every active question of the hypothesis; each test belongs to one of them (`question`) and reads a product that answers it. A hypothesis with several questions has tests on each, and `support_if` and `refute_if` combine them. `where` selects the row by its key columns; `field` is a column of the product; `op` is one of `not_null`, `>`, `>=`, `<`, `<=`, `==`, `!=`, `in`, `between`. Thresholds that come from a source belong in the test `value` with the source in `basis` (`provides_threshold`). Write sample-size requirements in the rule's tests or in `statement`; paperflow does not evaluate them. Each test refers to a product and column that exist in the declared lineage, and to a question that product answers (`E-RULE-TEST`).
-6. Set `lifecycle: registered` and `registered_at: <today>`, then **freeze**: `paperflow freeze H-00N --by llm` (or a person's name). It writes `frozen_sha256`, `frozen_by` and `frozen_version` (the version that was frozen; do not edit it by hand).
+6. Set `lifecycle: registered` and `registered_at: <today>`, then **freeze**: `paperflow freeze H-00N --by <member>`, the member who approved the rule. It writes `frozen_sha256`, `frozen_by` and `frozen_version` (the version that was frozen; do not edit it by hand).
 7. `paperflow validate --json`; fix errors. `W-ORPHAN-H` stays until the expected product is built.
 
 ## Changing a frozen rule

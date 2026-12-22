@@ -6,8 +6,9 @@ import { EXIT, type ExitCode } from "../exit-codes.ts"
 import { editYaml } from "../edit.ts"
 import type { Io } from "../io.ts"
 import { scheduleRows, type ScheduleRow } from "../schedule.ts"
-import { PLAN_STAGES, RESERVED_ACTORS, type PlanStage } from "../schema.ts"
+import { PLAN_STAGES, type PlanStage } from "../schema.ts"
 import { loadStudy, PLAN_FILE, type Study } from "../study.ts"
+import { actorRefusal } from "../team.ts"
 import { validateStudy } from "../validate.ts"
 
 export interface ScheduleOptions {
@@ -133,8 +134,8 @@ export function assignCommand(hypothesis: string, stage: string, dir: string, op
   const to = options.to?.trim()
   const broken = teamError(study)
   if (broken) return usage(io, broken)
-  if (to !== undefined && study.team && !(RESERVED_ACTORS as readonly string[]).includes(to) && !study.team.data.members.some((m) => m.id === to))
-    return usage(io, `${to} is not a member of the team in ${study.team.file}; add them there first`)
+  const notMember = to === undefined ? undefined : actorRefusal(study, to)
+  if (notMember) return usage(io, notMember)
 
   const path = join(study.root, PLAN_FILE)
   if (!existsSync(path)) writeFileSync(path, 'schema_version: "1.0"\nassignments: []\n')

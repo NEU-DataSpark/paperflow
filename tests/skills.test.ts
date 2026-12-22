@@ -90,18 +90,22 @@ function buildCommuteStudy(root = mkdtempSync(join(tmpdir(), "paperflow-skills-"
     const at = (file: string) => join(dir, file)
     const edit = (file: string, change: (text: string) => string) => writeFileSync(at(file), change(readFileSync(at(file), "utf8")))
 
-    pf("init", dir, "--title", "Is integer multiplication commutative?", "--purpose", "Acceptance study.")
+    // guide-study: the study starts with its team, and every actor recorded later is one of its members
+    pf("init", dir, "--title", "Is integer multiplication commutative?", "--purpose", "Acceptance study.", "--member", "alice", "--member-name", "Alice Example")
+    // init lets the first member join today; the dates below are fixed, so the member joins earlier here
+    edit("TEAM.yaml", (team) => team.replace(/from: \S+/, "from: 2026-12-01"))
+    appendFileSync(at("TEAM.yaml"), "  - {id: bob, name: Bob Example, role: reviewer, from: 2026-12-01}\n")
 
     // register-source
     pf("new", "source", dir, "--type", "document", "--title", "Notes on algebraic laws")
     const text = "Addition and multiplication of integers are commutative. Subtraction and division are not commutative.\n"
     writeFileSync(at("sources/S-001/original.txt"), text)
     writeFileSync(at("sources/S-001/text.txt"), text)
-    appendFileSync(at("sources/S-001/source.yaml"), "copy: {file: original.txt, text: text.txt}\nverified: {status: verified, by: llm, date: 2026-12-20, method: read}\n")
+    appendFileSync(at("sources/S-001/source.yaml"), "copy: {file: original.txt, text: text.txt}\nverified: {status: verified, by: alice, date: 2026-12-20, method: read}\n")
     pf("seal", "S-001", dir)
 
     // draft-hypothesis: the rule is frozen before the data exists
-    pf("new", "hypothesis", dir, "--title", "Multiplication of integers is commutative")
+    pf("new", "hypothesis", dir, "--title", "Multiplication of integers is commutative", "--by", "alice")
     pf(
       "new",
       "question",
@@ -112,6 +116,8 @@ function buildCommuteStudy(root = mkdtempSync(join(tmpdir(), "paperflow-skills-"
       "H-001",
       "--question",
       "Among random integer pairs, does any pair give different products in the two orders?",
+      "--by",
+      "alice",
     )
     pf("new", "dataset", dir, "--title", "Random integer pairs")
     pf("new", "product", dir, "--kind", "table")
@@ -143,7 +149,7 @@ function buildCommuteStudy(root = mkdtempSync(join(tmpdir(), "paperflow-skills-"
           ].join("\n"),
         ),
     )
-    pf("freeze", "H-001", dir, "--by", "llm")
+    pf("freeze", "H-001", dir, "--by", "alice")
 
     // design-product: data, manifest, product envelope
     mkdirSync(at("data/D-001/raw"), { recursive: true })
@@ -199,10 +205,10 @@ function buildCommuteStudy(root = mkdtempSync(join(tmpdir(), "paperflow-skills-"
       "## r-1\n\nThe source says multiplication is commutative ({{cite:S-001}}). Of {{cell:P-001#integer@n}} pairs, {{cell:P-001#integer@violations}} differ. This is not a proof.\n",
     )
 
-    // judge-hypothesis: a different actor than the one who verified the source and froze the rule, or validate reports W-SAME-ACTOR
+    // judge-hypothesis: judged_by is the member ID of whoever judged
     appendFileSync(
       at("hypotheses/H-001.yaml"),
-      "verdict:\n  status: supported\n  judged_by: A. Reviewer\n  judged_at: 2026-12-21\n  evidence: [P-001]\n  reasons: T1 holds and T2 does not. This is not a proof.\n",
+      "verdict:\n  status: supported\n  judged_by: bob\n  judged_at: 2026-12-21\n  evidence: [P-001]\n  reasons: T1 holds and T2 does not. This is not a proof.\n",
     )
 
     return dir

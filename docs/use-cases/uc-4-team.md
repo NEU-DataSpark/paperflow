@@ -6,8 +6,9 @@
 
 ## Why this is separate from the research records
 
-A study already records who did what: `drafted_by`, `verified.by`, `decision_rule.frozen_by`, `verdict.judged_by`. Before this use case those were free text, and nothing said who was in the team, who was supposed to do the next step or by when. Three decisions shape the design:
+A study already records who did what: `drafted_by`, `verified.by`, `decision_rule.frozen_by`, `verdict.judged_by`. Before this use case those were free text (often a model name such as `llm`), and nothing said who was in the team, who was supposed to do the next step or by when. Four decisions shape the design:
 
+- **Every actor is a team member.** Most research work is now done with agents, so naming the model says nothing about who is accountable. Every study has a team, and every actor field and assignee is a member ID; work done with an agent is recorded under the member who did it.
 - **People are base data, shared across studies.** A group works on several studies with the same people. The team is a file of its own, `TEAM.yaml`, that a study either keeps in its root or names with a relative path (`team: ../team/TEAM.yaml` in `STUDY.yaml`). Several studies name the same file.
 - **The plan is not a research record.** Who is assigned a stage and when it is planned changes often and says nothing about the evidence. It lives in `PLAN.yaml`, not in the hypothesis. A paper hashes the hypothesis file to see whether it changed since the paper last looked (`W-PAPER-STALE`); reassigning work must not look like a change of the research.
 - **Finished is read from the records, not typed twice.** Who finished a stage and when is already in the records of that stage (`frozen_by` and `frozen_at`, `judged_by` and `judged_at`, ...). The schedule reads them; the plan only adds what the records cannot know: the assignee, the planned start and due day, and the day the work started.
@@ -26,10 +27,10 @@ members:
 
 - `id` is the handle written in every actor field and in the plan: lower case letters, digits and hyphens, starting with a letter.
 - Every member has a period: `from` (first day, required) and `to` (last day; absent while the member is still in the team).
-- `llm` and `llm-draft` are reserved actors. They are always known and are never declared as members.
+- There are no reserved actors: `llm` or any other model name is not a member and is rejected (`E-ACTOR`).
 - Only names, roles and periods belong here: no e-mail addresses, accounts or other personal data.
 
-Without a team file nothing changes: actors stay free text and no new issue appears. A team is opt-in per study.
+Every study has a team: without `TEAM.yaml` in its root or `team:` in `STUDY.yaml`, `validate` reports `E-NO-TEAM`, and `new`, `freeze` and `assign` refuse to record an actor. `paperflow init --member alice --member-name "Alice Zhang"` writes `TEAM.yaml` with the first member.
 
 ### The plan (`PLAN.yaml`)
 
@@ -43,7 +44,7 @@ assignments:
 - One assignment per stage of a hypothesis. The stages are those of `paperflow status`: `questions`, `rule`, `data`, `products`, `verdict`, `report`.
 - `start` and `due` are the planned first and last day; `started` is the day the work actually started. All three are optional.
 - `paperflow assign` writes this file; it may also be edited by hand.
-- **With a team, every stage that is being worked on has an assignee.** The current stage of each active hypothesis (the one `paperflow status` shows) must be assigned, or `validate` reports `E-UNASSIGNED`. Finished stages and stages still to come may be assigned ahead or left open. A study without a team is not checked, so it works as before.
+- **Every stage that is being worked on has an assignee.** The current stage of each active hypothesis (the one `paperflow status` shows) must be assigned, or `validate` reports `E-UNASSIGNED`. Finished stages and stages still to come may be assigned ahead or left open.
 
 ### The finisher of each stage
 
@@ -72,12 +73,12 @@ Sources keep `verified.by` and `verified.date`. Every actor field, old and new, 
 
 | Code | When |
 | --- | --- |
-| `E-TEAM` | The team file named in `STUDY.yaml` does not exist; a member is declared twice; a reserved actor is declared; a member leaves before joining |
-| `E-ACTOR` | With a team, an actor field or an assignee is not a member, `llm` or `llm-draft` |
-| `E-UNASSIGNED` | With a team, the current stage of an active hypothesis is assigned to nobody |
+| `E-NO-TEAM` | The study has no team: no `TEAM.yaml` in its root and no `team:` in `STUDY.yaml` |
+| `E-TEAM` | The team file named in `STUDY.yaml` does not exist; a member is declared twice; a member leaves before joining |
+| `E-ACTOR` | An actor field or an assignee is not a member, for example `llm` or a free name |
+| `E-UNASSIGNED` | The current stage of an active hypothesis is assigned to nobody |
 | `E-PLAN` | An assignment names a hypothesis that does not exist, the same stage of a hypothesis is assigned twice, or `due` is before `start` |
 | `W-ACTOR-PERIOD` | A recorded act, or a planned or started day, falls outside the member's period in the team |
-| `W-NO-TEAM` | The plan assigns work but the study has no team, so the assignees cannot be checked |
 
 ## Overdue is for the reader
 
@@ -85,10 +86,10 @@ Whether a stage is overdue depends on today's date. Paperflow's output must be t
 
 ## Expectation checks
 
-- [ ] A study without `TEAM.yaml` and `PLAN.yaml` validates exactly as before.
+- [ ] A study without a team fails `validate` with `E-NO-TEAM`, and `new`, `freeze` and `assign` refuse to record an actor in it.
 - [ ] Two studies that name the same team file are checked against the same members, and `paperflow viewer` can read that file from inside its container.
-- [ ] In a study with a team, the current stage of every active hypothesis has an assignee (`E-UNASSIGNED` otherwise).
-- [ ] Every member has a recorded period, and every actor recorded in a study with a team is a member, `llm` or `llm-draft` (`E-ACTOR` otherwise).
+- [ ] The current stage of every active hypothesis has an assignee (`E-UNASSIGNED` otherwise).
+- [ ] Every member has a recorded period, and every recorded actor is a member (`E-ACTOR` otherwise, `llm` included).
 - [ ] Assigning or reassigning work never changes a hypothesis, question, dataset, product or section file.
 - [ ] For every stage of every active hypothesis, `paperflow schedule --json` gives the assignee and planned period (when assigned) and who finished it and on which day (when the records say so).
 - [ ] `paperflow graph --format gantt` gives the same text on every run and can be kept in the study and checked with `--check`.

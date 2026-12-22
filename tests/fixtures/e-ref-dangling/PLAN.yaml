@@ -1,0 +1,3 @@
+schema_version: "1.0"
+assignments:
+  - {hypothesis: H-001, stage: products, assignee: alice}

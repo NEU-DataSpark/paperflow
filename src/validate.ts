@@ -160,8 +160,7 @@ function checkSources(study: Study, log: IssueLog, edges: readonly Edge[]): void
     }
 
     if (s.verified?.status === "verified") {
-      if (!s.verified.by) log.add("E-BY-MISSING", source.id, source.file, "`verified.by` is missing: record who verified the source (`llm` or a person's name)")
-      else if (s.verified.by === "llm-draft") log.add("E-VERIFIED", source.id, source.file, "a source registered as `llm-draft` cannot be `verified`")
+      if (!s.verified.by) log.add("E-BY-MISSING", source.id, source.file, "`verified.by` is missing: record the member ID of whoever verified the source")
       if (!s.copy) log.add("E-VERIFIED", source.id, source.file, "a source with no stored copy cannot be `verified`")
     } else if (usedAsEvidence.has(source.id)) {
       log.add("W-UNVERIFIED", source.id, source.file, "the source is used as evidence but is not verified")
@@ -399,12 +398,10 @@ function checkHypotheses(study: Study, log: IssueLog, stale: readonly StaleProdu
         else if (rule.frozen_version !== undefined && rule.frozen_version !== rule.version)
           log.add("E-RULE-FROZEN", h.id, h.file, `\`frozen_version\` is ${rule.frozen_version} but the frozen rule is version ${rule.version}; do not edit \`frozen_version\` by hand`)
         if (d.changes.length === 0) log.add("E-RULE-FROZEN", h.id, h.file, "a frozen decision rule needs at least one `changes` entry")
-        if (!rule.frozen_by) log.add("E-BY-MISSING", h.id, h.file, "`decision_rule.frozen_by` is missing: record who froze the rule (`llm` or a person's name)")
+        if (!rule.frozen_by) log.add("E-BY-MISSING", h.id, h.file, "`decision_rule.frozen_by` is missing: record the member ID of whoever froze the rule")
       }
       checkRuleTests(study, log, h)
     }
-
-    checkSameActor(study, log, h)
 
     if (d.verdict) checkVerdict(study, log, h, staleIds)
     else if (rule?.frozen_sha256 !== undefined) log.add("W-NO-VERDICT", h.id, h.file, "the decision rule is frozen but no verdict is recorded")
@@ -424,29 +421,6 @@ function checkHypotheses(study: Study, log: IssueLog, stale: readonly StaleProdu
       if (!built) log.add("W-ORPHAN-H", h.id, h.file, d.expects.length === 0 ? "the hypothesis expects no product" : "none of the expected products has been built")
     }
   }
-}
-
-const actor = (value: string | undefined) => value?.trim().toLowerCase() ?? ""
-
-/**
- * W-SAME-ACTOR: the same actor is recorded as the verifier of a source the hypothesis relies on, as the one who froze its rule and as the one who judged the verdict.
- * It only compares three records. It does not evaluate the verdict and says nothing about whether it is right.
- */
-function checkSameActor(study: Study, log: IssueLog, h: Loaded<Hypothesis>): void {
-  const frozenBy = actor(h.data.decision_rule?.frozen_by)
-  const judgedBy = actor(h.data.verdict?.judged_by)
-  if (frozenBy === "" || frozenBy !== judgedBy) return
-  const verified = [...new Set(h.data.basis.map((b) => b.source))].sort().filter((id) => {
-    const record = study.sources.find((s) => s.id === id)?.data.verified
-    return record?.status === "verified" && actor(record.by) === frozenBy
-  })
-  if (verified.length === 0) return
-  log.add(
-    "W-SAME-ACTOR",
-    h.id,
-    h.file,
-    `${h.data.decision_rule?.frozen_by?.trim()} verified the source${verified.length === 1 ? "" : "s"} ${verified.join(", ")}, froze the decision rule and judged the verdict; consider having someone else check one of these steps`,
-  )
 }
 
 /** With dates only, the same day does not count as late. */
@@ -499,7 +473,7 @@ function checkVerdict(study: Study, log: IssueLog, h: Loaded<Hypothesis>, staleI
   const known = (VERDICT_STATUSES as readonly string[]).includes(verdict.status)
   if (!known) bad(`verdict status ${verdict.status} is not one of ${VERDICT_STATUSES.join(", ")}`)
   if (verdict.reasons.trim() === "") bad("the verdict has no `reasons`")
-  if (!verdict.judged_by) bad("the verdict has no `judged_by` (`llm` or a person's name)")
+  if (!verdict.judged_by) bad("the verdict has no `judged_by` (the member ID of whoever judged)")
   if (known && NEEDS_EVIDENCE.has(verdict.status) && verdict.evidence.length === 0) bad(`a ${verdict.status} verdict must cite evidence`)
 
   const products = new Map(study.products.map((p) => [p.id, p]))

@@ -32,9 +32,9 @@ The reader should not have to browse the folder tree. Seven places carry the who
    Study associativity: 0 errors, 4 warnings
 
    Recorded verdicts
-     H-001  supported (llm)  Addition of integers (including zero and negatives) is associative
+     H-001  supported (kun-yu)  Addition of integers (including zero and negatives) is associative
      ...
-     H-005  refuted (llm)  Control: addition of 64-bit binary floating-point numbers is associative
+     H-005  refuted (kun-yu)  Control: addition of 64-bit binary floating-point numbers is associative
 
    No stale products
 
@@ -43,7 +43,7 @@ The reader should not have to browse the folder tree. Seven places carry the who
      ...
    ```
 
-   Zero errors says the structure and hashes hold. It says nothing about whether the conclusion is right. The verdict column says who judged: `(llm)` is a different weight from a named person.
+   Zero errors says the structure and hashes hold. It says nothing about whether the conclusion is right. The verdict column says which team member judged; `paperflow team` says who that is and their role.
 3. **Read one hypothesis end to end.** `paperflow get H-001` shows the statement, the prediction, the `basis` (which source motivates it, with a verbatim quote), the frozen `decision_rule` and the `verdict` with its `reasons`. The reader checks three things: the rule has `frozen_at` and `frozen_by`; there is a `counterexample` or `baseline` in the basis (otherwise `W-NO-COUNTER`); the `reasons` state the limits.
 4. **Read the report.** In `presentation/text.md` each paragraph sits under a heading such as `## r-1`. Numbers appear as `{{cell:P-001#integer@violations}}` and citations as `{{cite:S-001}}`. A bare number in this prose would have been rejected by `validate` (`E-NUMBER`), so every figure the reader sees has a product behind it. To see where a number comes from, run `paperflow trace P-001#<key>@<column>`.
 5. **Trace a number that matters.** `paperflow trace 'P-001#integer@violations'` prints the cell value and the chain behind it:
@@ -66,7 +66,7 @@ The reader should not have to browse the folder tree. Seven places carry the who
 - **The reader has no CLI.** Everything above except `trace`, `status` and `verify` is plain YAML, Markdown and SVG. The generated `README.md` and the `expected/` output of the demo give the verdict table and the counts. The reader loses the ability to re-check hashes and traces, and the study should say that (see the gaps below).
 - **The reader doubts one number.** Start at step 5 for that cell, then `paperflow used-by P-001` to see which hypotheses and report sections depend on the same product, so the doubt is scoped.
 - **The reader wants to know whether a change would matter.** `paperflow impact equality` lists the datasets, products, hypotheses and report sections that rely on a rule. This is read-only.
-- **A verdict looks too good.** The reader looks for `W-SAME-ACTOR` (the same actor verified the source, froze the rule and judged), `W-RULE-LATE` (the rule was frozen after the data) and `W-EVIDENCE-PARTIAL` (the verdict cites a product that is not `ok`). Their presence does not mean the verdict is wrong. Their absence does not mean it is right.
+- **A verdict looks too good.** The reader checks who verified the sources, froze the rule and judged (one member may have done all three; the CLI does not warn about it), and looks for `W-RULE-LATE` (the rule was frozen after the data) and `W-EVIDENCE-PARTIAL` (the verdict cites a product that is not `ok`). Their presence does not mean the verdict is wrong. Their absence does not mean it is right.
 
 ## Expectation checks
 

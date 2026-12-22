@@ -223,7 +223,7 @@ export function loadStudy(dir: string): Study {
   return study
 }
 
-/** Reads the team named in `STUDY.yaml`, or `TEAM.yaml` in the study root. A named file that is missing is an error; no team at all is a normal state. */
+/** Reads the team named in `STUDY.yaml`, or `TEAM.yaml` in the study root. A named file that is missing is E-TEAM; a study with no team at all is E-NO-TEAM (see `checkTeam`). */
 function loadTeam(study: Study): void {
   const named = study.config?.data.team
   const rel = posix.normalize((named ?? DEFAULT_TEAM_FILE).replace(/\\/g, "/"))

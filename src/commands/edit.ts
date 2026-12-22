@@ -7,9 +7,10 @@ import { addToList, editYaml, insertAfter, listAt, locate, removeFromList, type 
 import { frozenRuleHash, sha256 } from "../hash.ts"
 import { nextId } from "../ids.ts"
 import type { Io } from "../io.ts"
-import { BASIS_ROLES } from "../schema.ts"
+import { BASIS_ROLES, memberId } from "../schema.ts"
 import { loadStudy, registeredObjects, type Study } from "../study.ts"
 import { localDate, localTimestamp } from "../time.ts"
+import { actorRefusal } from "../team.ts"
 import { validateStudy } from "../validate.ts"
 
 const today = localDate
@@ -44,9 +45,11 @@ const usage = (io: Io, message: string): ExitCode => {
  */
 export function freezeCommand(id: string, dir: string, options: EditOptions, io: Io): ExitCode {
   const by = String(options.by ?? "").trim()
-  if (by === "") return usage(io, "--by <llm or a person's name> is required: record who froze the rule")
+  if (by === "") return usage(io, "--by <member> is required: record the member ID of whoever froze the rule")
   const study = openStudy(dir, io)
   if (!study) return EXIT.FAILED
+  const notMember = actorRefusal(study, by)
+  if (notMember) return usage(io, notMember)
   const h = study.hypotheses.find((x) => x.id === id)
   if (!h) return usage(io, `there is no hypothesis '${id}' in this study`)
   if (!h.data.decision_rule) return usage(io, `${id} has no decision_rule to freeze`)
@@ -134,6 +137,14 @@ export function initCommand(dir: string, options: EditOptions, io: Io): ExitCode
   if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(name)) return usage(io, `'${name}' is not a valid study name; use letters, digits, dots, dashes and underscores`)
   const title = options.title === undefined ? undefined : String(options.title)
   const language = String(options.language ?? "en")
+  // Every study has a team. `--member` writes TEAM.yaml with its first member, who joins today; without it the team file is added by hand.
+  const member = options.member === undefined ? undefined : String(options.member).trim()
+  if (member !== undefined) {
+    const valid = memberId.safeParse(member)
+    if (!valid.success) return usage(io, `--member ${member} ${valid.error.issues[0]?.message ?? "is not a valid member ID"}`)
+  }
+  const memberName = options.memberName === undefined ? member : String(options.memberName).trim()
+  if (member === undefined && options.memberName !== undefined) return usage(io, "--member-name needs --member")
 
   const files: Record<string, string> = {
     "STUDY.yaml": stringify({ name, ...(title ? { title } : {}), schema_version: "1.0", language, ...(options.purpose ? { purpose: String(options.purpose) } : {}) }, { lineWidth: 0 }),
@@ -145,6 +156,7 @@ export function initCommand(dir: string, options: EditOptions, io: Io): ExitCode
     "data/.gitkeep": "",
     "rules/.gitkeep": "",
     ".gitignore": ".paperflow/\n",
+    ...(member ? { "TEAM.yaml": stringify({ schema_version: "1.0", members: [{ id: member, name: memberName || member, from: today() }] }, { lineWidth: 0 }) } : {}),
   }
   for (const [file, content] of Object.entries(files)) {
     mkdirSync(dirname(join(root, file)), { recursive: true })
@@ -152,7 +164,10 @@ export function initCommand(dir: string, options: EditOptions, io: Io): ExitCode
     if (!existsSync(join(root, file))) writeFileSync(join(root, file), content)
   }
   if (options.json) json(io, { root, files: Object.keys(files) })
-  else io.out(`created the study '${name}' in ${root}\n`)
+  else {
+    io.out(`created the study '${name}' in ${root}\n`)
+    if (!member && !existsSync(join(root, "TEAM.yaml"))) io.out("add TEAM.yaml with the members of the team (or run init with --member <id>): every actor of a study is a member\n")
+  }
   return EXIT.OK
 }
 
@@ -180,6 +195,13 @@ export function newCommand(kind: string, dir: string, options: EditOptions, io: 
       return false
     }
     return true
+  }
+  // A hypothesis or a question records who drafted it, and that is always a member of the team.
+  const by = options.by === undefined ? "" : String(options.by).trim()
+  if (kind === "hypothesis" || kind === "question") {
+    if (!need("--by <member>", by)) return EXIT.USAGE
+    const notMember = actorRefusal(study, by)
+    if (notMember) return usage(io, notMember)
   }
   const created: { id: string; files: string[] } = { id: "", files: [] }
   const yaml = (value: unknown) => stringify(value, { lineWidth: 0 })
@@ -211,7 +233,7 @@ export function newCommand(kind: string, dir: string, options: EditOptions, io: 
         yaml({
           id,
           schema_version: "1.0",
-          drafted_by: String(options.by ?? "llm"),
+          drafted_by: by,
           drafted_at: today(),
           title,
           statement: "",
@@ -238,7 +260,7 @@ export function newCommand(kind: string, dir: string, options: EditOptions, io: 
         yaml({
           id,
           schema_version: "1.0",
-          drafted_by: String(options.by ?? "llm"),
+          drafted_by: by,
           drafted_at: today(),
           title,
           question: options.question === undefined ? title : String(options.question),

@@ -37,7 +37,7 @@ describe("verify counts only the hashes it checked", () => {
   })
 
   it("counts the text of a source only when it has a recorded hash to check", () => {
-    const dir = copyFixture("w-same-actor")
+    const dir = copyFixture("one-actor-all-steps")
     expect(checked(dir)).toBe(4)
     writeFileSync(join(dir, "sources/S-001/text.txt"), "text\n")
     writeFileSync(join(dir, "sources/S-001/source.yaml"), `${read(dir, "sources/S-001/source.yaml").replace("sha256:", "text: text.txt, sha256:")}`)

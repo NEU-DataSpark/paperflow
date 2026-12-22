@@ -1,4 +1,4 @@
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs"
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { describe, expect, it } from "vite-plus/test"
@@ -24,10 +24,18 @@ const change = (dir: string, file: string, from: string, to: string) => {
 }
 const codes = (dir: string, wanted: string[]) => issuesOf(dir).filter((i) => wanted.includes(i.code))
 
-/** A copy of valid-minimal with a team in the study root. */
+/** A copy of valid-minimal with this team in the study root and no plan yet. */
 function withTeam(): string {
   const dir = copyFixture("valid-minimal")
   write(dir, "TEAM.yaml", TEAM)
+  rmSync(join(dir, "PLAN.yaml"))
+  return dir
+}
+
+/** A copy of valid-minimal without a team file, which every study needs. */
+function withoutTeam(): string {
+  const dir = copyFixture("valid-minimal")
+  rmSync(join(dir, "TEAM.yaml"))
   return dir
 }
 
@@ -41,21 +49,29 @@ function besideSharedTeam(): string {
 }
 
 describe("the team file", () => {
-  it("is optional: without one, actors are free text and nothing new is reported", () => {
-    const dir = copyFixture("valid-minimal")
-    change(dir, "hypotheses/H-001.yaml", "judged_by: llm", "judged_by: A. Person")
-    expect(codes(dir, ["E-ACTOR", "W-ACTOR-PERIOD", "E-TEAM", "W-NO-TEAM"])).toEqual([])
+  it("is required: a study without one is E-NO-TEAM", () => {
+    const dir = withoutTeam()
+    expect(codes(dir, ["E-NO-TEAM", "E-ACTOR", "E-TEAM"])).toMatchObject([{ code: "E-NO-TEAM", id: "", file: "TEAM.yaml" }])
   })
 
-  it("accepts members and the reserved actors llm and llm-draft", () => {
+  it("accepts actors who are members", () => {
+    expect(issuesOf(withTeam()).filter((i) => i.severity === "error")).toEqual([])
+  })
+
+  it("has no reserved actors: llm is not a member, so it is E-ACTOR like any other name", () => {
     const dir = withTeam()
-    change(dir, "hypotheses/H-001.yaml", "judged_by: llm", "judged_by: alice")
-    expect(issuesOf(dir).filter((i) => i.severity === "error")).toEqual([])
+    change(dir, "hypotheses/H-001.yaml", "judged_by: alice", "judged_by: llm")
+    change(dir, "sources/S-001/source.yaml", "by: alice", "by: llm-draft")
+    expect(
+      codes(dir, ["E-ACTOR"])
+        .map((i) => i.id)
+        .sort(),
+    ).toEqual(["H-001", "S-001"])
   })
 
   it("reports an actor who is not a member as E-ACTOR, naming the field", () => {
     const dir = withTeam()
-    change(dir, "hypotheses/H-001.yaml", "judged_by: llm", "judged_by: carol")
+    change(dir, "hypotheses/H-001.yaml", "judged_by: alice", "judged_by: carol")
     const found = codes(dir, ["E-ACTOR"])
     expect(found).toHaveLength(1)
     expect(found[0]).toMatchObject({ id: "H-001", file: "hypotheses/H-001.yaml" })
@@ -75,21 +91,21 @@ describe("the team file", () => {
 
   it("warns when an act is dated outside the member's time in the team", () => {
     const dir = withTeam()
-    change(dir, "hypotheses/H-001.yaml", "judged_by: llm", "judged_by: bob")
+    change(dir, "hypotheses/H-001.yaml", "judged_by: alice", "judged_by: bob")
     const found = codes(dir, ["W-ACTOR-PERIOD"])
     expect(found).toHaveLength(1)
     expect(found[0]!.message).toContain("2026-12-20")
     expect(found[0]!.message).toContain("2026-09-01 to 2026-12-10")
   })
 
-  it("rejects duplicate members, reserved IDs and a member who leaves before joining", () => {
+  it("rejects duplicate members and a member who leaves before joining", () => {
     const dir = withTeam()
-    write(dir, "TEAM.yaml", `${TEAM}  - {id: alice, name: Again, from: 2026-09-01}\n  - {id: llm, name: Model, from: 2026-09-01}\n  - {id: erin, name: Erin, from: 2026-10-01, to: 2026-09-01}\n`)
+    write(dir, "TEAM.yaml", `${TEAM}  - {id: alice, name: Again, from: 2026-09-01}\n  - {id: erin, name: Erin, from: 2026-10-01, to: 2026-09-01}\n`)
     expect(
       codes(dir, ["E-TEAM"])
         .map((i) => i.id)
         .sort(),
-    ).toEqual(["alice", "erin", "llm"])
+    ).toEqual(["alice", "erin"])
   })
 
   it("needs a start date for every member", () => {
@@ -101,17 +117,17 @@ describe("the team file", () => {
   it("can be shared: STUDY.yaml names a team file outside the study", () => {
     const dir = besideSharedTeam()
     change(dir, "STUDY.yaml", "language: en", "language: en\nteam: ../team/TEAM.yaml")
-    change(dir, "hypotheses/H-001.yaml", "judged_by: llm", "judged_by: carol")
+    change(dir, "hypotheses/H-001.yaml", "judged_by: alice", "judged_by: carol")
     const found = codes(dir, ["E-ACTOR"])
     expect(found).toHaveLength(1)
     expect(found[0]!.message).toContain("team/TEAM.yaml")
     expect(JSON.parse(exec(["team", dir, "--json"]).out).team.members.map((m: { id: string }) => m.id)).toEqual(["alice", "bob"])
   })
 
-  it("reports a named team file that does not exist as E-TEAM", () => {
+  it("reports a named team file that does not exist as E-TEAM, not E-NO-TEAM", () => {
     const dir = copyFixture("valid-minimal")
     change(dir, "STUDY.yaml", "language: en", "language: en\nteam: ../nowhere/TEAM.yaml")
-    expect(codes(dir, ["E-TEAM"])).toMatchObject([{ id: "", file: "STUDY.yaml" }])
+    expect(codes(dir, ["E-TEAM", "E-NO-TEAM"])).toMatchObject([{ code: "E-TEAM", id: "", file: "STUDY.yaml" }])
   })
 })
 
@@ -170,10 +186,11 @@ describe("PLAN.yaml and paperflow assign", () => {
     expect(codes(dir, ["E-SCHEMA"]).some((i) => i.file === "PLAN.yaml")).toBe(true)
   })
 
-  it("warns when a plan assigns work in a study without a team", () => {
-    const dir = copyFixture("valid-minimal")
-    expect(exec(["assign", "H-001", "rule", dir, "--to", "alice"]).exit).toBe(EXIT.OK)
-    expect(codes(dir, ["W-NO-TEAM"])).toMatchObject([{ file: "PLAN.yaml" }])
+  it("refuses to assign work in a study without a team", () => {
+    const dir = withoutTeam()
+    const result = exec(["assign", "H-001", "rule", dir, "--to", "alice"])
+    expect(result.exit).toBe(EXIT.USAGE)
+    expect(result.err).toContain("no team")
   })
 
   it("does not show a team file that cannot be read as no team", () => {
@@ -181,7 +198,7 @@ describe("PLAN.yaml and paperflow assign", () => {
     change(dir, "TEAM.yaml", "from: 2026-09-01}", "from: not-a-date}")
     expect(exec(["assign", "H-001", "rule", dir, "--to", "carol"]).exit).toBe(EXIT.USAGE)
     write(dir, "PLAN.yaml", 'schema_version: "1.0"\nassignments:\n  - {hypothesis: H-001, stage: rule, assignee: alice}\n')
-    expect(codes(dir, ["E-SCHEMA", "W-NO-TEAM"]).map((i) => [i.code, i.file])).toEqual([["E-SCHEMA", "TEAM.yaml"]])
+    expect(codes(dir, ["E-SCHEMA", "E-NO-TEAM"]).map((i) => [i.code, i.file])).toEqual([["E-SCHEMA", "TEAM.yaml"]])
     const team = exec(["team", dir, "--json"])
     expect(team.exit).toBe(EXIT.FAILED)
     expect(JSON.parse(team.out)).toMatchObject({ team: null, teamError: expect.stringContaining("TEAM.yaml cannot be read") })
@@ -213,9 +230,9 @@ describe("the current stage must have an assignee", () => {
     expect(codes(dir, ["E-UNASSIGNED"])).toHaveLength(1)
   })
 
-  it("needs no assignee for a finished hypothesis, or in a study without a team", () => {
+  it("needs no assignee for a finished hypothesis; a study without a team is E-NO-TEAM instead", () => {
     expect(codes(withTeam(), ["E-UNASSIGNED"])).toEqual([])
-    expect(codes(atVerdict(copyFixture("valid-minimal")), ["E-UNASSIGNED"])).toEqual([])
+    expect(codes(atVerdict(withoutTeam()), ["E-UNASSIGNED", "E-NO-TEAM"]).map((i) => i.code)).toEqual(["E-NO-TEAM"])
   })
 })
 
@@ -245,7 +262,7 @@ describe("paperflow schedule, status and graph --format gantt", () => {
       start: "2026-12-14",
       due: "2026-12-18",
       started: "2026-12-15",
-      finishedBy: ["llm"],
+      finishedBy: ["alice"],
       finishedAt: "2026-12-20",
     })
     expect(byStage.verdict).toMatchObject({ state: "current", assignee: "alice", due: "2027-01-08", finishedBy: [] })
@@ -273,7 +290,7 @@ describe("paperflow schedule, status and graph --format gantt", () => {
     expect(first.out).toBe(exec(["graph", dir, "--format", "gantt"]).out)
     expect(first.out).toContain("todayMarker off")
     expect(first.out).toContain("rule planned · alice :h001_rule_plan, 2026-12-14, 2026-12-19")
-    expect(first.out).toContain("rule done · llm :done, h001_rule_done, 2026-12-15, 2026-12-21")
+    expect(first.out).toContain("rule done · alice :done, h001_rule_done, 2026-12-15, 2026-12-21")
     expect(first.out).toContain("verdict due · alice :milestone, h001_verdict_due, 2027-01-08, 0d")
     expect(first.out).toContain("report planned · bob :h001_report_plan, 2027-01-11, 2027-01-16")
     expect(first.out).not.toContain("verdict done")

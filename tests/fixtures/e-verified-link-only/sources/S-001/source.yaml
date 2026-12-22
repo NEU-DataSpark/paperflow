@@ -5,4 +5,4 @@ status: active
 csl: {type: webpage, title: "A page"}
 url: "https://example.org/page"
 accessed: 2026-12-20
-verified: {status: verified, by: "A. Person", date: 2026-12-20, method: read}
+verified: {status: verified, by: bob, date: 2026-12-20, method: read}

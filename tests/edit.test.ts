@@ -4,6 +4,7 @@ import { join } from "node:path"
 import { describe, expect, it } from "vite-plus/test"
 
 import { EXIT } from "../src/exit-codes.ts"
+import { PLAN_STAGES } from "../src/schema.ts"
 import { DEMO_DIR, exec, FIXTURES_DIR, skipDemo, type Issue } from "./helpers.ts"
 
 const copyOf = (name: string) => {
@@ -15,11 +16,15 @@ const read = (dir: string, file: string) => readFileSync(join(dir, file), "utf8"
 const issues = (dir: string): Issue[] => JSON.parse(exec(["validate", dir, "--json", "--no-registry"]).out).issues
 const errors = (dir: string) => issues(dir).filter((i) => i.severity === "error")
 const json = (argv: string[]) => JSON.parse(exec([...argv, "--json"]).out)
+/** Every stage of a new hypothesis goes to alice, a member of the fixture team, so that no stage is unassigned. */
+const assignAll = (dir: string, hypothesis: string) => {
+  for (const stage of PLAN_STAGES) expect(exec(["assign", hypothesis, stage, dir, "--to", "alice"]).exit).toBe(EXIT.OK)
+}
 
 describe("init", () => {
   it("creates a study that passes validate", () => {
     const dir = join(mkdtempSync(join(tmpdir(), "paperflow-init-")), "my-study")
-    expect(exec(["init", dir, "--title", "My study", "--purpose", "Try it."]).exit).toBe(EXIT.OK)
+    expect(exec(["init", dir, "--title", "My study", "--purpose", "Try it.", "--member", "alice", "--member-name", "Alice Example"]).exit).toBe(EXIT.OK)
     expect(read(dir, "STUDY.yaml")).toContain("name: my-study")
     expect(read(dir, ".gitignore")).toBe(".paperflow/\n")
     expect(exec(["validate", dir, "--no-registry"]).exit).toBe(EXIT.OK)
@@ -38,21 +43,23 @@ describe("init", () => {
 describe("new", () => {
   it("allocates the next ID and writes templates that pass validate", () => {
     const dir = copyOf("valid-minimal")
-    expect(json(["new", "hypothesis", dir, "--title", "A second idea"])).toMatchObject({ id: "H-002", files: ["hypotheses/H-002.yaml"] })
-    expect(json(["new", "hypothesis", dir, "--title", "A third idea"]).id).toBe("H-003")
+    expect(json(["new", "hypothesis", dir, "--title", "A second idea", "--by", "alice"])).toMatchObject({ id: "H-002", files: ["hypotheses/H-002.yaml"] })
+    expect(json(["new", "hypothesis", dir, "--title", "A third idea", "--by", "alice"]).id).toBe("H-003")
     expect(json(["new", "source", dir, "--type", "web", "--url", "https://example.org/a", "--title", "A page"]).id).toBe("S-002")
     expect(json(["new", "source", dir, "--type", "paper", "--title", "A paper"]).id).toBe("S-003")
     expect(json(["new", "dataset", dir, "--title", "More data"]).id).toBe("D-002")
     expect(json(["new", "rule", dir, "--name", "metrics"]).id).toBe("metrics")
     expect(json(["new", "product", dir, "--kind", "chart"]).id).toBe("P-002")
     expect(json(["new", "section", dir, "--title", "Second section"]).id).toBe("R-2")
+    assignAll(dir, "H-002")
+    assignAll(dir, "H-003")
     expect(errors(dir)).toEqual([])
   })
 
   it("never reuses the ID of a retired object", () => {
     const dir = copyOf("valid-minimal")
     exec(["retire", "H-001", dir])
-    expect(json(["new", "hypothesis", dir, "--title", "Next"]).id).toBe("H-002")
+    expect(json(["new", "hypothesis", dir, "--title", "Next", "--by", "alice"]).id).toBe("H-002")
   })
 
   it("does not write a product envelope, which belongs to the producer", () => {
@@ -93,8 +100,9 @@ describe("link and unlink", () => {
 
   it("keeps validate passing for each kind of reference", () => {
     const dir = copyOf("valid-minimal")
-    exec(["new", "hypothesis", dir, "--title", "Another"])
-    exec(["new", "question", dir, "--title", "A second question", "--hypothesis", "H-002"])
+    exec(["new", "hypothesis", dir, "--title", "Another", "--by", "alice"])
+    exec(["new", "question", dir, "--title", "A second question", "--hypothesis", "H-002", "--by", "alice"])
+    assignAll(dir, "H-002")
     exec(["new", "dataset", dir, "--title", "Derived data"])
     exec(["new", "product", dir])
     exec(["new", "rule", dir, "--name", "metrics"])
@@ -122,8 +130,9 @@ describe("link and unlink", () => {
 
   it("refuses to link a question to a hypothesis that has no decision rule yet", () => {
     const dir = copyOf("valid-minimal")
-    exec(["new", "hypothesis", dir, "--title", "Another"])
-    exec(["new", "question", dir, "--title", "A second question", "--hypothesis", "H-002"])
+    exec(["new", "hypothesis", dir, "--title", "Another", "--by", "alice"])
+    exec(["new", "question", dir, "--title", "A second question", "--hypothesis", "H-002", "--by", "alice"])
+    assignAll(dir, "H-002")
     const result = exec(["link", "H-002", "Q-002", dir])
     expect(result.exit).toBe(EXIT.USAGE)
     expect(result.err).toContain("no decision_rule")
@@ -189,22 +198,22 @@ describe("freeze", () => {
     const dir = copyOf("e-rule-frozen-changed")
     expect(errors(dir).map((e) => e.code)).toEqual(["E-RULE-FROZEN"])
     // `freeze` no longer repairs a changed rule on its own: the edit must be declared first.
-    expect(exec(["freeze", "H-001", dir, "--by", "A. Person"]).exit).toBe(EXIT.FAILED)
+    expect(exec(["freeze", "H-001", dir, "--by", "bob"]).exit).toBe(EXIT.FAILED)
     const file = join(dir, "hypotheses/H-001.yaml")
     writeFileSync(
       file,
       read(dir, "hypotheses/H-001.yaml").replace("  version: 1\n", "  version: 2\n").replace("changes:\n", 'changes:\n  - {date: 2026-12-21, version: 2, what: "Raised the threshold", why: "Test"}\n'),
     )
-    const result = json(["freeze", "H-001", dir, "--by", "A. Person"])
-    expect(result).toMatchObject({ changed: true, refrozen: true, frozen_by: "A. Person", frozen_version: 2 })
+    const result = json(["freeze", "H-001", dir, "--by", "bob"])
+    expect(result).toMatchObject({ changed: true, refrozen: true, frozen_by: "bob", frozen_version: 2 })
     expect(errors(dir)).toEqual([])
-    expect(read(dir, "hypotheses/H-001.yaml")).toContain("frozen_by: A. Person")
+    expect(read(dir, "hypotheses/H-001.yaml")).toContain("frozen_by: bob")
   })
 
   it("is a no-op for a rule that is already frozen with this hash", () => {
     const dir = copyOf("valid-minimal")
     const before = read(dir, "hypotheses/H-001.yaml")
-    expect(json(["freeze", "H-001", dir, "--by", "llm"]).changed).toBe(false)
+    expect(json(["freeze", "H-001", dir, "--by", "alice"]).changed).toBe(false)
     expect(read(dir, "hypotheses/H-001.yaml")).toBe(before)
   })
 
@@ -219,25 +228,25 @@ describe("freeze", () => {
         .replace(/ {2}frozen_by: .*\n/, ""),
     )
     expect(errors(dir)).toEqual([])
-    exec(["freeze", "H-001", dir, "--by", "llm"])
+    exec(["freeze", "H-001", dir, "--by", "alice"])
     const text = read(dir, "hypotheses/H-001.yaml")
-    expect(text).toMatch(/frozen_at: 2026-12-20\n {2}frozen_sha256: [0-9a-f]{64}\n {2}frozen_by: llm\n/)
+    expect(text).toMatch(/frozen_at: 2026-12-20\n {2}frozen_sha256: [0-9a-f]{64}\n {2}frozen_by: alice\n/)
     expect(text).toContain("lifecycle: registered")
     expect(errors(dir)).toEqual([])
   })
 
   it("rejects an unknown hypothesis and one without a decision rule", () => {
     const dir = copyOf("valid-minimal")
-    expect(exec(["freeze", "H-999", dir, "--by", "llm"]).exit).toBe(EXIT.USAGE)
-    exec(["new", "hypothesis", dir, "--title", "No rule"])
-    expect(exec(["freeze", "H-002", dir, "--by", "llm"]).exit).toBe(EXIT.USAGE)
+    expect(exec(["freeze", "H-999", dir, "--by", "alice"]).exit).toBe(EXIT.USAGE)
+    exec(["new", "hypothesis", dir, "--title", "No rule", "--by", "alice"])
+    expect(exec(["freeze", "H-002", dir, "--by", "alice"]).exit).toBe(EXIT.USAGE)
   })
 })
 
 describe("retire", () => {
   it("marks each kind of object and keeps validate passing", () => {
     const dir = copyOf("valid-minimal")
-    exec(["new", "hypothesis", dir, "--title", "Old idea"])
+    exec(["new", "hypothesis", dir, "--title", "Old idea", "--by", "alice"])
     exec(["new", "product", dir])
     exec(["new", "section", dir, "--title", "Old section"])
     for (const id of ["S-001", "H-002", "D-001", "r", "P-002", "R-2"]) expect(exec(["retire", id, dir]).exit, id).toBe(EXIT.OK)
@@ -310,7 +319,7 @@ describe.skipIf(skipDemo)("editing the demo study", () => {
     expect(issues(root).map((i) => i.code)).not.toContain("W-NO-COUNTER")
     expect(exec(["unlink", "H-003", "S-001", root]).exit).toBe(EXIT.OK)
     expect(read(root, "hypotheses/H-003.yaml")).toBe(before)
-    expect(json(["freeze", "H-003", root, "--by", "llm"]).changed).toBe(false)
+    expect(json(["freeze", "H-003", root, "--by", "kun-yu"]).changed).toBe(false)
     expect(errors(root)).toEqual([])
   })
 })

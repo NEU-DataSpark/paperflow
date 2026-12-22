@@ -3,8 +3,8 @@
 The root of the study holds `STUDY.yaml`. `paperflow init` creates the skeleton; `paperflow new <kind>` allocates the next ID and writes a template that already passes `validate`.
 
 ```
-STUDY.yaml                       name, title, schema_version, language, purpose; optional team: <path to a shared TEAM.yaml>
-TEAM.yaml                        optional: the team, when it is kept in the study rather than shared
+STUDY.yaml                       name, title, schema_version, language, purpose; team: <path to a shared TEAM.yaml> (default TEAM.yaml)
+TEAM.yaml                        the team, when it is kept in the study rather than shared (every study has one)
 PLAN.yaml                        optional: who is assigned each stage of each hypothesis, and when (written by paperflow assign)
 sources/S-001/source.yaml        a reference; optional stored copy next to it
 hypotheses/H-001.yaml            a hypothesis, its decision rule, its verdict
@@ -36,7 +36,7 @@ copy:                  # optional stored copy; without it the source is link-onl
   text: text.txt       # plain text used for quote checks
   text_sha256: "<sha256 of text.txt>"
 license_note: "..."
-verified: {status: verified, by: llm, date: 2026-12-20, method: quote-check}   # verified | unverified | stale
+verified: {status: verified, by: alice, date: 2026-12-20, method: quote-check}   # verified | unverified | stale
 tags: []
 ```
 
@@ -45,7 +45,7 @@ tags: []
 ```yaml
 id: H-001
 schema_version: "1.0"
-drafted_by: llm
+drafted_by: alice
 drafted_at: 2026-12-20
 title: "..."
 statement: "what is claimed"
@@ -60,7 +60,7 @@ decision_rule:
   version: 1
   frozen_at: 2026-12-20
   frozen_sha256: "<written by paperflow freeze>"
-  frozen_by: llm
+  frozen_by: alice
   frozen_version: 1               # written by paperflow freeze: the version that was frozen
   questions: [Q-001]              # every active question of the hypothesis; freezing the rule freezes the split
   tests:
@@ -69,7 +69,7 @@ decision_rule:
   refute_if: {any: [T2]}
 changes:
   - {date: 2026-12-20, what: "Created", why: "Frozen before the data was collected"}   # a later entry carries `version: N` for the rule version it introduces
-verdict: {status: supported, judged_by: llm, judged_at: 2026-12-20, evidence: [P-001], reasons: "..."}
+verdict: {status: supported, judged_by: bob, judged_at: 2026-12-20, evidence: [P-001], reasons: "..."}
 ```
 
 Roles in `basis`: `motivates`, `defines_method`, `provides_threshold`, `baseline`, `counterexample`, `context`. Test operators: `not_null`, `>`, `>=`, `<`, `<=`, `==`, `!=`, `in`, `between`.
@@ -79,7 +79,7 @@ Roles in `basis`: `motivates`, `defines_method`, `provides_threshold`, `baseline
 ```yaml
 id: Q-001
 schema_version: "1.0"
-drafted_by: llm
+drafted_by: alice
 drafted_at: 2026-12-20
 title: "Cost of compression"                 # short, shown in diagrams
 question: "How long do compression and concatenation take compared with the audio length?"
@@ -101,7 +101,7 @@ status: active
 derived_from: []                         # datasets this one is derived from (shared raw material)
 method: {protocol: method.md, cites: [{source: S-001, role: defines_method}], collect: "command or description", params: {seed: 1}}
 runs: runs.csv
-collected_by: llm                        # who collected or derived it
+collected_by: alice                      # member ID of whoever collected or derived it
 collected_at: 2026-12-20
 raw: {storage: git, readonly: true}      # storage: git | external (external may need uri)
 manifest: manifest.json
@@ -152,7 +152,7 @@ A section: `id`, `title`, `opening` (one-sentence answer), `answers: [H-001]`, `
 
 ## Team (`TEAM.yaml`) and plan (`PLAN.yaml`)
 
-Both are optional. Without a team, actors are free text. With one, every actor field (`drafted_by`, `verified.by`, `frozen_by`, `judged_by`, `collected_by`, `built_by`, `written_by`) and every assignee must be a member ID, `llm` or `llm-draft` (`E-ACTOR`), and the day of each act should fall in the member's period (`W-ACTOR-PERIOD`). A team shared by several studies lives outside them and each `STUDY.yaml` names it: `team: ../team/TEAM.yaml`.
+Every study has a team (`E-NO-TEAM` without one); `paperflow init --member <id>` writes `TEAM.yaml` with its first member. Every actor field (`drafted_by`, `verified.by`, `frozen_by`, `judged_by`, `collected_by`, `built_by`, `written_by`) and every assignee must be a member ID (`E-ACTOR`). There are no reserved actors: work done by an agent is recorded under the member who did it with the agent. The day of each act should fall in the member's period (`W-ACTOR-PERIOD`). A team shared by several studies lives outside them and each `STUDY.yaml` names it: `team: ../team/TEAM.yaml`.
 
 ```yaml
 schema_version: "1.0"
@@ -162,7 +162,7 @@ members:                                # names, roles and periods only: no e-ma
   - {id: bob, name: Bob Li, role: reviewer, from: 2026-09-01, to: 2027-06-30}  # to: last day in the team
 ```
 
-`PLAN.yaml` says who is assigned a stage of a hypothesis and when it is planned. With a team, the current stage of every active hypothesis must have an assignee (`E-UNASSIGNED`). It is kept apart from the hypothesis so that reassigning work never changes a research record. Write it with `paperflow assign`:
+`PLAN.yaml` is optional until a hypothesis is being worked on. It says who is assigned a stage of a hypothesis and when it is planned. The current stage of every active hypothesis must have an assignee (`E-UNASSIGNED`). It is kept apart from the hypothesis so that reassigning work never changes a research record. Write it with `paperflow assign`:
 
 ```yaml
 schema_version: "1.0"

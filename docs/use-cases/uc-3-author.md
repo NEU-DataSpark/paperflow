@@ -2,7 +2,7 @@
 
 **Status:** Implemented for the first version: the `paperflow paper` commands, the Skills `write-paper` and `revise-paper`, and an example paper in `paperflow-demo`. What is not implemented is listed under "Not in the first version" at the end.
 
-**Role:** Author. The person who turns recorded studies into a paper: chooses which hypotheses the paper is about, decides how the material is arranged and worded, and answers the reviewers. The Author usually works with an LLM that does the legwork by following the Skills; the Author decides and is accountable. The Author is often the Driver of the studies (UC-2), but does not have to be.
+**Role:** Author. The person who turns recorded studies into a paper: chooses which hypotheses the paper is about, decides how the material is arranged and worded, and answers the reviewers. The Author usually works with an agent that does the legwork by following the Skills; the Author decides and is accountable. The Author is often the Driver of the studies (UC-2), but does not have to be.
 
 **Goal:** Produce one or more papers from the studies' records, whatever the verdicts were, so that every number, claim and citation in a paper leads back to the studies' data, rules and sources, and keep the paper honest through submission, review and revision.
 
@@ -18,7 +18,7 @@
 ## Preconditions
 
 - The studies the paper draws on exist and pass `paperflow validate` (UC-2). A study with errors makes the paper invalid.
-- Node and the `paperflow` CLI are available, and the Skills are installed for the LLM.
+- Node and the `paperflow` CLI are available, and the Skills are installed for the agent.
 - The paper folder is its own git repository, so every change, snapshot and review response is a commit.
 
 ## Roles within the Author's work
@@ -26,7 +26,7 @@
 | Who | Does | Does not |
 | --- | --- | --- |
 | Author | Chooses the main claim and the hypotheses, approves the material roles and the outline, decides what to do about warnings, answers reviewers | Copy numbers by hand or edit references by hand |
-| LLM (via the Skills) | Takes inventory, proposes roles and an outline, drafts sections, drafts review responses | Hide a refuted or inconclusive result, or write a claim no record supports |
+| Agent (via the Skills) | Takes inventory, proposes roles and an outline, drafts sections, drafts review responses | Hide a refuted or inconclusive result, or write a claim no record supports |
 | CLI | Validates, allocates IDs, edits links, takes snapshots, writes the export index | Write prose, typeset, judge, or change a study |
 | Typesetting tool (external) | Reads the export index and the files it points to, produces the formatted paper | Change records; it only reads |
 
@@ -60,7 +60,7 @@ snapshots/v1.yaml          hashes of every object the paper used, and of every s
 2. **Inventory.** The CLI follows the references of the selected hypotheses through their questions, rules, datasets, products, sources and the report sections that answer them, and lists what the paper could use (`paperflow paper status`). The `tests` and `serves` links are not followed, so another hypothesis tested by the same dataset does not enter the inventory.
 3. **Sort.** Each object gets a role in `materials.yaml`. Anything in the inventory without a role is `W-UNSORTED`; an object with two roles is `E-MATERIAL-DUP`. A role may also be given to an object outside the inventory, such as extra background reading; only an object that does not exist is an error (`E-REF`). Sorting is repeated as the paper takes shape: moving, dropping and re-assigning are normal edits.
 4. **Outline.** Sections are laid out with the material assigned to each. For a Results section, the default content is a reference to a study's report section (`from: assoc:R-1`). A Driver may write report sections with a paper in mind; they are the suggested first choice, but nothing marks them and any report section can be referenced. A section that takes a report section counts as answering what that report section answers; a section with its own text names the hypotheses it answers (`answers`) and the products it uses (`uses`). A selected result that no section answers is `W-HYPOTHESIS-OMITTED`. `paperflow paper new section` adds a section. Gaps found here that need new evidence go back to the studies (UC-2); the paper waits.
-5. **Draft.** The Author or the LLM writes the sections that are not referenced, in `text.md`. Every figure is `{{cell:assoc:P-001#key@column}}`, every source `{{cite:assoc:S-001}}`, a non-data number `{{literal: n}}`; a bare number is rejected (`E-NUMBER`). The Skill asks that a claim rest on a verdict or a product cell; the CLI does not check claim sentences.
+5. **Draft.** The Author or the agent writes the sections that are not referenced, in `text.md`. Every figure is `{{cell:assoc:P-001#key@column}}`, every source `{{cite:assoc:S-001}}`, a non-data number `{{literal: n}}`; a bare number is rejected (`E-NUMBER`). The Skill asks that a claim rest on a verdict or a product cell; the CLI does not check claim sentences.
 6. **Override when needed.** The Author may replace a referenced section with their own text for this paper (`paperflow paper new section --overrides assoc:R-2`). This is never blocked. Paperflow records which section was replaced and its hash at that moment. If the replaced section changes later, the paper gets `W-OVERRIDE-SOURCE-CHANGED` so the Author can decide whether to follow it. Numbers inside overriding text are still cell references.
 7. **Check.** `paperflow paper validate --json`. It loads each referenced study and reports `E-STUDY` when one is missing or has errors. Beyond that: numbers are references, no product the paper uses is stale, partial, failed or not built (`W-PRODUCT-NOT-OK`), every selected result appears, cited sources are verified (`W-UNVERIFIED`), and the paper is unchanged since its snapshot or says what changed. Gaps send the Author back to Sort or Outline.
 8. **Snapshot.** `paperflow paper snapshot` writes `v1`. It refuses while there are errors, and records the hash of every object the paper used and of every section's text. It is the version that is submitted.

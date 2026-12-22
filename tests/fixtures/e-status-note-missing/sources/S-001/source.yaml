@@ -5,4 +5,4 @@ status: active
 csl: {type: dataset, title: "A dataset"}
 url: "https://example.org/data"
 accessed: 2026-12-20
-verified: {status: unverified, by: llm-draft, date: 2026-12-20}
+verified: {status: unverified, by: alice, date: 2026-12-20}

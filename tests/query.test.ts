@@ -98,7 +98,7 @@ describe("status", () => {
   it("shows recorded verdicts and exits 0 when there are no errors", () => {
     const { exit, body } = json(["status", minimal])
     expect(exit).toBe(EXIT.OK)
-    expect(body.verdicts).toEqual([{ id: "H-001", title: "x is positive", verdict: "supported", judgedBy: "llm" }])
+    expect(body.verdicts).toEqual([{ id: "H-001", title: "x is positive", verdict: "supported", judgedBy: "alice" }])
     expect(body.stale).toEqual([])
   })
 

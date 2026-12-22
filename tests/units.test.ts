@@ -16,7 +16,7 @@ describe("hash", () => {
 
   it("ignores frozen_sha256 and frozen_by when hashing a rule", () => {
     const rule = { version: 1, tests: [{ id: "T1" }] }
-    expect(frozenRuleHash({ ...rule, frozen_sha256: "x", frozen_by: "llm" })).toBe(frozenRuleHash(rule))
+    expect(frozenRuleHash({ ...rule, frozen_sha256: "x", frozen_by: "alice" })).toBe(frozenRuleHash(rule))
   })
 
   it("does not depend on the order of the files in a directory hash", () => {

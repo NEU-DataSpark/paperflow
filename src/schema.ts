@@ -24,7 +24,7 @@ export const StudySchema = z.looseObject({
   schema_version: version,
   language: z.string().optional(),
   purpose: z.string().optional(),
-  /** Path of the team file, relative to the study root. Several studies share a team by pointing to the same file. Without it, `TEAM.yaml` in the study root is read when it exists. */
+  /** Path of the team file, relative to the study root. Several studies share a team by pointing to the same file. Without it, `TEAM.yaml` in the study root is read. Every study has a team. */
   team: z.string().min(1).optional(),
 })
 
@@ -303,8 +303,6 @@ export const ReportSchema = z.looseObject({
     .default([]),
 })
 
-/** Reserved actors: always known, never declared in a team file. */
-export const RESERVED_ACTORS = ["llm", "llm-draft"] as const
 export const memberId = z.string().regex(/^[a-z][a-z0-9-]*$/, "must be lower case letters, digits and hyphens, starting with a letter, like alice or li-wei")
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "must be a date (2026-12-20)")
 

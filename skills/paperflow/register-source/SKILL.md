@@ -21,9 +21,9 @@ A source is a reference the study may cite. Registering means: a record, a store
    Then run `paperflow seal S-00N`: it reads the stored files and writes `sha256` (and `text_sha256`) into `copy`. Run it again after the stored files change. If you may not store it, leave `copy` out: the source is **link-only** (`W-SRC-LINK-ONLY`), its quotes cannot be checked and it cannot be marked `verified`.
 4. **Quotes.** When a hypothesis or rule relies on a passage, copy the passage **verbatim** from `text.txt` into the `quote` of that `basis` entry (see `draft-hypothesis`). `E-QUOTE` fails when the quote is not in the stored text. Never fix a failure by editing the quote to match your claim; if the source does not say it, change the claim.
 5. **The verified record.** Set it from what actually happened:
-   - You only collected metadata or skimmed: `verified: {status: unverified, by: llm-draft, date: <today>, method: quote-check}`.
-   - You (or a person) read the relevant passages in the stored copy and the claims match: `verified: {status: verified, by: llm, date: <today>, method: read}` (use the person's name if a person did it). Use `method: quote-check` only when the check was limited to confirming the quotes.
-   - A source with `by: llm-draft` or without a stored copy cannot be `verified` (`E-VERIFIED`). Say so to the user instead of working around it.
+   - You only collected metadata or skimmed: `verified: {status: unverified, by: <member>, date: <today>, method: quote-check}`, where `<member>` is the member you work for.
+   - You (or a person) read the relevant passages in the stored copy and the claims match: `verified: {status: verified, by: <member>, date: <today>, method: read}`, with the member ID of the person who read it or had you read it. Use `method: quote-check` only when the check was limited to confirming the quotes.
+   - A source without a stored copy cannot be `verified` (`E-VERIFIED`). Say so to the user instead of working around it.
    - If the source later changes or the copy is replaced, set `status: stale`.
 6. `paperflow validate --json`. `W-ORPHAN-S` is normal until something cites the source; `W-UNVERIFIED` appears only when something relies on it. Report remaining `W-UNVERIFIED` and `W-SRC-LINK-ONLY` warnings to the user as facts about the evidence base.
 

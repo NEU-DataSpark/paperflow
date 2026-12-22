@@ -1,6 +1,6 @@
 import type { IssueLog } from "./issues.ts"
-import { PLAN_FILE, type Study } from "./study.ts"
-import { RESERVED_ACTORS, type Member } from "./schema.ts"
+import { DEFAULT_TEAM_FILE, PLAN_FILE, type Study } from "./study.ts"
+import type { Member } from "./schema.ts"
 import { stageView } from "./stage.ts"
 
 /** One place where a study records who did something, and the day it was done when the record has one. */
@@ -36,11 +36,20 @@ export function actorRecords(study: Study): ActorRecord[] {
   return out
 }
 
-const isReserved = (actor: string) => (RESERVED_ACTORS as readonly string[]).includes(actor)
-
-/** The member with this ID, or undefined. Reserved actors are never members. */
+/** The member with this ID, or undefined. */
 export function memberOf(study: Study, actor: string): Member | undefined {
   return study.team?.data.members.find((m) => m.id === actor)
+}
+
+/**
+ * Why a command cannot record this actor, or undefined when the actor is a member of the study's team.
+ * Every actor is a member: a study without a readable team cannot record anyone.
+ */
+export function actorRefusal(study: Study, actor: string): string | undefined {
+  if (study.teamFile === undefined) return `the study has no team: add ${DEFAULT_TEAM_FILE} with its members (or name a shared one with \`team:\` in STUDY.yaml) first`
+  if (!study.team) return `the team file ${study.teamFile} cannot be read; run paperflow validate for the errors`
+  if (!memberOf(study, actor)) return `${actor} is not a member of the team in ${study.team.file}; add them there first`
+  return undefined
 }
 
 /** True when the day lies in the period in which the member belongs to the team. */
@@ -48,23 +57,27 @@ export const inPeriod = (member: Member, date: string): boolean => date >= membe
 
 const period = (m: Member) => `${m.from} to ${m.to ?? "now"}`
 
-/** Checks the team file, and every actor of the study against it. Without a team nothing is checked: an actor is then free text. */
+/**
+ * Checks the team file, and every actor of the study against it. Every study has a team and every actor is one of its members.
+ * A study without a team file is E-NO-TEAM; a team file that cannot be read is reported where it is read, and its actors are then not checked.
+ */
 export function checkTeam(study: Study, log: IssueLog): void {
+  if (!study.config) return // not a study: reported as E-SCHEMA on STUDY.yaml
+  if (study.teamFile === undefined && study.config.data.team === undefined)
+    log.add("E-NO-TEAM", "", DEFAULT_TEAM_FILE, `the study has no team: add ${DEFAULT_TEAM_FILE} with the members who work on it, or name a shared team file with \`team:\` in STUDY.yaml`)
   const team = study.team
   if (!team) return
   const seen = new Set<string>()
   for (const m of team.data.members) {
     if (seen.has(m.id)) log.add("E-TEAM", m.id, team.file, `member ${m.id} is declared twice`)
     seen.add(m.id)
-    if (isReserved(m.id)) log.add("E-TEAM", m.id, team.file, `${m.id} is a reserved actor and cannot be declared as a member`)
     if (m.to !== undefined && m.to < m.from) log.add("E-TEAM", m.id, team.file, `member ${m.id} leaves (${m.to}) before joining (${m.from})`)
   }
 
   for (const r of actorRecords(study)) {
-    if (isReserved(r.actor)) continue
     const member = memberOf(study, r.actor)
     if (!member) {
-      log.add("E-ACTOR", r.id, r.file, `\`${r.field}\` is ${r.actor}, who is not a member of the team in ${team.file} (use a member ID, llm or llm-draft)`)
+      log.add("E-ACTOR", r.id, r.file, `\`${r.field}\` is ${r.actor}, who is not a member of the team in ${team.file} (record the member ID of whoever did it)`)
       continue
     }
     if (r.date !== undefined && !inPeriod(member, r.date)) log.add("W-ACTOR-PERIOD", r.id, r.file, `\`${r.field}\` is ${r.actor} on ${r.date}, outside their time in the team (${period(member)})`)
@@ -75,7 +88,6 @@ export function checkTeam(study: Study, log: IssueLog): void {
 export function checkPlan(study: Study, log: IssueLog): void {
   const plan = study.plan
   if (!plan) return
-  if (study.teamFile === undefined && plan.data.assignments.length > 0) log.add("W-NO-TEAM", "", PLAN_FILE, "the plan assigns work, but the study has no team file, so the assignees cannot be checked")
   const seen = new Set<string>()
   for (const a of plan.data.assignments) {
     const where = `${a.hypothesis} ${a.stage}`
@@ -87,7 +99,6 @@ export function checkPlan(study: Study, log: IssueLog): void {
 
     if (!study.team) continue
     const assignee = a.assignee.trim()
-    if (isReserved(assignee)) continue
     const member = memberOf(study, assignee)
     if (!member) {
       log.add("E-ACTOR", a.hypothesis, PLAN_FILE, `${where} is assigned to ${assignee}, who is not a member of the team in ${study.team.file}`)
@@ -105,8 +116,8 @@ export function checkPlan(study: Study, log: IssueLog): void {
 }
 
 /**
- * With a team, the current stage of every active hypothesis must be assigned to someone: work that nobody owns is an error.
- * Finished stages and stages still to come need no assignee. A study without a team file is not checked.
+ * The current stage of every active hypothesis must be assigned to a member: work that nobody owns is an error.
+ * Finished stages and stages still to come need no assignee. A study without a team file is not checked here; it is E-NO-TEAM.
  */
 export function checkAssigned(study: Study, log: IssueLog, staleProducts: ReadonlySet<string>): void {
   if (study.teamFile === undefined) return

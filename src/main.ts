@@ -114,6 +114,8 @@ function buildProgram(io: Io, finish: (code: ExitCode) => void, viewerEnv: Viewe
     .option("--title <title>", "study title")
     .option("--language <code>", "language of the study", "en")
     .option("--purpose <text>", "one sentence on what the study is for")
+    .option("--member <id>", "write TEAM.yaml with this member, who joins today (like alice)")
+    .option("--member-name <name>", "full name of that member (default: the ID)")
     .option("--json", "print the result as JSON")
     .action((dir: string, o: EditOptions) => finish(initCommand(dir, o, io)))
 
@@ -130,7 +132,7 @@ function buildProgram(io: Io, finish: (code: ExitCode) => void, viewerEnv: Viewe
     .option("--url <url>", "address of a web source")
     .option("--name <name>", "name of a rule")
     .option("--kind <kind>", "kind of a product: stat, table, chart, matrix or text", "table")
-    .option("--by <who>", "who drafted a hypothesis (llm or a name)", "llm")
+    .option("--by <member>", "member ID of whoever drafted a hypothesis or question (required for those)")
     .option("--json", "print the result as JSON")
     .action((kind: string, dir: string, o: EditOptions) => finish(newCommand(kind, dir, o, io)))
 
@@ -177,7 +179,7 @@ function buildProgram(io: Io, finish: (code: ExitCode) => void, viewerEnv: Viewe
     .description("Freeze the decision rule of a hypothesis")
     .argument("<id>", "hypothesis ID")
     .argument("[study-dir]", "root of the study", ".")
-    .requiredOption("--by <who>", "who froze the rule: llm or a person's name")
+    .requiredOption("--by <member>", "member ID of whoever froze the rule")
     .option("--json", "print the result as JSON")
     .action((id: string, dir: string, o: EditOptions) => finish(freezeCommand(id, dir, o, io)))
 

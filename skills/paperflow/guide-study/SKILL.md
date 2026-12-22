@@ -9,7 +9,7 @@ You are the conductor. The other Skills say **how** to do one step; this one say
 
 ## At the start of every session
 
-1. No `STUDY.yaml` here? If the person has existing material (notes, references, data, a draft), use [migrate](../migrate/SKILL.md). Otherwise ask for the research question and a one-sentence purpose, then `paperflow init`.
+1. No `STUDY.yaml` here? If the person has existing material (notes, references, data, a draft), use [migrate](../migrate/SKILL.md). Otherwise ask for the research question, a one-sentence purpose and who is in the team, then `paperflow init --member <id> --member-name "<name>"` and add the other members to `TEAM.yaml` (or name a shared team with `team:` in `STUDY.yaml`).
 2. Otherwise read the study: `paperflow status --json` and `paperflow validate --json`. The `stages` field of `status` gives, for each active hypothesis, its stage (`questions`, `rule`, `data`, `products`, `verdict`, `report` or `done`), the Skill that handles it and why; `stages.next` is `hypothesis` when there is none and `next-hypothesis` when all are done. A CLI older than this field does not print it: then use `paperflow ls --json` and `paperflow get H-00N --json` (`lifecycle`, `decision_rule`, `verdict`, `expects`) and `paperflow ls --kind question --json` and apply the table below yourself. The stage is read from the records only; it is not a judgment of the research.
 3. Tell the person, in a few lines, where the study stands: how many hypotheses and in which stage, errors, stale products, and what is missing. Then take the **next step** below. Do one step at a time; do not run ahead.
 
@@ -22,7 +22,7 @@ Find the earliest stage that is not finished (per hypothesis) and work on it.
 | 1. Hypothesis | The study has no active hypothesis, or the person has a new idea | **Ask for it.** Do not invent a hypothesis for them. Help sharpen it: one claim, and what data would contradict it. Offer candidate wordings and let them choose or correct. Then [draft-hypothesis](../draft-hypothesis/SKILL.md) | The person states or approves the claim |
 | 2. Sources | A hypothesis needs a basis, or `W-NO-COUNTER` shows | Ask for the key references (or help find them), then [register-source](../register-source/SKILL.md). Ask for at least one that could contradict the claim | The person says which sources to trust; say plainly which are unverified |
 | 3. Questions | The hypothesis is not split into questions (stage `questions`) | **Propose a split and discuss it.** Which separate studies does the claim need, and what data does each need? Show it as a short table and change it until the person agrees; only then record it ([draft-questions](../draft-questions/SKILL.md)). Say which results will be combined for the verdict | The person decides what the questions are, how many, and how each is studied |
-| 4. Rule | The hypothesis has no frozen `decision_rule`, or the rule does not list all of its questions | Propose tests, each belonging to a question, with `support_if` and `refute_if` on the estimate (and interval) the analysis will produce ([analyze-data](../analyze-data/SKILL.md)), read them back in plain words, and **ask for approval before** `paperflow freeze`. Explain that after freezing the data cannot change the rule silently | The person approves the rule and the actor name |
+| 4. Rule | The hypothesis has no frozen `decision_rule`, or the rule does not list all of its questions | Propose tests, each belonging to a question, with `support_if` and `refute_if` on the estimate (and interval) the analysis will produce ([analyze-data](../analyze-data/SKILL.md)), read them back in plain words, and **ask for approval before** `paperflow freeze`. Explain that after freezing the data cannot change the rule silently | The person approves the rule and the member recorded as `frozen_by` |
 | 5. Data | A question of a frozen hypothesis has no dataset, or a dataset with an empty manifest | Ask how the data will be obtained (existing files, a script, an experiment). Record the method and write the manifest ([design-product](../design-product/SKILL.md)). Collecting data is your work or theirs, not the CLI's | The person decides what data counts and which are excluded |
 | 6. Products | The data exists but a product has no envelope, or is stale, partial or failed | Choose the analysis and charts for each question ([analyze-data](../analyze-data/SKILL.md)), design the table (columns the rule tests, with estimates and intervals), build it with the study's own tools, declare its `charts`, record and `paperflow seal` it with honest limits ([design-product](../design-product/SKILL.md)) | The person approves the limits and any partial result |
 | 7. Verdict | Products are `ok` and `paperflow validate` has no errors, but there is `W-NO-VERDICT` | Compare the values with the frozen rule exactly as registered, and record the verdict ([judge-hypothesis](../judge-hypothesis/SKILL.md)). Show the person the tests and values behind it | The person confirms the verdict, names the actor, and decides on `mixed` or a rule change |
@@ -34,7 +34,7 @@ A finished study can feed a paper: it is a separate flow with its own root that 
 
 Use `paperflow status` after every stage: errors first, then stale products, then hypotheses without a verdict, then evidence quality, then orphans.
 
-When several people work on the study (it has a team), record each step with the member ID of whoever did it (see `paperflow team`), and tell the person who is assigned the next stage and by when, as `paperflow status` shows it. When a hypothesis reaches a new stage, `validate` reports `E-UNASSIGNED` until someone takes it: ask the person who does it and by when, then run `paperflow assign`. Who does a stage is the person's decision: assign or change it only when they say so ([read-status](../read-status/SKILL.md#team-and-schedule)).
+Every study has a team. Record each step with the member ID of whoever did it (see `paperflow team`); a step you do for a person is recorded under that person, never as a model or agent, and tell the person who is assigned the next stage and by when, as `paperflow status` shows it. When a hypothesis reaches a new stage, `validate` reports `E-UNASSIGNED` until someone takes it: ask the person who does it and by when, then run `paperflow assign`. Who does a stage is the person's decision: assign or change it only when they say so ([read-status](../read-status/SKILL.md#team-and-schedule)).
 
 ## When something earlier changes
 
@@ -52,7 +52,7 @@ A new hypothesis that reuses a rule, a dataset or a source can make earlier work
 - recording the split of a hypothesis into questions, or changing it;
 - freezing a decision rule, or freezing it again after a change;
 - recording a verdict, and always for `mixed`;
-- accepting a warning instead of fixing it (`W-UNVERIFIED`, `W-RULE-LATE`, `W-SAME-ACTOR`, ...);
+- accepting a warning instead of fixing it (`W-UNVERIFIED`, `W-RULE-LATE`, ...);
 - retiring an object, or changing anything that `paperflow impact` says other objects rely on;
 - publishing or committing the generated overview.
 

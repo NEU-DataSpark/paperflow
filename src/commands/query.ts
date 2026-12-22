@@ -127,9 +127,7 @@ const ATTENTION = [
   "W-NO-VERDICT",
   "W-EVIDENCE-PARTIAL",
   "W-RULE-LATE",
-  "W-SAME-ACTOR",
   "W-ACTOR-PERIOD",
-  "W-NO-TEAM",
 ]
 
 export function statusCommand(dir: string, options: QueryOptions, io: Io): ExitCode {

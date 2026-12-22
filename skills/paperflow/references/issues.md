@@ -15,8 +15,8 @@
 | `E-HASH-OUT` | An output file of a product is missing or changed | Rebuild the product and run `paperflow seal P-00J` |
 | `E-SRC-WEB` | A web source lacks `url` or `accessed` | Add both |
 | `E-QUOTE` | A `basis` quote is not found in the source's stored text | Copy the quote verbatim from `copy.text`; if the passage is not there, correct the claim, do not edit the quote to fit |
-| `E-VERIFIED` | `verified.status: verified` on a source with no stored copy or registered as `llm-draft` | Store a copy and set `verified.by` to the one who read it, or set the status to `unverified` |
-| `E-BY-MISSING` | `verified.by` or `decision_rule.frozen_by` is missing | Record `llm` or a person's name |
+| `E-VERIFIED` | `verified.status: verified` on a source with no stored copy | Store a copy and set `verified.by` to the member who read it, or set the status to `unverified` |
+| `E-BY-MISSING` | `verified.by` or `decision_rule.frozen_by` is missing | Record the member ID of whoever did it |
 | `E-LIMITS` | A product used by a report section has no `limits` | Add the honest limits of the product (what it cannot show) |
 | `E-STATUS-NOTE` | Product `status` is not `ok` and `status_note` is empty | Explain why in `status_note` |
 | `E-KIND` | Unknown product `kind`, or a required output role is missing (`data` for table, stat, matrix and chart; `text` for text; a chart also needs a `chart` output or at least one entry in `charts`) | Fix the kind or add the output, or declare the chart in `charts` |
@@ -28,10 +28,11 @@
 | `E-RULE-TEST` | A decision-rule test refers to a missing product, column or test ID, a test ID is duplicated, a test belongs to a question that is not in `decision_rule.questions`, the product does not answer that question, or `decision_rule.questions` differs from the active questions of the hypothesis | Fix the test; the product must declare that column and answer the question. To add or drop a question after freezing, bump the rule `version`, add a `changes` entry and freeze again |
 | `E-DERIVE-CYCLE` | A dataset is derived from itself through `derived_from` | Remove the link that closes the loop (`paperflow unlink`) |
 | `E-VERDICT` | Verdict status unknown, `reasons` or `judged_by` empty, evidence missing or not a product | See `judge-hypothesis` |
-| `E-TEAM` | The team file named by `team:` in `STUDY.yaml` does not exist, a member ID is declared twice, `llm` or `llm-draft` is declared as a member, or a member's `to` is before `from` | Fix the path or the team file. A shared team is changed where it lives, for every study that names it |
-| `E-ACTOR` | With a team, an actor field (`drafted_by`, `verified.by`, `frozen_by`, `judged_by`, `collected_by`, `built_by`, `written_by`) or an assignee in `PLAN.yaml` is not a member ID, `llm` or `llm-draft` | Write the member ID shown by `paperflow team`. If the person really did the work and is missing, ask the person who keeps the team to add them; do not change who did it |
+| `E-TEAM` | The team file named by `team:` in `STUDY.yaml` does not exist, a member ID is declared twice, or a member's `to` is before `from` | Fix the path or the team file. A shared team is changed where it lives, for every study that names it |
+| `E-NO-TEAM` | The study has no team: no `TEAM.yaml` in its root and no `team:` in `STUDY.yaml` | Add `TEAM.yaml` with the members (`paperflow init --member <id>` writes it for a new study), or name a shared one with `team:` in `STUDY.yaml` |
+| `E-ACTOR` | An actor field (`drafted_by`, `verified.by`, `frozen_by`, `judged_by`, `collected_by`, `built_by`, `written_by`) or an assignee in `PLAN.yaml` is not a member ID, for example `llm` or a free name | Write the member ID shown by `paperflow team`. Work done by an agent is recorded under the member who did it with the agent. If the person really did the work and is missing, ask the person who keeps the team to add them; do not change who did it |
 | `E-PLAN` | `PLAN.yaml` assigns a hypothesis that does not exist, assigns the same stage of a hypothesis twice, or has `due` before `start` | Fix the entry; `paperflow assign` updates an existing entry instead of adding a second one |
-| `E-UNASSIGNED` | The study has a team, and the current stage of an active hypothesis (the one `paperflow status` shows) is assigned to nobody in `PLAN.yaml` | Ask the person who takes it and run `paperflow assign H-00N <stage> --to <member>`. Finished stages and later stages need no assignee; a study without a team is not checked |
+| `E-UNASSIGNED` | The current stage of an active hypothesis (the one `paperflow status` shows) is assigned to nobody in `PLAN.yaml` | Ask the person who takes it and run `paperflow assign H-00N <stage> --to <member>`. Finished stages and later stages need no assignee |
 
 ## Warnings
 
@@ -42,7 +43,6 @@
 | `W-SRC-LINK-ONLY` | A web source has no stored copy, so its quotes cannot be checked | Store a snapshot if the license allows; otherwise accept and say so |
 | `W-NO-COUNTER` | `basis` has no `counterexample` or `baseline` source | Add one that could contradict the hypothesis, or accept |
 | `W-RULE-LATE` | The rule was frozen (or frozen again, `frozen_at`) after the data was collected | State it plainly in the verdict `reasons`; do not backdate `frozen_at` |
-| `W-SAME-ACTOR` | The same actor is recorded as `verified.by` of a source the hypothesis relies on, as `decision_rule.frozen_by` and as `verdict.judged_by`. It only compares records; it does not say the verdict is wrong | Have a different actor (another person, or a separate review) check at least one of the three steps, record that actor, or accept the warning and say so to the user |
 | `W-NO-VERDICT` | A frozen rule but no verdict yet | Judge when evidence exists |
 | `W-EVIDENCE-PARTIAL` | A supported or refuted verdict cites a product that is not `ok` or is stale | Rebuild the product, or downgrade the verdict to `inconclusive` |
 | `W-ORPHAN-S`, `-D`, `-P`, `-H` | A source, dataset, product or hypothesis nothing uses (for a dataset: no question needs it and no dataset is derived from it; for `-H`: no built expected product) | Link it, or retire it |
@@ -52,7 +52,6 @@
 | `W-Q-NO-TEST` | A question is in the decision rule but no test belongs to it | Add a test for it (bump the rule `version` if frozen), or retire the question |
 | `W-UNUSED-SECTION` | A report section answers no hypothesis and uses no product | Fill `answers` and `uses`, or retire it |
 | `W-ACTOR-PERIOD` | A recorded act, or a planned `start`, `due` or `started` day, falls outside the member's period (`from` to `to`) in the team | Check the day and the actor. If both are right (the member's period is wrong), correct the team; otherwise accept and say so. Never change the day of a recorded act to fit |
-| `W-NO-TEAM` | `PLAN.yaml` assigns work but the study has no team, so the assignees cannot be checked | Add `TEAM.yaml`, or name a shared one with `team:` in `STUDY.yaml` |
 
 ## Paper issues (`paperflow paper validate --json`)
 

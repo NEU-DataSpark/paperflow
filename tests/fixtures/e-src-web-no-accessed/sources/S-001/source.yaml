@@ -4,4 +4,4 @@ type: web
 status: active
 csl: {type: webpage, title: "A page"}
 url: "https://example.org/page"
-verified: {status: unverified, by: llm-draft, date: 2026-12-20}
+verified: {status: unverified, by: alice, date: 2026-12-20}

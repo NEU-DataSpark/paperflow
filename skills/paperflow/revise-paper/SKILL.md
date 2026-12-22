@@ -15,7 +15,7 @@ A comment is a small record, so that the reason for a change and the change stay
    - A change to the text: edit the paper's own section, or override a report section (`write-paper`, step 6).
    - New evidence (a control, another dataset, another analysis): do it **in the study** with the usual Skills (`draft-hypothesis`, `design-product`, `judge-hypothesis`). Do not change a frozen rule to fit the comment; bump its `version` and add a `changes` entry as always.
    - Anything added because of a comment (a hypothesis, a product, a section) gets `origin: V-00N` in its own record, so a reader can see that it was done after the results and the review were known. Treat such results as exploratory in the text.
-4. **Fill in the record.** In `reviews/V-00N.yaml` set `disposition`, `response`, `responded_by` (the person's name or `llm`), and list what changed under `changes` (study objects and sections). Only list objects that exist; `E-REF` names the ones that do not.
+4. **Fill in the record.** In `reviews/V-00N.yaml` set `disposition`, `response`, `responded_by` (the member ID of whoever responded), and list what changed under `changes` (study objects and sections). Only list objects that exist; `E-REF` names the ones that do not.
 5. **Validate.** `paperflow paper validate <dir>`. `W-PAPER-STALE` names the study objects that changed since the last snapshot and the sections they affect: update those sections. Add `W-PRODUCT-NOT-OK` and `E-STUDY` from [write-paper](../write-paper/SKILL.md).
 6. **Snapshot and export.** `paperflow paper snapshot <dir>` makes the next version (`v2`, based on `v1`); set `resolved_in: v2` on the comments it settles. Then `paperflow paper export`.
 

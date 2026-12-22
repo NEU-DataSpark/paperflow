@@ -1,0 +1,5 @@
+schema_version: "1.0"
+name: fixtures
+members:
+  - {id: alice, name: Alice Example, role: driver, from: 2026-09-01}
+  - {id: bob, name: Bob Example, role: reviewer, from: 2026-09-01}
