@@ -3,11 +3,14 @@ import { dirname, join, resolve } from "node:path"
 
 import { EXIT, type ExitCode } from "../exit-codes.ts"
 import type { Io } from "../io.ts"
+import { renderGantt } from "../gantt.ts"
 import { renderMermaid } from "../mermaid.ts"
 import { buildModel, type Model } from "../model.ts"
 import { renderReadmeFiles } from "../readme.ts"
 import { loadStudy, type Study } from "../study.ts"
+import { scheduleRows } from "../schedule.ts"
 import { renderSvg } from "../svg.ts"
+import { validateStudy } from "../validate.ts"
 
 export interface GraphOptions {
   format?: string
@@ -32,6 +35,12 @@ function loadForDrawing(dir: string, io: Io): { study: Study; model: Model } | u
   return { study, model: buildModel(study) }
 }
 
+/** The schedule of the study as a Mermaid gantt chart. Stale products keep their hypothesis at the `products` stage, so the study is validated first. */
+function gantt(dir: string): string {
+  const result = validateStudy(dir)
+  return renderGantt(result.study.config?.data.name ?? "", scheduleRows(result.study, new Set(result.stale.map((s) => s.id))))
+}
+
 /** Compares a generated text with a file. A missing file counts as different. */
 function matches(path: string, content: string): boolean {
   return existsSync(path) && readFileSync(path, "utf8") === content
@@ -44,13 +53,13 @@ function writeText(path: string, content: string): void {
 
 export function graphCommand(dir: string, options: GraphOptions, io: Io): ExitCode {
   const format = options.format ?? "svg"
-  if (format !== "svg" && format !== "mermaid") {
-    io.err(`paperflow: unknown format '${format}'; use svg or mermaid\n`)
+  if (format !== "svg" && format !== "mermaid" && format !== "gantt") {
+    io.err(`paperflow: unknown format '${format}'; use svg, mermaid or gantt\n`)
     return EXIT.USAGE
   }
   const loaded = loadForDrawing(dir, io)
   if (!loaded) return EXIT.FAILED
-  const content = format === "svg" ? renderSvg(loaded.model) : renderMermaid(loaded.model)
+  const content = format === "svg" ? renderSvg(loaded.model) : format === "mermaid" ? renderMermaid(loaded.model) : gantt(dir)
 
   if (options.check) {
     if (options.out === undefined) {

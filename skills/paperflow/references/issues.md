@@ -27,6 +27,10 @@
 | `E-RULE-TEST` | A decision-rule test refers to a missing product, column or test ID, a test ID is duplicated, a test belongs to a question that is not in `decision_rule.questions`, the product does not answer that question, or `decision_rule.questions` differs from the active questions of the hypothesis | Fix the test; the product must declare that column and answer the question. To add or drop a question after freezing, bump the rule `version`, add a `changes` entry and freeze again |
 | `E-DERIVE-CYCLE` | A dataset is derived from itself through `derived_from` | Remove the link that closes the loop (`paperflow unlink`) |
 | `E-VERDICT` | Verdict status unknown, `reasons` or `judged_by` empty, evidence missing or not a product | See `judge-hypothesis` |
+| `E-TEAM` | The team file named by `team:` in `STUDY.yaml` does not exist, a member ID is declared twice, `llm` or `llm-draft` is declared as a member, or a member's `to` is before `from` | Fix the path or the team file. A shared team is changed where it lives, for every study that names it |
+| `E-ACTOR` | With a team, an actor field (`drafted_by`, `verified.by`, `frozen_by`, `judged_by`, `collected_by`, `built_by`, `written_by`) or an assignee in `PLAN.yaml` is not a member ID, `llm` or `llm-draft` | Write the member ID shown by `paperflow team`. If the person really did the work and is missing, ask the person who keeps the team to add them; do not change who did it |
+| `E-PLAN` | `PLAN.yaml` assigns a hypothesis that does not exist, assigns the same stage of a hypothesis twice, or has `due` before `start` | Fix the entry; `paperflow assign` updates an existing entry instead of adding a second one |
+| `E-UNASSIGNED` | The study has a team, and the current stage of an active hypothesis (the one `paperflow status` shows) is assigned to nobody in `PLAN.yaml` | Ask the person who takes it and run `paperflow assign H-00N <stage> --to <member>`. Finished stages and later stages need no assignee; a study without a team is not checked |
 
 ## Warnings
 
@@ -46,6 +50,8 @@
 | `W-Q-NO-PRODUCT` | No product answers a question | Plan or link the product: `paperflow link P-00J Q-00N` |
 | `W-Q-NO-TEST` | A question is in the decision rule but no test belongs to it | Add a test for it (bump the rule `version` if frozen), or retire the question |
 | `W-UNUSED-SECTION` | A report section answers no hypothesis and uses no product | Fill `answers` and `uses`, or retire it |
+| `W-ACTOR-PERIOD` | A recorded act, or a planned `start`, `due` or `started` day, falls outside the member's period (`from` to `to`) in the team | Check the day and the actor. If both are right (the member's period is wrong), correct the team; otherwise accept and say so. Never change the day of a recorded act to fit |
+| `W-NO-TEAM` | `PLAN.yaml` assigns work but the study has no team, so the assignees cannot be checked | Add `TEAM.yaml`, or name a shared one with `team:` in `STUDY.yaml` |
 
 ## Paper issues (`paperflow paper validate --json`)
 

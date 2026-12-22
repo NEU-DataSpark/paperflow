@@ -14,6 +14,9 @@ export interface HypothesisStage {
   skill: string
   /** One line that says why the hypothesis is at this stage. */
   reason: string
+  /** Who `PLAN.yaml` assigns this stage to, and the planned last day; absent when the stage is not assigned. */
+  assignee?: string
+  due?: string
 }
 
 export interface StageView {
@@ -43,7 +46,13 @@ export function stageView(study: Study, staleProducts: ReadonlySet<string>): Sta
   const hypotheses: HypothesisStage[] = study.hypotheses
     .filter((h) => h.data.lifecycle !== "retired")
     .map((h): HypothesisStage => {
-      const at = (stage: Stage, reason: string): HypothesisStage => ({ id: h.id, title: h.data.title, stage, skill: SKILL[stage], reason })
+      const at = (stage: Stage, reason: string): HypothesisStage => {
+        const result: HypothesisStage = { id: h.id, title: h.data.title, stage, skill: SKILL[stage], reason }
+        const assigned = study.plan?.data.assignments.find((a) => a.hypothesis === h.id && a.stage === stage)
+        if (assigned) result.assignee = assigned.assignee.trim()
+        if (assigned?.due !== undefined) result.due = assigned.due
+        return result
+      }
       const rule = h.data.decision_rule
       const questions = study.questions.filter((q) => q.data.hypothesis === h.id && q.data.status !== "retired")
       if (questions.length === 0) return at("questions", "the hypothesis is not split into questions")

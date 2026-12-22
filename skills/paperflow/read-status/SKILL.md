@@ -9,7 +9,11 @@ Everything here only reads. Use it at the start of a session on an existing stud
 
 ## Status
 
-`paperflow status [--json]` prints the recorded verdicts, the stage of each hypothesis (`rule`, `data`, `products`, `verdict`, `report`, `done`, with the Skill that handles it), the stale products and the warnings that need attention (stale, orphaned, unused, unverified, link-only, no verdict, partial evidence, late rule). It computes no verdict. Summarise it for the user in this order: errors first (`paperflow validate`), then stale products, then hypotheses without a verdict, then evidence quality (unverified, link-only, partial), then orphans. Offer the next action for each, using the skill that handles it.
+`paperflow status [--json]` prints the recorded verdicts, the stage of each hypothesis (`rule`, `data`, `products`, `verdict`, `report`, `done`, with the Skill that handles it), the stale products and the warnings that need attention (stale, orphaned, unused, unverified, link-only, no verdict, partial evidence, late rule). It computes no verdict. Summarise it for the user in this order: errors first (`paperflow validate`), then stale products, then hypotheses without a verdict, then evidence quality (unverified, link-only, partial), then orphans. Offer the next action for each, using the skill that handles it. When the study has a plan (`PLAN.yaml`), each stage line also shows its assignee and due day.
+
+## Team and schedule
+
+With a team (`TEAM.yaml`, or a shared file named by `team:` in `STUDY.yaml`), `paperflow team` lists the members and their periods. `paperflow schedule [--by <member>] [--json]` lists every stage of every hypothesis: the assignee and planned `start`, `due` and `started` days from `PLAN.yaml`, the state (`finished`, `current`, `waiting`), and who finished it on which day, read from the records. `paperflow graph --format gantt --out <file>` writes the same as a Mermaid gantt chart. The CLI never says a stage is overdue, because that depends on today: compare `due` with today's date yourself when the person asks, or show them Paperflow Viewer, which marks overdue and late stages. To assign or reschedule a stage, the person says who and when, then run `paperflow assign H-00N <stage> --to <member> [--start <day>] [--due <day>]`; record `--started <day>` when the work starts.
 
 ## Relationships
 

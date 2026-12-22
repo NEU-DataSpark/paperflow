@@ -3,7 +3,9 @@
 The root of the study holds `STUDY.yaml`. `paperflow init` creates the skeleton; `paperflow new <kind>` allocates the next ID and writes a template that already passes `validate`.
 
 ```
-STUDY.yaml                       name, title, schema_version, language, purpose
+STUDY.yaml                       name, title, schema_version, language, purpose; optional team: <path to a shared TEAM.yaml>
+TEAM.yaml                        optional: the team, when it is kept in the study rather than shared
+PLAN.yaml                        optional: who is assigned each stage of each hypothesis, and when (written by paperflow assign)
 sources/S-001/source.yaml        a reference; optional stored copy next to it
 hypotheses/H-001.yaml            a hypothesis, its decision rule, its verdict
 questions/Q-001.yaml             one question a hypothesis is split into, and the data it needs
@@ -44,6 +46,7 @@ tags: []
 id: H-001
 schema_version: "1.0"
 drafted_by: llm
+drafted_at: 2026-12-20
 title: "..."
 statement: "what is claimed"
 prediction: "what the data should show if it is true"
@@ -77,6 +80,7 @@ Roles in `basis`: `motivates`, `defines_method`, `provides_threshold`, `baseline
 id: Q-001
 schema_version: "1.0"
 drafted_by: llm
+drafted_at: 2026-12-20
 title: "Cost of compression"                 # short, shown in diagrams
 question: "How long do compression and concatenation take compared with the audio length?"
 hypothesis: H-001                            # the hypothesis it belongs to (exactly one)
@@ -97,6 +101,7 @@ status: active
 derived_from: []                         # datasets this one is derived from (shared raw material)
 method: {protocol: method.md, cites: [{source: S-001, role: defines_method}], collect: "command or description", params: {seed: 1}}
 runs: runs.csv
+collected_by: llm                        # who collected or derived it
 collected_at: 2026-12-20
 raw: {storage: git, readonly: true}      # storage: git | external (external may need uri)
 manifest: manifest.json
@@ -122,4 +127,26 @@ derive: {rules: ["equality@2"], command: "..."}
 
 ## Report (`presentation/report.yaml`) and text
 
-A section: `id`, `title`, `opening` (one-sentence answer), `answers: [H-001]`, `uses: [P-001]`, `blocks` (`{product: P-001, as: table}` or `{text: "text.md#r-1"}`). The text under `## r-1` in `presentation/text.md` may contain `{{cite:S-001}}` and `{{cell:P-001#integer@violations}}` (product, row key, column). Bare Arabic digits in prose are an error (`E-NUMBER`); write a number as a cell reference, or as `{{literal: 2}}` when it is not data.
+A section: `id`, `title`, `opening` (one-sentence answer), `answers: [H-001]`, `uses: [P-001]`, `blocks` (`{product: P-001, as: table}` or `{text: "text.md#r-1"}`), and optionally `written_by` and `written_at` (who wrote the section, and when). The text under `## r-1` in `presentation/text.md` may contain `{{cite:S-001}}` and `{{cell:P-001#integer@violations}}` (product, row key, column). Bare Arabic digits in prose are an error (`E-NUMBER`); write a number as a cell reference, or as `{{literal: 2}}` when it is not data.
+
+## Team (`TEAM.yaml`) and plan (`PLAN.yaml`)
+
+Both are optional. Without a team, actors are free text. With one, every actor field (`drafted_by`, `verified.by`, `frozen_by`, `judged_by`, `collected_by`, `built_by`, `written_by`) and every assignee must be a member ID, `llm` or `llm-draft` (`E-ACTOR`), and the day of each act should fall in the member's period (`W-ACTOR-PERIOD`). A team shared by several studies lives outside them and each `STUDY.yaml` names it: `team: ../team/TEAM.yaml`.
+
+```yaml
+schema_version: "1.0"
+name: neu-dataspark                     # optional
+members:                                # names, roles and periods only: no e-mail addresses or accounts
+  - {id: alice, name: Alice Zhang, role: driver, from: 2026-09-01}             # id: lower case, digits, hyphens
+  - {id: bob, name: Bob Li, role: reviewer, from: 2026-09-01, to: 2027-06-30}  # to: last day in the team
+```
+
+`PLAN.yaml` says who is assigned a stage of a hypothesis and when it is planned. With a team, the current stage of every active hypothesis must have an assignee (`E-UNASSIGNED`). It is kept apart from the hypothesis so that reassigning work never changes a research record. Write it with `paperflow assign`:
+
+```yaml
+schema_version: "1.0"
+assignments:      # one per hypothesis and stage; stage: questions | rule | data | products | verdict | report
+  - {hypothesis: H-001, stage: rule, assignee: alice, start: 2027-01-04, due: 2027-01-08, started: 2027-01-05, note: "..."}
+```
+
+Who finished a stage, and when, is not written in the plan: `paperflow schedule` reads it from the records of that stage (`drafted_by`/`drafted_at` of the questions, `frozen_by`/`frozen_at`, `collected_by`/`collected_at`, `built_by`/`built_at`, `judged_by`/`judged_at`, `written_by`/`written_at`). Whether a stage is overdue depends on today and is shown only by Paperflow Viewer.

@@ -1,6 +1,7 @@
 import { Command, CommanderError } from "commander"
 
 import pkg from "../package.json" with { type: "json" }
+import { assignCommand, scheduleCommand, teamCommand, type ScheduleOptions } from "./commands/schedule.ts"
 import { graphCommand, readmeCommand, type GraphOptions, type ReadmeCommandOptions } from "./commands/graph.ts"
 import { freezeCommand, initCommand, linkCommand, newCommand, retireCommand, unlinkCommand, type EditOptions } from "./commands/edit.ts"
 import { manifestCommand, sealCommand, type SealOptions } from "./commands/seal.ts"
@@ -37,9 +38,9 @@ function buildProgram(io: Io, finish: (code: ExitCode) => void, viewerEnv: Viewe
 
   program
     .command("graph")
-    .description("Draw the relationship graph of a study (SVG overview or Mermaid)")
+    .description("Draw the relationship graph of a study (SVG overview or Mermaid), or its schedule as a Mermaid gantt chart")
     .argument("[study-dir]", "root of the study", ".")
-    .option("--format <format>", "svg (the main lineage) or mermaid (every reference)", "svg")
+    .option("--format <format>", "svg (the main lineage), mermaid (every reference) or gantt (the schedule)", "svg")
     .option("--out <file>", "write the graph to a file instead of standard output")
     .option("--check", "compare with the existing file and exit 1 when they differ; write nothing")
     .option("--json", "print the result as JSON")
@@ -57,6 +58,13 @@ function buildProgram(io: Io, finish: (code: ExitCode) => void, viewerEnv: Viewe
   const root = (cmd: Command) => cmd.argument("[study-dir]", "root of the study", ".").option("--json", "print the result as JSON")
 
   root(program.command("status").description("Show recorded verdicts, stale products and objects that need attention")).action((dir: string, o: QueryOptions) => finish(statusCommand(dir, o, io)))
+  root(program.command("team").description("List the members of the study's team and when each is in it")).action((dir: string, o: ScheduleOptions) => finish(teamCommand(dir, o, io)))
+  root(
+    program
+      .command("schedule")
+      .description("Show who is assigned each stage of each hypothesis, when it is planned, and who finished it when")
+      .option("--by <member>", "only the stages assigned to or recorded for this member"),
+  ).action((dir: string, o: ScheduleOptions) => finish(scheduleCommand(dir, o, io)))
   root(program.command("ls").description("List the objects of a study").option("--kind <kind>", "only this kind: source, hypothesis, dataset, rule, product or section")).action(
     (dir: string, o: QueryOptions) => finish(lsCommand(dir, o, io)),
   )
@@ -149,6 +157,20 @@ function buildProgram(io: Io, finish: (code: ExitCode) => void, viewerEnv: Viewe
     .option("--superseded-by <id>", "the object that replaces it")
     .option("--json", "print the result as JSON")
     .action((id: string, dir: string, o: EditOptions) => finish(retireCommand(id, dir, o, io)))
+
+  program
+    .command("assign")
+    .description("Assign a stage of a hypothesis to a member and plan it, in PLAN.yaml")
+    .argument("<hypothesis>", "hypothesis ID")
+    .argument("<stage>", "questions, rule, data, products, verdict or report")
+    .argument("[study-dir]", "root of the study", ".")
+    .option("--to <member>", "member ID of the assignee (required for a new assignment)")
+    .option("--start <date>", "planned first day, like 2027-01-04")
+    .option("--due <date>", "planned last day")
+    .option("--started <date>", "the day the work actually started")
+    .option("--note <text>", "a short note on the assignment")
+    .option("--json", "print the result as JSON")
+    .action((hypothesis: string, stage: string, dir: string, o: ScheduleOptions) => finish(assignCommand(hypothesis, stage, dir, o, io)))
 
   program
     .command("freeze")

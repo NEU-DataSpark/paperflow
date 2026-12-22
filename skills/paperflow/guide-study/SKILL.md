@@ -34,6 +34,8 @@ A finished study can feed a paper: it is a separate flow with its own root that 
 
 Use `paperflow status` after every stage: errors first, then stale products, then hypotheses without a verdict, then evidence quality, then orphans.
 
+When several people work on the study (it has a team), record each step with the member ID of whoever did it (see `paperflow team`), and tell the person who is assigned the next stage and by when, as `paperflow status` shows it. When a hypothesis reaches a new stage, `validate` reports `E-UNASSIGNED` until someone takes it: ask the person who does it and by when, then run `paperflow assign`. Who does a stage is the person's decision: assign or change it only when they say so ([read-status](../read-status/SKILL.md#team-and-schedule)).
+
 ## When something earlier changes
 
 A new hypothesis that reuses a rule, a dataset or a source can make earlier work stale. Run `paperflow impact <id or rule name>` first and tell the person what it reaches. A rule that must change gets a higher `version` and a `changes` entry; dependent products become stale, so rebuild, seal, judge again and update the report. Never bend a verdict to fit a changed rule (see [judge-hypothesis](../judge-hypothesis/SKILL.md)).

@@ -9,6 +9,7 @@ import {
   DatasetSchema,
   HypothesisSchema,
   ManifestSchema,
+  PlanSchema,
   ProductRegistrySchema,
   ProductSchema,
   QuestionSchema,
@@ -17,9 +18,11 @@ import {
   SourceSchema,
   StudySchema,
   SUPPORTED_MAJOR,
+  TeamSchema,
   type Dataset,
   type Hypothesis,
   type Manifest,
+  type Plan,
   type Product,
   type ProductRegistry,
   type Question,
@@ -27,7 +30,12 @@ import {
   type Rule,
   type Source,
   type StudyConfig,
+  type Team,
 } from "./schema.ts"
+
+/** Where the team file is looked for when `STUDY.yaml` does not name one. */
+export const DEFAULT_TEAM_FILE = "TEAM.yaml"
+export const PLAN_FILE = "PLAN.yaml"
 
 export type Kind = "source" | "hypothesis" | "question" | "dataset" | "product" | "section" | "rule"
 
@@ -72,6 +80,12 @@ export interface Study {
   products: ProductObject[]
   report?: Loaded<Report>
   sections: SectionObject[]
+  /** The team the study's actors belong to. `file` is relative to the study root and may lead out of it when several studies share the team. */
+  team?: Loaded<Team>
+  /** The team file, relative to the root, when it exists; set even when the file cannot be read, so the commands can say so. */
+  teamFile?: string
+  /** Who is assigned which stage of which hypothesis (`PLAN.yaml`). */
+  plan?: Loaded<Plan>
   issues: IssueLog
 }
 
@@ -128,6 +142,9 @@ export function loadStudy(dir: string): Study {
     if (study.config && major !== SUPPORTED_MAJOR)
       study.issues.add("E-SCHEMA", "", "STUDY.yaml", `schema_version ${study.config.data.schema_version} is not supported; this version reads ${SUPPORTED_MAJOR}.x`)
   }
+
+  loadTeam(study)
+  if (existsSync(join(root, PLAN_FILE))) study.plan = readObject(study, PLAN_FILE, PlanSchema)
 
   const seen = new Map<string, string>()
   /** Keeps the first object with an ID and reports every later one as a duplicate. */
@@ -204,6 +221,18 @@ export function loadStudy(dir: string): Study {
   }
 
   return study
+}
+
+/** Reads the team named in `STUDY.yaml`, or `TEAM.yaml` in the study root. A named file that is missing is an error; no team at all is a normal state. */
+function loadTeam(study: Study): void {
+  const named = study.config?.data.team
+  const rel = posix.normalize((named ?? DEFAULT_TEAM_FILE).replace(/\\/g, "/"))
+  if (!existsSync(join(study.root, rel))) {
+    if (named !== undefined) study.issues.add("E-TEAM", "", "STUDY.yaml", `the team file ${rel} named in \`team\` does not exist`)
+    return
+  }
+  study.teamFile = rel
+  study.team = readObject(study, rel, TeamSchema)
 }
 
 function loadProducts(study: Study, claim: (id: string, file: string) => boolean): void {

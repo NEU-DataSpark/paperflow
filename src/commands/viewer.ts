@@ -1,7 +1,8 @@
 import { spawnSync } from "node:child_process"
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs"
 import { homedir } from "node:os"
-import { dirname, join, resolve } from "node:path"
+import { dirname, join, posix, relative, resolve } from "node:path"
+import { parse as parseYaml } from "yaml"
 
 import { EXIT, type ExitCode } from "../exit-codes.ts"
 import type { Io } from "../io.ts"
@@ -156,6 +157,27 @@ function guarded(io: Io, body: () => ExitCode): ExitCode {
   }
 }
 
+/**
+ * A team file that several studies share lies outside the study folder, so the container cannot see it through the study mount.
+ * It is mounted read-only at the path the CLI in the container resolves from `/study`, so `team: ../team/TEAM.yaml` works the same inside and outside.
+ */
+export function sharedTeamMount(study: string): { host: string; container: string } | undefined {
+  const config = join(study, "STUDY.yaml")
+  if (!existsSync(config)) return undefined
+  let team: unknown
+  try {
+    team = (parseYaml(readFileSync(config, "utf8")) as { team?: unknown } | null)?.team
+  } catch {
+    return undefined
+  }
+  if (typeof team !== "string" || team.trim() === "") return undefined
+  const rel = team.trim().replace(/\\/g, "/")
+  const host = resolve(study, rel)
+  const inside = relative(study, host)
+  if (!inside.startsWith("..") || !existsSync(host)) return undefined
+  return { host, container: posix.resolve("/study", rel) }
+}
+
 const json = (io: Io, value: unknown): void => io.out(`${JSON.stringify(value, null, 2)}\n`)
 
 /** `paperflow viewer [study-dir]`: run Paperflow Viewer in a throwaway container until the session ends. */
@@ -188,8 +210,23 @@ export function viewerCommand(dir: string, options: ViewerOptions, io: Io, env: 
 
     const url = `http://localhost:${port}`
     // --rm deletes the container when it stops, the image is kept. --init forwards signals so Ctrl+C stops the viewer at once. SELinux labels are switched off for this container so a read-only mount of the study works without relabelling the study folder.
-    const args = ["run", "--rm", "--init", "--name", containerName(port), "--security-opt", "label=disable", "-p", `127.0.0.1:${port}:${CONTAINER_PORT}`, "-v", `${study}:/study:ro`, image]
-    if (options.json) json(io, { runtime, image, study, url, container: containerName(port), pulled })
+    const team = sharedTeamMount(study)
+    const args = [
+      "run",
+      "--rm",
+      "--init",
+      "--name",
+      containerName(port),
+      "--security-opt",
+      "label=disable",
+      "-p",
+      `127.0.0.1:${port}:${CONTAINER_PORT}`,
+      "-v",
+      `${study}:/study:ro`,
+      ...(team ? ["-v", `${team.host}:${team.container}:ro`] : []),
+      image,
+    ]
+    if (options.json) json(io, { runtime, image, study, url, container: containerName(port), pulled, ...(team ? { team: team.host } : {}) })
     else io.out(`Paperflow Viewer on ${url} (${runtime}, ${image}). Press Ctrl+C to stop (or run ${runtime} stop ${containerName(port)}); the container is deleted, the image stays.\n`)
 
     // Ctrl+C reaches this process and the container program together. Node must stay alive until the container program has stopped the container.

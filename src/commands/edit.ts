@@ -205,7 +205,23 @@ export function newCommand(kind: string, dir: string, options: EditOptions, io: 
       if (!need("--title", title)) return EXIT.USAGE
       const id = nextId(study, "hypothesis")
       const file = `hypotheses/${id}.yaml`
-      writeNew(study, file, yaml({ id, schema_version: "1.0", drafted_by: String(options.by ?? "llm"), title, statement: "", prediction: "", lifecycle: "draft", basis: [], expects: [], changes: [] }))
+      writeNew(
+        study,
+        file,
+        yaml({
+          id,
+          schema_version: "1.0",
+          drafted_by: String(options.by ?? "llm"),
+          drafted_at: today(),
+          title,
+          statement: "",
+          prediction: "",
+          lifecycle: "draft",
+          basis: [],
+          expects: [],
+          changes: [],
+        }),
+      )
       Object.assign(created, { id, files: [file] })
       break
     }
@@ -223,6 +239,7 @@ export function newCommand(kind: string, dir: string, options: EditOptions, io: 
           id,
           schema_version: "1.0",
           drafted_by: String(options.by ?? "llm"),
+          drafted_at: today(),
           title,
           question: options.question === undefined ? title : String(options.question),
           hypothesis,

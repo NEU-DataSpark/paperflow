@@ -128,6 +128,8 @@ const ATTENTION = [
   "W-EVIDENCE-PARTIAL",
   "W-RULE-LATE",
   "W-SAME-ACTOR",
+  "W-ACTOR-PERIOD",
+  "W-NO-TEAM",
 ]
 
 export function statusCommand(dir: string, options: QueryOptions, io: Io): ExitCode {
@@ -152,7 +154,10 @@ export function statusCommand(dir: string, options: QueryOptions, io: Io): ExitC
     for (const v of verdicts) io.out(`  ${v.id}  ${v.verdict}${v.judgedBy ? ` (${v.judgedBy})` : ""}  ${v.title}\n`)
     io.out(`\nStages (next: ${stages.next})\n`)
     if (stages.hypotheses.length === 0) io.out("  no active hypothesis\n")
-    for (const h of stages.hypotheses) io.out(`  ${h.id}  ${h.stage}${h.skill === "none" ? "" : ` -> ${h.skill}`}  ${h.reason}\n`)
+    for (const h of stages.hypotheses) {
+      const assigned = h.assignee ? `  [${h.assignee}${h.due ? `, due ${h.due}` : ""}]` : ""
+      io.out(`  ${h.id}  ${h.stage}${h.skill === "none" ? "" : ` -> ${h.skill}`}${assigned}  ${h.reason}\n`)
+    }
     io.out(result.stale.length === 0 ? "\nNo stale products\n" : `\nStale products\n${result.stale.map((s) => `  ${s.id}  ${s.reason}\n`).join("")}`)
     if (attention.length > 0) io.out(`\nNeeds attention\n${attention.map((a) => `  ${a.code}  ${a.id}  ${a.message}\n`).join("")}`)
   }

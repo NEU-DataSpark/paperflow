@@ -24,6 +24,8 @@ export const StudySchema = z.looseObject({
   schema_version: version,
   language: z.string().optional(),
   purpose: z.string().optional(),
+  /** Path of the team file, relative to the study root. Several studies share a team by pointing to the same file. Without it, `TEAM.yaml` in the study root is read when it exists. */
+  team: z.string().min(1).optional(),
 })
 
 export const SOURCE_TYPES = ["paper", "web", "dataset", "document", "standard", "other"] as const
@@ -69,6 +71,7 @@ export const HypothesisSchema = z.looseObject({
   statement: z.string().optional(),
   prediction: z.string().optional(),
   drafted_by: z.string().optional(),
+  drafted_at: date.optional(),
   lifecycle: z.enum(["draft", "registered", "retired"]),
   registered_at: date.optional(),
   superseded_by: z.string().optional(),
@@ -136,6 +139,7 @@ export const QuestionSchema = z.looseObject({
   /** How the question will be studied: the method, in plain language, as it was discussed. */
   approach: z.string().optional(),
   drafted_by: z.string().optional(),
+  drafted_at: date.optional(),
   status: z.enum(["active", "retired"]).default("active"),
   superseded_by: z.string().optional(),
   data_needs: z.array(z.string()).default([]),
@@ -168,6 +172,7 @@ export const DatasetSchema = z.looseObject({
     })
     .optional(),
   runs: z.string().optional(),
+  collected_by: z.string().optional(),
   collected_at: date.optional(),
   raw: z.looseObject({ storage: z.enum(["git", "external"]), uri: z.string().optional(), readonly: z.boolean().optional() }),
   manifest: z.string(),
@@ -236,6 +241,7 @@ export const ProductSchema = z.looseObject({
   limits: z.array(z.looseObject({ text: z.string(), severity: z.enum(["info", "warn"]) })),
   status: z.enum(PRODUCT_STATUSES),
   status_note: z.string().default(""),
+  built_by: z.string().optional(),
   built_at: z.string().optional(),
   links: z.array(z.looseObject({ rel: z.string(), target: z.string() })).default([]),
 })
@@ -251,9 +257,60 @@ export const ReportSchema = z.looseObject({
         status: z.enum(["active", "retired"]).default("active"),
         superseded_by: z.string().optional(),
         opening: z.string().optional(),
+        written_by: z.string().optional(),
+        written_at: date.optional(),
         answers: z.array(z.string()).default([]),
         uses: z.array(z.string()).default([]),
         blocks: z.array(z.looseObject({ product: z.string().optional(), as: z.string().optional(), collapsed: z.boolean().optional(), text: z.string().optional() })).default([]),
+      }),
+    )
+    .default([]),
+})
+
+/** Reserved actors: always known, never declared in a team file. */
+export const RESERVED_ACTORS = ["llm", "llm-draft"] as const
+export const memberId = z.string().regex(/^[a-z][a-z0-9-]*$/, "must be lower case letters, digits and hyphens, starting with a letter, like alice or li-wei")
+const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "must be a date (2026-12-20)")
+
+/** The people who work on one or more studies. Every member has the period in which they belong to the team. */
+export const TeamSchema = z.looseObject({
+  schema_version: version,
+  name: z.string().optional(),
+  members: z
+    .array(
+      z.looseObject({
+        /** The handle written in every actor field (`frozen_by`, `judged_by`, an assignee, ...). */
+        id: memberId,
+        name: z.string().min(1),
+        role: z.string().optional(),
+        /** First day in the team. */
+        from: day,
+        /** Last day in the team; absent while the member is still in it. */
+        to: day.optional(),
+      }),
+    )
+    .default([]),
+})
+
+/** The stages work can be assigned for: every stage of `paperflow status` except `done`. */
+export const PLAN_STAGES = ["questions", "rule", "data", "products", "verdict", "report"] as const
+
+/** Who is assigned which stage of which hypothesis, and when it is planned. Kept apart from the hypotheses, so planning never changes a research record. */
+export const PlanSchema = z.looseObject({
+  schema_version: version,
+  assignments: z
+    .array(
+      z.looseObject({
+        hypothesis: hypothesisId,
+        stage: z.enum(PLAN_STAGES),
+        assignee: z.string().min(1),
+        /** Planned first day. */
+        start: day.optional(),
+        /** Planned last day. */
+        due: day.optional(),
+        /** The day the work actually started. When it finished is read from the records of the stage. */
+        started: day.optional(),
+        note: z.string().optional(),
       }),
     )
     .default([]),
@@ -269,3 +326,8 @@ export type Rule = z.infer<typeof RuleSchema>
 export type ProductRegistry = z.infer<typeof ProductRegistrySchema>["products"][number]
 export type Product = z.infer<typeof ProductSchema>
 export type Report = z.infer<typeof ReportSchema>
+export type Team = z.infer<typeof TeamSchema>
+export type Member = Team["members"][number]
+export type Plan = z.infer<typeof PlanSchema>
+export type Assignment = Plan["assignments"][number]
+export type PlanStage = (typeof PLAN_STAGES)[number]

@@ -7,6 +7,7 @@ import { dirSha256, frozenRuleHash, ruleContentHash, sha256 } from "./hash.ts"
 import type { Issue, IssueLog } from "./issues.ts"
 import { PRODUCT_KINDS, type Hypothesis, type Product } from "./schema.ts"
 import { loadStudy, registeredObjects, type Loaded, type ProductObject, type Registered, type Study } from "./study.ts"
+import { checkAssigned, checkPlan, checkTeam } from "./team.ts"
 import { CELL_RE, findBareNumber, textBlocks } from "./text.ts"
 
 export const VERDICT_STATUSES = ["untested", "inconclusive", "supported", "refuted", "mixed", "not_supported"] as const
@@ -118,6 +119,9 @@ export function validateStudy(dir: string): Validation {
   const stale = checkProducts(study, log, edges)
   checkHypotheses(study, log, stale)
   checkReport(study, log)
+  checkTeam(study, log)
+  checkPlan(study, log)
+  checkAssigned(study, log, new Set(stale.map((s) => s.id)))
 
   return { study, edges, stale, issues: log.sorted() }
 }

@@ -11,8 +11,9 @@ A use case describes one role going through one goal with the real commands, and
 | [UC-1 Read a study](use-cases/uc-1-reader.md) | **Reader**: someone who did not build the study and has to decide whether to rely on it | Find the key places, see what was claimed, what the evidence is, and how far to trust it |
 | [UC-2 Drive a study](use-cases/uc-2-driver.md) | **Driver**: the person who moves the research forward, usually working with an LLM that follows the Skills | Move a study from a question to recorded verdicts, and keep it honest when things change |
 | [UC-3 Author a paper](use-cases/uc-3-author.md) | **Author**: the person who turns one or more studies into a paper, usually working with an LLM that follows the Skills | Select hypotheses of any verdict, arrange the material, write each claim so that it leads back to the records, and keep the paper honest through review and revision |
+| [UC-4 Coordinate a team](use-cases/uc-4-team.md) | **Coordinator**: the person who shares the work of one or more studies among several people | Keep the team and each member's period as shared base data, assign each stage of each hypothesis to a member with a planned period, and read who finished what and when as a schedule and a gantt chart |
 
-The two roles meet at the same files. What the driver writes is what the reader reads, so UC-1 is the acceptance test for UC-2. The Author (UC-3) reads the studies the Driver recorded and never writes to them; a typesetting tool outside Paperflow turns the Author's records into a formatted paper.
+The two roles meet at the same files. What the driver writes is what the reader reads, so UC-1 is the acceptance test for UC-2. The Author (UC-3) reads the studies the Driver recorded and never writes to them; a typesetting tool outside Paperflow turns the Author's records into a formatted paper. The Coordinator (UC-4) adds who is in the team and who is planned to do what; the actors the Driver records are checked against that team, and the plan never changes a research record.
 
 ## Ground rules shared by both use cases
 
