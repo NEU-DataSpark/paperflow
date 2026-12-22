@@ -33,8 +33,40 @@ env:
   PAPERFLOW_REQUIRE_DEMO: "1"
 
 jobs:
-  publish-dev:
+  # The dev version follows the next release: the version of the release draft newer than the latest published release,
+  # or else the next patch after the latest published release, then `-dev.<run>.<attempt>.<sha>`. The version in package.json
+  # plays no part. GitHub lists draft releases only to a token that can write contents, so this lookup runs in its own job,
+  # which installs nothing and keeps no credentials in the checkout; the job that installs and publishes stays read-only.
+  dev-version:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Resolve dev version
+        id: version
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          # Fail instead of falling back to the version in package.json when the releases cannot be read.
+          PAPERFLOW_REQUIRE_UNRELEASED_TAG: "1"
+        run: |
+          version="$(node scripts/prepare-dev-version.mjs)"
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+          echo "Resolved dev version: ${version}"
+
+  publish-dev:
+    needs: dev-version
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -77,17 +109,9 @@ jobs:
       - name: Test
         run: pnpm test
 
-      - name: Resolve dev version
-        id: version
-        run: |
-          base_version="$(node -p "require('./package.json').version")"
-          dev_version="${base_version}-dev.${{ github.run_number }}"
-          echo "version=${dev_version}" >> "$GITHUB_OUTPUT"
-          echo "Resolved dev version: ${dev_version}"
-
       - name: Stamp dev version
         env:
-          DEV_VERSION: ${{ steps.version.outputs.version }}
+          DEV_VERSION: ${{ needs.dev-version.outputs.version }}
         run: npm version --no-git-tag-version --allow-same-version "$DEV_VERSION"
 
       - name: Build
@@ -99,8 +123,25 @@ jobs:
       - name: Verify package contents
         run: npm pack --dry-run
 
+      - name: Check whether the dev version is already published
+        id: published
+        env:
+          DEV_VERSION: ${{ needs.dev-version.outputs.version }}
+        run: |
+          if npm view "@neu-dataspark/paperflow@${DEV_VERSION}" version --registry https://registry.npmjs.org >/dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "@neu-dataspark/paperflow@${DEV_VERSION} is already on npm; skipping publish." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Publish dev version to npm
-        run: npm publish --tag dev --access public --provenance
+        if: steps.published.outputs.exists != 'true'
+        env:
+          DEV_VERSION: ${{ needs.dev-version.outputs.version }}
+        run: |
+          npm publish --tag dev --access public --provenance
+          echo "Published @neu-dataspark/paperflow@${DEV_VERSION} with dist-tag dev." >> "$GITHUB_STEP_SUMMARY"
 
   publish-release:
     if: github.event_name == 'workflow_dispatch' || (github.event_name == 'release' && github.event.action == 'published' && !github.event.release.prerelease && !github.event.release.draft)
@@ -151,13 +192,9 @@ jobs:
         env:
           RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag || github.ref_name }}
         run: |
-          # Only a stable tag vX.Y.Z is published here. There is no fallback to package.json: its version is a local development
-          # version, and publishing it would move the npm `latest` tag to a prerelease.
-          if ! printf '%s\n' "$RELEASE_TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
-            echo "::error::Expected a stable release tag vX.Y.Z, got '${RELEASE_TAG}'"
-            exit 1
-          fi
-          version="${RELEASE_TAG#v}"
+          # Only a stable tag vX.Y.Z is published here, and never one older than the version in package.json. There is no
+          # fallback to package.json: its version is a local development version, and publishing it would move `latest`.
+          version="$(pnpm run --silent publish:verify-release "$RELEASE_TAG")"
           echo "version=${version}" >> "$GITHUB_OUTPUT"
           echo "Resolved release version: ${version}"
 
@@ -175,5 +212,22 @@ jobs:
       - name: Verify package contents
         run: npm pack --dry-run
 
+      - name: Check whether the release version is already published
+        id: published
+        env:
+          RELEASE_VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          if npm view "@neu-dataspark/paperflow@${RELEASE_VERSION}" version --registry https://registry.npmjs.org >/dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "@neu-dataspark/paperflow@${RELEASE_VERSION} is already on npm; skipping publish." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Publish to npm
-        run: npm publish --access public --provenance
+        if: steps.published.outputs.exists != 'true'
+        env:
+          RELEASE_VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          npm publish --access public --provenance
+          echo "Published @neu-dataspark/paperflow@${RELEASE_VERSION} with dist-tag latest." >> "$GITHUB_STEP_SUMMARY"

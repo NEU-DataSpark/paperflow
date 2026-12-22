@@ -27,7 +27,9 @@
     "typecheck": "tsc --noEmit",
     "lint": "vp lint .",
     "fmt": "vp fmt",
-    "test": "vp test run"
+    "test": "vp test run",
+    "publish:prepare-dev-version": "node scripts/prepare-dev-version.mjs",
+    "publish:verify-release": "node scripts/verify-release-version.mjs"
   },
   "devDependencies": {
     "@types/node": "^24.19.2",
