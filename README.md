@@ -10,6 +10,8 @@ The CLI manages the folder structure, the common definitions and queries, and th
 
 `skills/third-party/` ships verbatim copies of public Skills for statistics, figures, citations and paper writing (K-Dense Scientific Agent Skills, Orchestra Research AI Research Skills and humanizer), each under its own license (see `NOTICE`). `skills/third-party/UPSTREAM.yaml` records the repository, commit and SHA-256 of every copied file: change a commit or the list there and run `pnpm skills:sync`; `pnpm skills:check` and the tests fail when a copy differs. `skills/paperflow/references/third-party.md` says which Skill serves which step.
 
+In HagiCode, registering this repository as a skill base makes one scan Skill Kit of everything under `skills/`. `.hagicode/kit.yaml` gives that Kit the fixed name `neu-dataspark:paperflow`, the same on every machine (the Kit id `scan-<baseId>` is not). A study repository requires the Kit by listing that name under `skillKits` in its own `.hagicode/project.yaml` (`hagi project-file set --add-skill-kit neu-dataspark:paperflow`), so its sessions load these Skills without a separate install.
+
 ## Commands
 
 Every command takes an optional study folder (default `.`) and `--json`. Exit codes: `0` ok, `1` validation errors or a refused change, `2` usage error, `3` internal error.
