@@ -12,7 +12,7 @@ Paperflow is a TypeScript CLI plus a matching set of Skills for the construction
 - CLI output, help text and error messages;
 - test names, fixtures (`tests/fixtures/`) and their expected results.
 
-Do not add content in another language. If you meet content in another language, translate it. The language of a conversation with a person follows that person; only what is written into the repository must be English.
+Do not add content in another language. If you meet content in another language, translate it. The one exception is `skills/third-party/`, which holds verbatim upstream copies: never translate or edit them. The language of a conversation with a person follows that person; only what is written into the repository must be English.
 
 ## Commands
 
@@ -30,5 +30,6 @@ Formatting: no semicolons, `printWidth: 200`. Run `pnpm check` before finishing.
 - The CLI never builds products and never computes or judges a verdict. It only validates structure, format and completeness, manages links, and generates the overview and graphs.
 - Output must be deterministic: sort by ID, no timestamps.
 - Every command supports `--json`. Exit codes: `0` OK, `1` validation errors, `2` usage error, `3` internal error or not implemented (`src/exit-codes.ts`).
+- `skills/third-party/` holds unmodified copies of public Skills, tracked in `skills/third-party/UPSTREAM.yaml` (repository, commit, license, SHA-256 per file). Change them only with `pnpm skills:sync` after editing that file, then update `skills/paperflow/references/third-party.md`, the wrapping sub-skills and `NOTICE` in the same commit. Only permissive licenses (MIT, Apache-2.0, BSD and the like) may be added; `tests/third-party-skills.test.ts` checks the hashes and the listings.
 - Test fixtures with deliberate mistakes live in `tests/fixtures/` with expected codes in `tests/fixtures/EXPECTED.yaml`. The example study lives in the separate `paperflow-demo` repository.
 - This repository is a child repository of the NEU-DataSpark monorepo. Commit inside this repository, never in the root repository.

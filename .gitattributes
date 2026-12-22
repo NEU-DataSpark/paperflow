@@ -1,0 +1,2 @@
+# Verbatim upstream copies: keep their bytes so the hashes in UPSTREAM.yaml hold on every checkout.
+skills/third-party/** -text

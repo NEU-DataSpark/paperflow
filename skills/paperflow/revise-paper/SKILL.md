@@ -10,7 +10,7 @@ A comment is a small record, so that the reason for a change and the change stay
 ## Steps
 
 1. **Record each comment.** `paperflow paper new review [paper-dir] --on v1 --label R1 --gist "<one line>" --concern assoc:P-002 --concern PS-3`. `--on` is the snapshot the comment is about, so the paper has been snapshotted (`write-paper`, step 8). `--concern` takes study objects (`assoc:H-001`) and paper sections (`PS-3`); repeat it. The comment starts as `pending` (`W-REVIEW-PENDING`), which also blocks the export.
-2. **Decide with the person, one comment at a time.** A comment can be `addressed`, `partly` addressed or `declined`. Ask the person; do not decide a `declined` for them. Every disposition except `pending` needs a `response`, and a `declined` one needs the reason in it.
+2. **Decide with the person, one comment at a time.** The bundled [peer-review](../../third-party/peer-review/SKILL.md) Skill helps sort the comments, check each claim against its evidence and plan the response; keep the review text in the conversation only, never in the repository. A comment can be `addressed`, `partly` addressed or `declined`. Ask the person; do not decide a `declined` for them. Every disposition except `pending` needs a `response`, and a `declined` one needs the reason in it.
 3. **Make the change where it belongs.**
    - A change to the text: edit the paper's own section, or override a report section (`write-paper`, step 6).
    - New evidence (a control, another dataset, another analysis): do it **in the study** with the usual Skills (`draft-hypothesis`, `design-product`, `judge-hypothesis`). Do not change a frozen rule to fit the comment; bump its `version` and add a `changes` entry as always.

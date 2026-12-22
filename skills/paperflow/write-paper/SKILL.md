@@ -21,6 +21,16 @@ Every reference to a study object carries the study's alias from `PAPER.yaml`: `
 8. **Snapshot.** `paperflow paper snapshot <dir>` writes `snapshots/vN.yaml` with the hash of every study object and section text the paper uses. It refuses while there are errors. Take it at the version that is submitted.
 9. **Export index.** `paperflow paper export <dir> --out index.json` writes locations and hashes, not content: each section's text file and anchor (the paper's own, or the report section it takes), the products with their data files, the sources' records, and the datasets, rules and verdicts for an appendix. The typesetting tool opens those files, parses the markers itself, and reads a cell with `paperflow trace 'assoc:P-001#key@column'` or from the product's data file. The command refuses while there are errors, `W-PAPER-STALE`, `W-PRODUCT-NOT-OK` or `W-REVIEW-PENDING`, or when the paper changed since the latest snapshot.
 
+## Bundled Skills for the writing
+
+Paperflow ships these public Skills in `skills/third-party/` ([references/third-party.md](../references/third-party.md)). They give the craft; the steps above still decide what may be claimed and how numbers and sources are written.
+
+- Structure and wording of sections, reporting guidelines: [scientific-writing](../../third-party/scientific-writing/SKILL.md); for an ML venue [ml-paper-writing](../../third-party/ml-paper-writing/SKILL.md), for a systems venue [systems-paper-writing](../../third-party/systems-paper-writing/SKILL.md).
+- Venue rules and LaTeX templates for the typesetting tool (step 9): [venue-templates](../../third-party/venue-templates/SKILL.md), or the templates of `ml-paper-writing` and `systems-paper-writing`.
+- Figures: a static chart drawn from product cells with [matplotlib](../../third-party/matplotlib/SKILL.md), [seaborn](../../third-party/seaborn/SKILL.md) or [academic-plotting](../../third-party/academic-plotting/SKILL.md), recorded as a `chart` output with its hash ([analyze-data](../analyze-data/SKILL.md)); a method or system diagram as Mermaid text with [markdown-mermaid-writing](../../third-party/markdown-mermaid-writing/SKILL.md).
+- A last pass over the prose: [humanizer](../../third-party/humanizer/SKILL.md). It may change wording only: keep every `{{cell:...}}`, `{{cite:...}}` and `{{literal:...}}` marker, every limit and the meaning of every claim.
+- Before submitting, a self-review with [peer-review](../../third-party/peer-review/SKILL.md) finds unsupported claims while they can still be fixed in the study.
+
 ## Do not
 
 - Do not copy a number out of a study's data into the text, and do not edit a study from the paper. Change a study in its own root and validate it there.

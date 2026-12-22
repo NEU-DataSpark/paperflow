@@ -56,6 +56,8 @@ At the start of every session, and whenever a step is finished, follow [guide-st
 7. **A paper** from one or more finished studies, as its own root that never changes them: [write-paper](write-paper/SKILL.md), then [revise-paper](revise-paper/SKILL.md) after review. The layout is in [references/paper-layout.md](references/paper-layout.md).
 8. **Anytime**: [read-status](read-status/SKILL.md) to see what needs attention; [migrate](migrate/SKILL.md) to bring an existing project into this structure. A new hypothesis starts the order again.
 
+Public Skills for statistics, figures, citations and paper writing ship with paperflow in `skills/third-party/`; [references/third-party.md](references/third-party.md) says which one serves which step and what paperflow's rules override.
+
 The folder layout and the fields of every object are in [references/study-layout.md](references/study-layout.md). Hashes are written by `paperflow manifest` and `paperflow seal`; do not compute or type them by hand.
 
 ## Hard rules

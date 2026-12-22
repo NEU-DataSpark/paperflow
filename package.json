@@ -12,7 +12,9 @@
     "paperflow": "./dist/cli.mjs"
   },
   "files": [
-    "dist"
+    "dist",
+    "skills",
+    "NOTICE"
   ],
   "publishConfig": {
     "access": "public"
@@ -28,6 +30,8 @@
     "lint": "vp lint .",
     "fmt": "vp fmt",
     "test": "vp test run",
+    "skills:sync": "node scripts/sync-third-party-skills.mjs",
+    "skills:check": "node scripts/sync-third-party-skills.mjs --check",
     "publish:prepare-dev-version": "node scripts/prepare-dev-version.mjs",
     "publish:verify-release": "node scripts/verify-release-version.mjs"
   },

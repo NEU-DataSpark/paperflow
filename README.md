@@ -8,6 +8,8 @@ The CLI manages the folder structure, the common definitions and queries, and th
 
 `skills/paperflow/` holds the Skills that guide an LLM and the person it works with through the whole research cycle with the CLI: `guide-study` finds the current stage and says what to do next (it asks for a hypothesis when there is none, and offers the next one when a loop is done); the other Skills cover how to register a source, draft a hypothesis, split it into questions, write and freeze its decision rule, design a product, write a report section, judge a hypothesis, read the status, and migrate an existing project; after the study, `write-paper` builds a paper from one or more studies and `revise-paper` handles review comments. Start from `skills/paperflow/SKILL.md`. No other tool is needed for hashes: `paperflow manifest` and `paperflow seal` write them.
 
+`skills/third-party/` ships verbatim copies of public Skills for statistics, figures, citations and paper writing (K-Dense Scientific Agent Skills, Orchestra Research AI Research Skills and humanizer), each under its own license (see `NOTICE`). `skills/third-party/UPSTREAM.yaml` records the repository, commit and SHA-256 of every copied file: change a commit or the list there and run `pnpm skills:sync`; `pnpm skills:check` and the tests fail when a copy differs. `skills/paperflow/references/third-party.md` says which Skill serves which step.
+
 ## Commands
 
 Every command takes an optional study folder (default `.`) and `--json`. Exit codes: `0` ok, `1` validation errors or a refused change, `2` usage error, `3` internal error.

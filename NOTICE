@@ -2,3 +2,43 @@ Paperflow
 Copyright 2026 NEU DataSpark
 
 This product includes software developed by NEU DataSpark.
+
+Third-party Skills
+==================
+
+The folder skills/third-party/ holds unmodified copies of public Agent Skills.
+Each copy keeps its own license; the license texts are in
+skills/third-party/LICENSES/, and skills/third-party/UPSTREAM.yaml records the
+repository, commit and SHA-256 of every copied file.
+
+From K-Dense Scientific Agent Skills
+(https://github.com/K-Dense-AI/scientific-agent-skills), Copyright (c) 2025
+K-Dense Inc., MIT License (LICENSES/k-dense-scientific-agent-skills.txt):
+  skills/third-party/citation-management
+  skills/third-party/exploratory-data-analysis
+  skills/third-party/peer-review
+  skills/third-party/scientific-visualization
+  skills/third-party/scientific-writing
+  skills/third-party/statistical-analysis
+  skills/third-party/statistical-power
+  skills/third-party/venue-templates
+  skills/third-party/markdown-mermaid-writing (declared Apache-2.0 by its
+    authors; see LICENSE at the root of this package for the text)
+  skills/third-party/matplotlib (declares the Matplotlib license,
+    https://github.com/matplotlib/matplotlib; text in LICENSES/matplotlib.txt)
+  skills/third-party/seaborn (declares the BSD-3-Clause license of seaborn,
+    https://github.com/mwaskom/seaborn; text in LICENSES/seaborn.txt)
+
+From AI Research Skills by Orchestra Research
+(https://github.com/Orchestra-Research/AI-Research-SKILLs), MIT License
+(LICENSES/orchestra-ai-research-skills.txt):
+  skills/third-party/academic-plotting
+  skills/third-party/ml-paper-writing
+  skills/third-party/systems-paper-writing
+The LaTeX templates under ml-paper-writing/templates/ and
+systems-paper-writing/templates/ are the official files of the respective
+conferences and remain under the terms their publishers give them.
+
+From humanizer (https://github.com/blader/humanizer), MIT License
+(LICENSES/blader-humanizer.txt):
+  skills/third-party/humanizer

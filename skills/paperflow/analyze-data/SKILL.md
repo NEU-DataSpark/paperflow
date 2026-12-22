@@ -11,14 +11,16 @@ Paperflow still never computes: you compute with the study's own tools (`tools/`
 
 ## Upstream Skills this one wraps
 
-The method comes from [K-Dense Scientific Agent Skills](https://github.com/K-Dense-AI/scientific-agent-skills) (MIT license), checked at commit `e4e38c16181e688f379e7fbe287a9fae882b447d`. If they are installed, load them for the details; if not, the tables below are enough for the common cases, and the person can install them by copying `skills/<name>/` from that repository into the agent's skills folder.
+The method comes from [K-Dense Scientific Agent Skills](https://github.com/K-Dense-AI/scientific-agent-skills) (MIT license). Paperflow ships verbatim copies of them in `skills/third-party/`, pinned to the commit recorded in [UPSTREAM.yaml](../../third-party/UPSTREAM.yaml) (all bundled Skills are listed in [references/third-party.md](../references/third-party.md)). Load them for the details; the tables below are enough for the common cases.
 
 | Upstream Skill | Use it for | What paperflow changes |
 | --- | --- | --- |
-| `exploratory-data-analysis` | Profiling a dataset: missing values, outliers, units, leakage, distribution shape | Findings go into `method.md` and the product `limits`, never silently into the data. Raw files stay unedited (`raw/`); a cleaned copy goes to `derived/` with a new manifest |
-| `statistical-analysis` | Test selection, assumption checks, effect sizes with intervals, reporting | The estimand and test are chosen **before** the data when a decision rule reads them, and frozen with the rule. Every reported statistic is a product column, and the prose cites it as a cell |
-| `statistical-power` | How many runs, recordings or seeds are needed, and what a small sample can show | A sample too small for the rule is a `limits` entry with `severity: warn`, and a reason to ask the person before collecting more |
-| `scientific-visualization` | Honest encoding, uncertainty display, accessibility | Charts are **declared** in `charts` instead of exported as images; the viewer draws them. A static figure is only for a paper, recorded as a `chart` output with its hash |
+| [exploratory-data-analysis](../../third-party/exploratory-data-analysis/SKILL.md) | Profiling a dataset: missing values, outliers, units, leakage, distribution shape | Findings go into `method.md` and the product `limits`, never silently into the data. Raw files stay unedited (`raw/`); a cleaned copy goes to `derived/` with a new manifest |
+| [statistical-analysis](../../third-party/statistical-analysis/SKILL.md) | Test selection, assumption checks, effect sizes with intervals, reporting | The estimand and test are chosen **before** the data when a decision rule reads them, and frozen with the rule. Every reported statistic is a product column, and the prose cites it as a cell |
+| [statistical-power](../../third-party/statistical-power/SKILL.md) | How many runs, recordings or seeds are needed, and what a small sample can show | A sample too small for the rule is a `limits` entry with `severity: warn`, and a reason to ask the person before collecting more |
+| [scientific-visualization](../../third-party/scientific-visualization/SKILL.md) | Honest encoding, uncertainty display, accessibility | Charts are **declared** in `charts` instead of exported as images; the viewer draws them. A static figure is only for a paper, recorded as a `chart` output with its hash |
+
+For a static figure in a paper, draw it with the bundled [matplotlib](../../third-party/matplotlib/SKILL.md) or [seaborn](../../third-party/seaborn/SKILL.md) Skill, or [academic-plotting](../../third-party/academic-plotting/SKILL.md) for an ML venue, from the product's recorded cells, and record the file as a `chart` output with its hash.
 
 When an upstream Skill and this one disagree, this one wins inside a paperflow study: the frozen rule, the cell references and the hashed outputs come first.
 

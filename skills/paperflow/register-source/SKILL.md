@@ -10,7 +10,7 @@ A source is a reference the study may cite. Registering means: a record, a store
 ## Steps
 
 1. `paperflow new source --type <paper|web|dataset|document|standard|other> --title "<title>" [--url <url>]`. It prints the ID and the path of `sources/S-00N/source.yaml`.
-2. Fill `csl` (title, authors, year, container) and, for a web source, `url` and `accessed` (today's date). Both are required for `web` (`E-SRC-WEB`).
+2. Fill `csl` (title, authors, year, container) and, for a web source, `url` and `accessed` (today's date). Both are required for `web` (`E-SRC-WEB`). To find a paper or take its metadata from a DOI, PubMed or arXiv record instead of typing it, use the bundled [citation-management](../../third-party/citation-management/SKILL.md) Skill; what it returns is still checked against the stored copy before the source is `verified`.
 3. **Store a copy when the license allows it.** Put the original file in `sources/S-00N/` (`original.pdf`, `original.json`, ...) and a plain-text extract `text.txt` next to it. Record them:
 
    ```yaml

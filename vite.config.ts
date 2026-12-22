@@ -13,9 +13,9 @@ export default defineConfig({
   fmt: {
     semi: false,
     printWidth: 200,
-    ignorePatterns: ["**/*.md", "**/*.json", "**/*.yaml", "**/*.yml", "**/*.svg", "pnpm-lock.yaml", "dist/**"],
+    ignorePatterns: ["**/*.md", "**/*.json", "**/*.yaml", "**/*.yml", "**/*.svg", "pnpm-lock.yaml", "dist/**", "skills/third-party/**"],
   },
   lint: {
-    ignorePatterns: ["dist"],
+    ignorePatterns: ["dist", "skills/third-party"],
   },
 })
