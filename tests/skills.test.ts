@@ -15,6 +15,7 @@ const SUB_SKILLS = [
   "draft-hypothesis",
   "draft-questions",
   "design-product",
+  "analyze-data",
   "write-section",
   "judge-hypothesis",
   "read-status",

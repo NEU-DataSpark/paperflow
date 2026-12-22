@@ -123,11 +123,32 @@ derive: {rules: ["equality@2"], command: "..."}
 
 `products/products.yaml` declares lineage: `{id: P-001, kind: table, inputs: [D-001], rules: ["equality@2"], answers: [Q-001], tests: [H-001]}`. `kind` is one of `stat`, `table`, `chart`, `matrix`, `text`. Whoever builds the product writes `products/P-001/product.json`:
 
-`id`, `schema_version`, `kind`, `title`, `question` (what this product asks, in words), `answers` (the question IDs it answers), `tests`, `inputs` (`{ref: D-001, sha256: <dir_sha256 of the dataset manifest>}`), `rules` (`{name, version, sha256: <hash of the rule's version, params and definitions>}`), `code` (`{path, commit, sha256}`), `params`, `outputs` (`{role, path, sha256}`; a table needs role `data`), `key`, `columns` (`{name, type, role, unit, format, label}`), `limits` (`{text, severity: info|warn}`), `status` (`ok | partial | failed | not_computed`), `status_note` (required when status is not `ok`), `built_at`, `links`. Write the envelope with empty `sha256` values and run `paperflow seal P-001`: it fills in `inputs[].sha256`, `rules[].sha256` and `outputs[].sha256` and nothing else.
+`id`, `schema_version`, `kind`, `title`, `question` (what this product asks, in words), `answers` (the question IDs it answers), `tests`, `inputs` (`{ref: D-001, sha256: <dir_sha256 of the dataset manifest>}`), `rules` (`{name, version, sha256: <hash of the rule's version, params and definitions>}`), `code` (`{path, commit, sha256}`), `params`, `outputs` (`{role, path, sha256}`; a table needs role `data`), `key`, `columns` (`{name, type, role, unit, format, label}`), `charts` (optional, see below), `limits` (`{text, severity: info|warn}`), `status` (`ok | partial | failed | not_computed`), `status_note` (required when status is not `ok`), `built_by` (who built it), `built_at`, `links`. Write the envelope with empty `sha256` values and run `paperflow seal P-001`: it fills in `inputs[].sha256`, `rules[].sha256` and `outputs[].sha256` and nothing else.
+
+`charts` declares how the data table is drawn. Paperflow Viewer draws each chart with Chart.js from the recorded cells; the CLI only checks the declaration (`E-CHART`). A `chart` product may declare `charts` instead of shipping a drawn `chart` output. How to choose a chart is in [analyze-data](../analyze-data/SKILL.md).
+
+```jsonc
+"charts": [
+  {
+    "id": "wer-by-speed",                      // lower case, unique in the product; a report block names it
+    "type": "line",                            // line | scatter | bar | dumbbell | bubble
+    "intent": "trend",                         // trend | comparison | paired | tradeoff | distribution | relation | composition
+    "title": "Pooled WER by speed factor",
+    "alt": "WER rises slowly up to 2.0x and steeply after it",   // what the chart shows, in words
+    "x": {"column": "speed", "scale": "linear", "label": "Speed factor"},   // scale: category (default) | linear | log
+    "y": [{"column": "wer", "label": "Pooled WER", "low": "wer_ci_low", "high": "wer_ci_high"}],   // axis: y (default) | y2
+    "series": "model",                         // optional: one series per value of this column
+    "size": "n",                               // bubble only
+    "interval": "95% CI, bootstrap over recordings",   // required when low and high are given
+    "axes": {"y": {"label": "WER", "zero": true, "scale": "linear"}},
+    "references": [{"axis": "y", "value": 0.1, "label": "Rule threshold"}]   // lines at recorded values
+  }
+]
+```
 
 ## Report (`presentation/report.yaml`) and text
 
-A section: `id`, `title`, `opening` (one-sentence answer), `answers: [H-001]`, `uses: [P-001]`, `blocks` (`{product: P-001, as: table}` or `{text: "text.md#r-1"}`), and optionally `written_by` and `written_at` (who wrote the section, and when). The text under `## r-1` in `presentation/text.md` may contain `{{cite:S-001}}` and `{{cell:P-001#integer@violations}}` (product, row key, column). Bare Arabic digits in prose are an error (`E-NUMBER`); write a number as a cell reference, or as `{{literal: 2}}` when it is not data.
+A section: `id`, `title`, `opening` (one-sentence answer), `answers: [H-001]`, `uses: [P-001]`, `blocks` (`{product: P-001, as: table}`, `{product: P-001, as: chart, chart: wer-by-speed}` for one declared chart, or `{text: "text.md#r-1"}`), and optionally `written_by` and `written_at` (who wrote the section, and when). The text under `## r-1` in `presentation/text.md` may contain `{{cite:S-001}}` and `{{cell:P-001#integer@violations}}` (product, row key, column). Bare Arabic digits in prose are an error (`E-NUMBER`); write a number as a cell reference, or as `{{literal: 2}}` when it is not data.
 
 ## Team (`TEAM.yaml`) and plan (`PLAN.yaml`)
 
