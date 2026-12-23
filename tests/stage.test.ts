@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from "node:fs"
+import { readdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { describe, expect, it } from "vite-plus/test"
 
@@ -83,6 +83,9 @@ describe("status stages", () => {
   it.skipIf(skipDemo)("finds every hypothesis of the demo done", () => {
     const view = stages(DEMO_DIR)
     expect(view.next).toBe("next-hypothesis")
-    expect(view.hypotheses.map((h) => h.stage)).toEqual(["done", "done", "done", "done", "done"])
+    // As many as the demo has, so adding a hypothesis to the demo does not break this test.
+    const count = readdirSync(join(DEMO_DIR, "hypotheses")).filter((f) => /^H-\d+\.yaml$/.test(f)).length
+    expect(count).toBeGreaterThan(0)
+    expect(view.hypotheses.map((h) => h.stage)).toEqual(Array.from({ length: count }, () => "done"))
   })
 })
