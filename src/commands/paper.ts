@@ -195,12 +195,23 @@ export function paperNewCommand(kind: string, dir: string, o: PaperOptions, io: 
   if (o.from !== undefined && !reportSectionRef.safeParse(o.from).success) return usage(io, "--from must be the report section of a study, like assoc:R-1")
   if (o.overrides !== undefined && o.from !== undefined) return usage(io, "--from and --overrides exclude each other: a section takes a report section as it is, or replaces it with its own text")
   let overridesSha: string | undefined
+  let blocks: { product: string; as: string; chart?: string }[] = []
   if (o.overrides !== undefined) {
     if (!reportSectionRef.safeParse(o.overrides).success) return usage(io, "--overrides must be the report section of a study, like assoc:R-2")
     const resolved = resolveRef(loadPaper(root), String(o.overrides))
     if (!isResolved(resolved)) return usage(io, "error" in resolved ? resolved.error : `${String(o.overrides)} cannot be resolved`)
     overridesSha = recordHash(resolved)
     if (overridesSha === undefined) return usage(io, `${String(o.overrides)} has no text to hash`)
+    // The new text replaces the report section's text; its figures and tables stay, so the section keeps showing what the report showed.
+    // A block without `as` is shown as a table, the way the viewer shows it.
+    const report = resolved.study.validation.study.sections.find((x) => x.id === resolved.ref.id)
+    blocks = (report?.section.blocks ?? [])
+      .filter((b) => b.product !== undefined)
+      .map((b) => ({
+        product: `${resolved.ref.alias}:${b.product}`,
+        as: b.as === "chart" || b.as === "image" ? b.as : "table",
+        ...(b.chart !== undefined ? { chart: b.chart } : {}),
+      }))
   }
   const file = join(root, "outline.yaml")
   const doc = parseDocument(readFileSync(file, "utf8"))
@@ -223,6 +234,7 @@ export function paperNewCommand(kind: string, dir: string, o: PaperOptions, io: 
     kind: sectionKind,
     ...(o.from ? { from: o.from } : { text: `text.md#${anchor}` }),
     ...(overridesSha ? { overrides: o.overrides, overrides_sha256: overridesSha } : {}),
+    ...(blocks.length > 0 ? { blocks } : {}),
   }
   seq.flow = false
   seq.add(doc.createNode(entry))

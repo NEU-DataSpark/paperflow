@@ -55,7 +55,7 @@
 
 ## Paper issues (`paperflow paper validate --json`)
 
-Same shape as above, with file paths relative to the paper root. A paper also reports `E-SCHEMA`, `E-ID-DUP`, `E-REF`, `E-KEY`, `E-NUMBER` and `W-UNVERIFIED` with the meanings above, applied to its own files and text; references into a study are `alias:ID`.
+Same shape as above, with file paths relative to the paper root. A paper also reports `E-SCHEMA`, `E-ID-DUP`, `E-REF`, `E-KEY`, `E-NUMBER` and `W-UNVERIFIED` with the meanings above, applied to its own files and text; references into a study are `alias:ID`. `E-SCHEMA` includes a section with both `from` and `blocks` (blocks need the paper's own text), and `E-REF` a block whose product does not exist. A block's product counts as shown, so `W-PRODUCT-NOT-OK` applies to it.
 
 | Code | Severity | Meaning | Usual action |
 | --- | --- | --- | --- |
@@ -63,6 +63,7 @@ Same shape as above, with file paths relative to the paper root. A paper also re
 | `E-SCOPE-CONFLICT` | error | A hypothesis is listed twice in `scope.yaml`, or is both selected and excluded | Keep one entry |
 | `E-UNTESTED-RESULT` | error | A hypothesis with no verdict (or `untested`) is selected with `role: result` | Judge it in the study, or make it a `limitation` |
 | `E-MATERIAL-DUP` | error | An object has more than one role in `materials.yaml` | Keep one |
+| `E-CHART` | error | A block of a section in `outline.yaml` names a `chart` its product does not declare | Name a chart from the product's `charts`, or leave `chart` out to show them all |
 | `W-UNACCOUNTED` | warning | An active hypothesis of a referenced study is neither selected nor excluded | Select it, or exclude it with a reason |
 | `W-UNSORTED` | warning | An object the selected hypotheses reach has no role in `materials.yaml` | Give it a role (`dropped` is a role) |
 | `W-HYPOTHESIS-OMITTED` | warning | A hypothesis selected as a result is answered by no section | Add `answers`, or take the report section that answers it |

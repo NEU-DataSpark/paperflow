@@ -39,15 +39,19 @@ sections:
     text: text.md#ps-2                                                       # own text under `## ps-2`
     answers: [assoc:H-005]
     uses: [assoc:P-001]
+    blocks:                                                                  # products shown after the own text, in this order
+      - {product: assoc:P-001, as: chart, chart: violation-rate-by-domain}   # as: chart | table | image; chart names one the product declares
+      - {product: assoc:P-001, as: table}
   - id: PS-3
     title: "Results, reworded"
     kind: results
     text: text.md#ps-3
     overrides: assoc:R-2                                                     # own text that replaces a report section (`paper new section --overrides assoc:R-2` writes the hash)
     overrides_sha256: "<hash of assoc:R-2 when it was replaced>"
+    blocks: [{product: assoc:P-002, as: table}]                              # `--overrides` copies the product blocks of assoc:R-2
 ```
 
-Kinds: `abstract`, `introduction`, `related_work`, `methods`, `results`, `discussion`, `limitations`, `conclusion`, `appendix`, `other`. A section has exactly one of `from` and `text`; `overrides` needs `text` and `overrides_sha256`.
+Kinds: `abstract`, `introduction`, `related_work`, `methods`, `results`, `discussion`, `limitations`, `conclusion`, `appendix`, `other`. A section has exactly one of `from` and `text`; `overrides` needs `text` and `overrides_sha256`. `blocks` needs `text`: a section with `from` shows the blocks of its report section. A block's product must exist (`E-REF`) and a named chart must be one the product declares (`E-CHART`).
 
 ## Review comment
 
@@ -66,7 +70,7 @@ resolved_in: v2
 
 ## Snapshot
 
-`snapshots/v1.yaml` lists `objects` (`ref` and the SHA-256 of that object's record; a report section is hashed by its opening and text) and `sections` (`id` and the SHA-256 of the text). Lists are sorted and there is no timestamp.
+`snapshots/v1.yaml` lists `objects` (`ref` and the SHA-256 of that object's record; a report section is hashed by its opening and text) and `sections` (`id` and the SHA-256 of the text; with blocks, of the text, a newline and the canonical JSON of the blocks, so changing a block changes the section). Lists are sorted and there is no timestamp.
 
 ## Export index (`paperflow paper export`)
 

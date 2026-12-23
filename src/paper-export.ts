@@ -70,8 +70,13 @@ export interface PaperIndex {
     title: string
     kind: string
     answers: string[]
-    /** Where the text is: the paper's own file and anchor, or the report section it takes (its record and text blocks). Markers in the text are left as written. */
-    content: { type: "own"; file: string; anchor: string } | { type: "report"; ref: string; record: string; texts: { file: string; anchor: string }[] }
+    /**
+     * Where the text is: the paper's own file and anchor, or the report section it takes (its record and text blocks). Markers in the text are left as written.
+     * An own text lists the products it shows after the text in `blocks`, in order; a report section's blocks stay in its record.
+     */
+    content:
+      | { type: "own"; file: string; anchor: string; blocks?: { product: string; as: string; chart?: string }[] }
+      | { type: "report"; ref: string; record: string; texts: { file: string; anchor: string }[] }
     /** For an own text that replaces a report section: the section it replaces. */
     overrides?: string
     products: IndexedProduct[]
@@ -137,7 +142,8 @@ export function buildIndex(dir: string): Outcome<PaperIndex> {
         }
       } else {
         const [file = "", anchor = ""] = s.text!.split("#")
-        content = { type: "own", file, anchor }
+        const blocks = s.blocks.map((b) => ({ product: b.product, as: b.as, ...(b.chart !== undefined ? { chart: b.chart } : {}) }))
+        content = { type: "own", file, anchor, ...(blocks.length > 0 ? { blocks } : {}) }
       }
       for (const ref of [...new Set(refs)].sort(cmp)) {
         const resolved = resolveRef(paper, ref)

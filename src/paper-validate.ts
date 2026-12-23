@@ -100,6 +100,12 @@ export function validatePaper(dir: string): PaperValidation {
     if (s.status === "retired") continue
 
     for (const text of [...s.answers, ...s.uses, ...(s.from ? [s.from] : []), ...(s.overrides ? [s.overrides] : [])]) need(text, s.id, outlineFile)
+    for (const block of s.blocks) {
+      const product = need(block.product, s.id, outlineFile)
+      if (!product || block.chart === undefined) continue
+      const envelope = product.study.validation.study.products.find((p) => p.id === product.ref.id)?.envelope
+      if (envelope && !(envelope.data.charts ?? []).some((c) => c.id === block.chart)) log.add("E-CHART", s.id, outlineFile, `${block.product} declares no chart ${block.chart}`)
+    }
     for (const text of s.answers) answered.add(text)
     // A section that takes a report section answers what that report section answers.
     if (s.from) {

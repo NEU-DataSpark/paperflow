@@ -121,6 +121,21 @@ describe("outline.yaml", () => {
     expect(OutlineSchema.safeParse({ ...base, sections: [{ id: "PS-1", ...section, from: "assoc:R-1", overrides: "assoc:R-1", overrides_sha256: sha }] }).success).toBe(false)
   })
 
+  it("places product blocks after an own text only, as a chart, a table or an image", () => {
+    const own = { id: "PS-1", ...section, text: "text.md#ps-1" }
+    const parsed = OutlineSchema.parse({ ...base, sections: [{ ...own, blocks: [{ product: "assoc:P-001", as: "chart", chart: "rate" }] }] })
+    expect(parsed.sections[0]!.blocks).toEqual([{ product: "assoc:P-001", as: "chart", chart: "rate" }])
+    expect(OutlineSchema.parse({ ...base, sections: [own] }).sections[0]!.blocks).toEqual([])
+    expect(OutlineSchema.safeParse({ ...base, sections: [{ ...own, blocks: [{ product: "assoc:P-001", as: "figure" }] }] }).success).toBe(false)
+    expect(OutlineSchema.safeParse({ ...base, sections: [{ ...own, blocks: [{ as: "chart", chart: "rate" }] }] }).success).toBe(false)
+    expect(OutlineSchema.safeParse({ ...base, sections: [{ ...own, blocks: [{ product: "assoc:R-1", as: "table" }] }] }).success).toBe(false)
+    const taken = { id: "PS-1", ...section, from: "assoc:R-1", blocks: [{ product: "assoc:P-001", as: "table" }] }
+    const refused = OutlineSchema.safeParse({ ...base, sections: [taken] })
+    expect(refused.success).toBe(false)
+    expect(refused.error?.issues.map((i) => i.message).join("\n")).toMatch(/blocks needs the paper's own text/)
+    expect(OutlineSchema.safeParse({ ...base, sections: [{ ...taken, status: "retired" }] }).success).toBe(true)
+  })
+
   it("accepts a retired section without content and rejects bad IDs", () => {
     expect(OutlineSchema.safeParse({ ...base, sections: [{ id: "PS-1", ...section, status: "retired" }] }).success).toBe(true)
     expect(OutlineSchema.safeParse({ ...base, sections: [{ id: "R-1", ...section, from: "assoc:R-1" }] }).success).toBe(false)

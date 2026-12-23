@@ -5,6 +5,7 @@ import { describe, expect, it } from "vite-plus/test"
 import { parse, stringify } from "yaml"
 
 import { sha256 } from "../src/hash.ts"
+import { extractAnchor } from "../src/text.ts"
 import { EXIT } from "../src/exit-codes.ts"
 import { exec, FIXTURES_DIR, type Issue } from "./helpers.ts"
 
@@ -361,6 +362,82 @@ describe("export", () => {
     const index = JSON.parse(b.pf("export", b.paper).out)
     expect(index.sections[0].content).toEqual({ type: "own", file: "text.md", anchor: "ps-1" })
     expect(index.sections[0].products[0].ref).toBe("s:P-001")
+  })
+})
+
+describe("blocks in a section with its own text", () => {
+  /** Puts blocks after the text of PS-1 of an own-text paper. */
+  const place = (b: Built, blocks: string) => b.edit("outline.yaml", (t) => t.replace("    uses:", `    blocks:\n${blocks}    uses:`))
+
+  it("resolves each product, checks a named chart against the product, and counts the products as used", () => {
+    const b = build({ section: "own" })
+    place(b, "      - {product: s:P-001, as: table}\n")
+    expect(b.issues()).toEqual([])
+    const c = build({ section: "own" })
+    place(c, "      - {product: s:P-009, as: chart}\n      - {product: s:P-001, as: chart, chart: nope}\n")
+    const issues = c.issues()
+    expect(issues.find((i) => i.code === "E-REF")!.message).toMatch(/P-009 does not exist/)
+    expect(issues.filter((i) => i.code === "E-CHART").map((i) => [i.id, i.message])).toEqual([["PS-1", "s:P-001 declares no chart nope"]])
+  })
+
+  it("warns about a placed product that is not sound, even when the text does not cite it", () => {
+    const b = build({ section: "own", fixture: "w-stale-rule-changed" })
+    b.edit("outline.yaml", (t) => t.replace(/ {4}uses:\n {6}- s:P-001\n/, ""))
+    writeFileSync(join(b.paper, "text.md"), "## ps-1\n\nPlain words.\n")
+    expect(b.codes()).not.toContain("W-PRODUCT-NOT-OK")
+    b.edit("outline.yaml", (t) => t.replace("    text:", "    blocks:\n      - {product: s:P-001, as: table}\n    text:"))
+    expect(b.issues().some((i) => i.code === "W-PRODUCT-NOT-OK" && i.id === "s:P-001")).toBe(true)
+  })
+
+  it("keeps the hash of a section without blocks, and sees a block added, reordered or removed as a change", () => {
+    const b = build({ section: "own" })
+    b.pf("snapshot", b.paper)
+    const v1 = parse(readFileSync(join(b.paper, "snapshots/v1.yaml"), "utf8")) as { sections: { id: string; sha256: string }[] }
+    // The hash of the text alone, as before blocks existed: old snapshots stay valid.
+    expect(v1.sections.find((x) => x.id === "PS-1")!.sha256).toBe(sha256(extractAnchor(readFileSync(join(b.paper, "text.md"), "utf8"), "ps-1")!))
+    const changed = () => b.pf("export", b.paper).err
+    place(b, "      - {product: s:P-001, as: chart}\n      - {product: s:P-001, as: table}\n")
+    expect(changed()).toMatch(/changed since v1 \(PS-1\)/)
+    b.pf("snapshot", b.paper)
+    expect(b.pf("export", b.paper).exit).toBe(EXIT.OK)
+    b.edit("outline.yaml", (t) => t.replace("as: chart}\n      - {product: s:P-001, as: table}", "as: table}\n      - {product: s:P-001, as: chart}"))
+    expect(changed()).toMatch(/changed since v2 \(PS-1\)/)
+    b.pf("snapshot", b.paper)
+    b.edit("outline.yaml", (t) => t.replace(/ {4}blocks:\n(?: {6}- .*\n)+/, ""))
+    expect(changed()).toMatch(/changed since v3 \(PS-1\)/)
+  })
+
+  it("lists the blocks of an own text in the export index, in order, and leaves the key out without blocks", () => {
+    const b = build({ section: "own" })
+    b.pf("new", "section", b.paper, "--title", "Plain", "--kind", "discussion")
+    b.edit("text.md", (t) => `${t}Nothing to show.\n`)
+    place(b, "      - {product: s:P-001, as: chart}\n      - {product: s:P-001, as: table}\n")
+    b.pf("snapshot", b.paper)
+    const index = JSON.parse(b.pf("export", b.paper).out)
+    expect(index.sections[0].content).toEqual({
+      type: "own",
+      file: "text.md",
+      anchor: "ps-1",
+      blocks: [
+        { product: "s:P-001", as: "chart" },
+        { product: "s:P-001", as: "table" },
+      ],
+    })
+    expect(index.sections[0].products.map((p: { ref: string }) => p.ref)).toEqual(["s:P-001"])
+    expect(index.sections[1].content).toEqual({ type: "own", file: "text.md", anchor: "ps-2" })
+  })
+
+  it("a section that replaces a report section keeps that section's product blocks, with the alias added", () => {
+    const b = build()
+    b.editStudy("presentation/report.yaml", (t) => t.replace("      - {product: P-001, as: table}", "      - {product: P-001, as: table}\n      - {product: P-001}"))
+    expect(b.pf("new", "section", b.paper, "--title", "Reworded", "--kind", "results", "--overrides", "s:R-1").exit).toBe(EXIT.OK)
+    const outline = parse(readFileSync(join(b.paper, "outline.yaml"), "utf8")) as { sections: { blocks?: unknown }[] }
+    expect(outline.sections.at(-1)!.blocks).toEqual([
+      { product: "s:P-001", as: "table" },
+      { product: "s:P-001", as: "table" },
+    ])
+    b.edit("text.md", (t) => `${t}In other words.\n`)
+    expect(b.issues().filter((i) => i.severity === "error")).toEqual([])
   })
 })
 

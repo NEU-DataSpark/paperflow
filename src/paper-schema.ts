@@ -79,6 +79,19 @@ export const MaterialsSchema = z.looseObject({
   items: z.array(z.looseObject({ ref: anyRef, role: z.enum(MATERIAL_ROLES), note: z.string().optional() })).default([]),
 })
 
+export const productRef = qualified(["product"])
+
+/** How a block shows its product. A paper keeps to the values a viewer or typesetter draws, so a typo does not quietly turn a figure into a table. */
+export const BLOCK_KINDS = ["chart", "table", "image"] as const
+
+/** One product placed in a paper section with its own text: `{product: assoc:P-001, as: chart, chart: rate}`. */
+const PaperBlock = z.looseObject({
+  product: productRef,
+  as: z.enum(BLOCK_KINDS),
+  /** One of the charts the product declares; checked by the paper validation (E-CHART). */
+  chart: z.string().min(1).optional(),
+})
+
 export const SECTION_KINDS = ["abstract", "introduction", "related_work", "methods", "results", "discussion", "limitations", "conclusion", "appendix", "other"] as const
 
 const OutlineSection = z
@@ -102,11 +115,14 @@ const OutlineSection = z
     /** The own text replaces a study's report section. Never blocked: it is recorded, with the hash of that section at the time. */
     overrides: reportSectionRef.optional(),
     overrides_sha256: sha.optional(),
+    /** Products of a study shown after the own text, in this order: the same vocabulary as the blocks of a report section, with the product as alias:ID. */
+    blocks: z.array(PaperBlock).default([]),
   })
   .superRefine((s, ctx) => {
     const fail = (message: string, path: string) => ctx.addIssue({ code: "custom", message, path: [path] })
     if (s.status === "retired") return
     if ((s.from === undefined) === (s.text === undefined)) fail("a section has exactly one source of content: from (a report section) or text (its own)", s.from ? "from" : "text")
+    if (s.from !== undefined && s.blocks.length > 0) fail("blocks needs the paper's own text; a section that takes a report section shows that section's blocks", "blocks")
     if (s.overrides && !s.text) fail("overrides needs the paper's own text", "overrides")
     if (s.overrides && !s.overrides_sha256) fail("overrides needs overrides_sha256, the hash of the replaced section", "overrides_sha256")
     if (s.overrides_sha256 && !s.overrides) fail("overrides_sha256 without overrides", "overrides_sha256")
@@ -161,5 +177,6 @@ export type Scope = z.infer<typeof ScopeSchema>
 export type Materials = z.infer<typeof MaterialsSchema>
 export type Outline = z.infer<typeof OutlineSchema>
 export type OutlineSectionRecord = z.infer<typeof OutlineSection>
+export type PaperBlockRecord = z.infer<typeof PaperBlock>
 export type Review = z.infer<typeof ReviewSchema>
 export type Snapshot = z.infer<typeof SnapshotSchema>

@@ -183,21 +183,25 @@ export function ownText(paper: PaperRoot, section: OutlineSectionRecord): string
   return paper.text === undefined ? undefined : extractAnchor(paper.text, anchor)
 }
 
-/** The hash of what a paper section says: its own text, or the report section it takes. */
+/**
+ * The hash of what a paper section says: its own text, or the report section it takes.
+ * The blocks after an own text count too; a section without blocks hashes its text alone, so the snapshots taken before blocks existed stay valid.
+ */
 export function paperSectionHash(paper: PaperRoot, section: OutlineSectionRecord): string | undefined {
   if (section.from !== undefined) {
     const resolved = resolveRef(paper, section.from)
     return isResolved(resolved) ? recordHash(resolved) : undefined
   }
   const body = ownText(paper, section)
-  return body === undefined ? undefined : sha256(body)
+  if (body === undefined) return undefined
+  return section.blocks.length === 0 ? sha256(body) : sha256(`${body}\n${canonicalJson(section.blocks)}`)
 }
 
 export const activeSections = (paper: PaperRoot): OutlineSectionRecord[] => (paper.outline?.data.sections ?? []).filter((s) => s.status !== "retired")
 
-/** Every reference to a study object in a paper section: declared ones and those written in its own text. */
+/** Every reference to a study object in a paper section: declared ones, the products of its blocks and those written in its own text. */
 export function sectionRefs(paper: PaperRoot, section: OutlineSectionRecord): string[] {
-  const refs = [...section.answers, ...section.uses, ...(section.from ? [section.from] : []), ...(section.overrides ? [section.overrides] : [])]
+  const refs = [...section.answers, ...section.uses, ...(section.from ? [section.from] : []), ...(section.overrides ? [section.overrides] : []), ...section.blocks.map((b) => b.product)]
   const body = ownText(paper, section) ?? ""
   for (const m of body.matchAll(/\{\{cell:([^#}\s]+)#/g)) refs.push(m[1]!)
   for (const m of body.matchAll(/\{\{cite:([^}\s]+)\}\}/g)) refs.push(m[1]!)
