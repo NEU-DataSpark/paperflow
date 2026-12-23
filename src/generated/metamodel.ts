@@ -54,6 +54,7 @@ export const METAMODEL: { source: KindSpec<"sources">; hypothesis: KindSpec<"hyp
       { rel: "rule-test", target: "product", versioned: false, paths: [["data", "decision_rule", "tests[]", "product"]], read: (o) => (o.data?.decision_rule?.tests ?? []).flatMap((x0) => [x0.product]) },
       { rel: "rule-question", target: "question", versioned: false, paths: [["data", "decision_rule", "tests[]", "question"], ["data", "decision_rule", "questions[]"]], read: (o) => [...(o.data?.decision_rule?.tests ?? []).flatMap((x0) => [x0.question]), ...(o.data?.decision_rule?.questions ?? [])] },
       { rel: "report_slot", target: "section", versioned: false, paths: [["data", "report_slot"]], read: (o) => [o.data?.report_slot] },
+      { rel: "evidence", target: "product", versioned: false, paths: [["data", "verdict", "evidence[]"]], read: (o) => (o.data?.verdict?.evidence ?? []) },
     ],
   },
   question: {

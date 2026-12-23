@@ -52,12 +52,13 @@ describe("refs and used-by", () => {
     const { body } = json(["refs", "H-001", minimal])
     expect(body.refs).toContainEqual(expect.objectContaining({ id: "P-001", kind: "product", rel: "expects" }))
     expect(body.refs).toContainEqual(expect.objectContaining({ id: "Q-001", kind: "question", rel: "rule-question" }))
+    expect(body.refs).toContainEqual(expect.objectContaining({ id: "P-001", kind: "product", rel: "evidence" }))
   })
 
   it("lists what refers to an object", () => {
     const { body } = json(["used-by", "P-001", minimal])
-    // expects and rule-test from the hypothesis, uses from the report section
-    expect(ids(body.usedBy).sort()).toEqual(["H-001", "H-001", "R-1"])
+    // expects, rule-test and the verdict's evidence from the hypothesis, uses from the report section
+    expect(ids(body.usedBy).sort()).toEqual(["H-001", "H-001", "H-001", "R-1"])
   })
 
   it("finds rules by name", () => {

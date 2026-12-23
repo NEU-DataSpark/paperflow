@@ -26,6 +26,7 @@ kind hypothesis {
   link rule-test to product: data.decision_rule.tests[].product
   link rule-question to question: data.decision_rule.tests[].question, data.decision_rule.questions[]
   link report_slot to section: data.report_slot
+  link evidence to product: data.verdict.evidence[]
 }
 
 kind question {

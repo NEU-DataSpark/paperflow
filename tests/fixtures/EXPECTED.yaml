@@ -33,8 +33,8 @@ e-rule-frozen-changed:
   errors: [E-RULE-FROZEN]
   note: "a test value changed but frozen_sha256 and version were not updated"
 e-verdict-invalid:
-  errors: [E-VERDICT]
-  note: "status `proven` is not in the vocabulary and evidence P-099 does not exist"
+  errors: [E-VERDICT, E-REF]
+  note: "status `proven` is not in the vocabulary (E-VERDICT); evidence P-099 does not exist (E-REF, since `verdict.evidence` is a link to products)"
 inconclusive-partial-product:
   errors: []
   note: "the verdict is `inconclusive` and cites a partial product, which is allowed and does not warn"

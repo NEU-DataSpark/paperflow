@@ -480,10 +480,7 @@ function checkVerdict(study: Study, log: IssueLog, h: Loaded<Hypothesis>, staleI
   const products = new Map(study.products.map((p) => [p.id, p]))
   for (const id of verdict.evidence) {
     const product = products.get(id)
-    if (!product) {
-      bad(`evidence ${id} is not a product of this study`)
-      continue
-    }
+    if (!product) continue // a missing or non-product ID is reported as E-REF or E-REF-KIND
     if (RELIES_ON_PRODUCTS.has(verdict.status) && product.envelope && (product.envelope.data.status !== "ok" || staleIds.has(id))) {
       log.add("W-EVIDENCE-PARTIAL", h.id, h.file, `a ${verdict.status} verdict cites ${id}, which is ${product.envelope.data.status !== "ok" ? product.envelope.data.status : "stale"}`)
     }

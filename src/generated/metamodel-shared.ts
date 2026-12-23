@@ -39,6 +39,7 @@ export const SHARED_METAMODEL: Record<Kind, SharedKind> = {
       { rel: "rule-test", target: "product", versioned: false, paths: [["data", "decision_rule", "tests[]", "product"]], versions: [null] },
       { rel: "rule-question", target: "question", versioned: false, paths: [["data", "decision_rule", "tests[]", "question"], ["data", "decision_rule", "questions[]"]], versions: [null, null] },
       { rel: "report_slot", target: "section", versioned: false, paths: [["data", "report_slot"]], versions: [null] },
+      { rel: "evidence", target: "product", versioned: false, paths: [["data", "verdict", "evidence[]"]], versions: [null] },
     ],
   },
   question: {
