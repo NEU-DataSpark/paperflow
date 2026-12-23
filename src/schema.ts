@@ -1,16 +1,18 @@
 import { z } from "zod"
 
+import { PREFIX } from "./generated/metamodel.ts"
+
 // Metadata schema of every object kind. Unknown fields are kept and ignored.
 // A file that does not match is reported as E-SCHEMA. Rules that need more than the shape (links, hashes, vocabularies of records) live in validate.ts.
 
 export const SUPPORTED_MAJOR = "1"
 
 const idOf = (prefix: string) => z.string().regex(new RegExp(`^${prefix}-\\d{3,}$`), `must look like ${prefix}-001`)
-export const sourceId = idOf("S")
-export const hypothesisId = idOf("H")
-export const questionId = idOf("Q")
-export const datasetId = idOf("D")
-export const productId = idOf("P")
+export const sourceId = idOf(PREFIX.source)
+export const hypothesisId = idOf(PREFIX.hypothesis)
+export const questionId = idOf(PREFIX.question)
+export const datasetId = idOf(PREFIX.dataset)
+export const productId = idOf(PREFIX.product)
 export const sectionId = z.string().regex(/^R-\d+(\.\d+)*$/, "must look like R-1 or R-3.2")
 
 const version = z.string().regex(/^\d+\.\d+$/, 'must look like "1.0"')

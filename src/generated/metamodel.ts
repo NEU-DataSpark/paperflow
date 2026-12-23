@@ -33,6 +33,8 @@ export interface KindSpec<C extends Collection> {
   /** The file that declares the object's references, relative to the study root. */
   file: (object: ObjectOf<C>) => string
   retired: (object: ObjectOf<C>) => boolean
+  /** The field that marks the object retired, in the file that declares the object. */
+  retiredField: string
   links: readonly LinkSpec<ObjectOf<C>>[]
 }
 
@@ -41,12 +43,14 @@ export const METAMODEL: { source: KindSpec<"sources">; hypothesis: KindSpec<"hyp
     collection: "sources",
     file: (o) => o.file,
     retired: (o) => o.data?.status === "retired",
+    retiredField: "status",
     links: [],
   },
   hypothesis: {
     collection: "hypotheses",
     file: (o) => o.file,
     retired: (o) => o.data?.lifecycle === "retired",
+    retiredField: "lifecycle",
     links: [
       { rel: "basis", target: "source", versioned: false, paths: [["data", "basis[]", "source"]], read: (o) => (o.data?.basis ?? []).flatMap((x0) => [x0.source]) },
       { rel: "expects", target: "product", versioned: false, paths: [["data", "expects[]"]], read: (o) => (o.data?.expects ?? []) },
@@ -59,6 +63,7 @@ export const METAMODEL: { source: KindSpec<"sources">; hypothesis: KindSpec<"hyp
     collection: "questions",
     file: (o) => o.file,
     retired: (o) => o.data?.status === "retired",
+    retiredField: "status",
     links: [
       { rel: "question-of", target: "hypothesis", versioned: false, paths: [["data", "hypothesis"]], read: (o) => [o.data?.hypothesis] },
       { rel: "data_needs", target: "dataset", versioned: false, paths: [["data", "data_needs[]"]], read: (o) => (o.data?.data_needs ?? []) },
@@ -68,6 +73,7 @@ export const METAMODEL: { source: KindSpec<"sources">; hypothesis: KindSpec<"hyp
     collection: "datasets",
     file: (o) => o.file,
     retired: (o) => o.data?.status === "retired",
+    retiredField: "status",
     links: [
       { rel: "derived_from", target: "dataset", versioned: false, paths: [["data", "derived_from[]"]], read: (o) => (o.data?.derived_from ?? []) },
       { rel: "cites", target: "source", versioned: false, paths: [["data", "method", "cites[]", "source"]], read: (o) => (o.data?.method?.cites ?? []).flatMap((x0) => [x0.source]) },
@@ -78,6 +84,7 @@ export const METAMODEL: { source: KindSpec<"sources">; hypothesis: KindSpec<"hyp
     collection: "rules",
     file: (o) => o.file,
     retired: (o) => o.data?.status === "retired",
+    retiredField: "status",
     links: [
       { rel: "cites", target: "source", versioned: false, paths: [["data", "cites[]", "source"]], read: (o) => (o.data?.cites ?? []).flatMap((x0) => [x0.source]) },
     ],
@@ -86,6 +93,7 @@ export const METAMODEL: { source: KindSpec<"sources">; hypothesis: KindSpec<"hyp
     collection: "products",
     file: (o) => o.envelope?.file ?? "products/products.yaml",
     retired: (o) => o.declared?.status === "retired",
+    retiredField: "status",
     links: [
       { rel: "tests", target: "hypothesis", versioned: false, paths: [["declared", "tests[]"], ["envelope", "data", "tests[]"]], read: (o) => [...(o.declared?.tests ?? []), ...(o.envelope?.data?.tests ?? [])] },
       { rel: "answers", target: "question", versioned: false, paths: [["declared", "answers[]"], ["envelope", "data", "answers[]"]], read: (o) => [...(o.declared?.answers ?? []), ...(o.envelope?.data?.answers ?? [])] },
@@ -97,6 +105,7 @@ export const METAMODEL: { source: KindSpec<"sources">; hypothesis: KindSpec<"hyp
     collection: "sections",
     file: (o) => o.file,
     retired: (o) => o.section?.status === "retired",
+    retiredField: "status",
     links: [
       { rel: "answers", target: "hypothesis", versioned: false, paths: [["section", "answers[]"]], read: (o) => (o.section?.answers ?? []) },
       { rel: "uses", target: "product", versioned: false, paths: [["section", "uses[]"], ["section", "blocks[]", "product"]], read: (o) => [...(o.section?.uses ?? []), ...(o.section?.blocks ?? []).flatMap((x0) => [x0.product])] },

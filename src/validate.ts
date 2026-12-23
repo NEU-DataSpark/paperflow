@@ -3,6 +3,7 @@ import { join, posix } from "node:path"
 
 import { readTable, type CsvTable } from "./csv.ts"
 import { collectEdges, splitRuleRef, type Edge } from "./edges.ts"
+import { isRetired, linkTargets } from "./metamodel.ts"
 import { dirSha256, frozenRuleHash, ruleContentHash, sha256 } from "./hash.ts"
 import type { Issue, IssueLog } from "./issues.ts"
 import { CHART_INTENTS, CHART_TYPES, PRODUCT_KINDS, type Hypothesis, type Product } from "./schema.ts"
@@ -166,7 +167,7 @@ function checkSources(study: Study, log: IssueLog, edges: readonly Edge[]): void
       log.add("W-UNVERIFIED", source.id, source.file, "the source is used as evidence but is not verified")
     }
 
-    if (s.status !== "retired" && !used.has(source.id)) log.add("W-ORPHAN-S", source.id, source.file, "no object uses this source")
+    if (!isRetired("source", source) && !used.has(source.id)) log.add("W-ORPHAN-S", source.id, source.file, "no object uses this source")
   }
 
   for (const hypothesis of study.hypotheses) {
@@ -199,7 +200,7 @@ function checkDatasets(study: Study, log: IssueLog): void {
     }
     // A dataset is used when a question needs it or another dataset is derived from it.
     const used = study.questions.some((q) => q.data.data_needs.includes(dataset.id)) || study.datasets.some((d) => d.data.derived_from.includes(dataset.id))
-    if (dataset.data.status !== "retired" && !used) log.add("W-ORPHAN-D", dataset.id, dataset.file, "no question needs this dataset and no dataset is derived from it")
+    if (!isRetired("dataset", dataset) && !used) log.add("W-ORPHAN-D", dataset.id, dataset.file, "no question needs this dataset and no dataset is derived from it")
     if (derivesFromItself(study, dataset.id)) log.add("E-DERIVE-CYCLE", dataset.id, dataset.file, "the dataset is derived from itself, directly or through other datasets")
   }
 }
@@ -219,13 +220,13 @@ function derivesFromItself(study: Study, id: string): boolean {
 }
 
 /** The questions a product answers, from its declared lineage and its envelope. */
-const answeredBy = (product: ProductObject): string[] => [...new Set([...(product.declared?.answers ?? []), ...(product.envelope?.data.answers ?? [])])]
+const answeredBy = (product: ProductObject): string[] => linkTargets("product", "answers", product)
 
 /** Questions are what a hypothesis is split into, so each hypothesis needs some, and each question needs its own data and a product that answers it. */
 function checkQuestions(study: Study, log: IssueLog): void {
-  const active = study.questions.filter((q) => q.data.status !== "retired")
+  const active = study.questions.filter((q) => !isRetired("question", q))
   for (const h of study.hypotheses) {
-    if (h.data.lifecycle === "retired") continue
+    if (isRetired("hypothesis", h)) continue
     if (!active.some((q) => q.data.hypothesis === h.id)) log.add("W-NO-QUESTION", h.id, h.file, "the hypothesis is not split into any question")
   }
   for (const q of active) {
@@ -247,7 +248,7 @@ function checkProducts(study: Study, log: IssueLog, edges: readonly Edge[]): Sta
     if (product.declared && product.declared.kind !== p.kind) log.add("E-SCHEMA", product.id, envelope.file, `kind is ${p.kind} here but ${product.declared.kind} in products/products.yaml`)
     if (p.limits.length === 0 && presented.has(product.id)) log.add("E-LIMITS", product.id, envelope.file, "the product has no `limits` but a report section uses it")
     if (p.status !== "ok" && p.status_note.trim() === "") log.add("E-STATUS-NOTE", product.id, envelope.file, `status is ${p.status} but \`status_note\` is empty`)
-    if (p.tests.length === 0 && p.purpose !== "context" && product.declared?.status !== "retired")
+    if (p.tests.length === 0 && p.purpose !== "context" && !isRetired("product", product))
       log.add("W-ORPHAN-P", product.id, envelope.file, "the product tests no hypothesis and is not `purpose: context`")
 
     checkOutputs(study, log, envelope)
@@ -416,7 +417,7 @@ function checkHypotheses(study: Study, log: IssueLog, stale: readonly StaleProdu
       }
     }
 
-    if (d.lifecycle !== "retired") {
+    if (!isRetired("hypothesis", h)) {
       const built = d.expects.some((id) => study.products.find((p) => p.id === id)?.envelope !== undefined)
       if (!built) log.add("W-ORPHAN-H", h.id, h.file, d.expects.length === 0 ? "the hypothesis expects no product" : "none of the expected products has been built")
     }
@@ -439,7 +440,7 @@ function checkRuleTests(study: Study, log: IssueLog, h: Loaded<Hypothesis>): voi
     if (owner !== undefined && owner !== h.id) log.add("E-RULE-TEST", h.id, h.file, `\`decision_rule.questions\` lists ${id}, which belongs to ${owner}`)
   }
   for (const q of study.questions) {
-    if (q.data.hypothesis === h.id && q.data.status !== "retired" && !listed.has(q.id))
+    if (q.data.hypothesis === h.id && !isRetired("question", q) && !listed.has(q.id))
       log.add("E-RULE-TEST", h.id, h.file, `\`decision_rule.questions\` does not list ${q.id}, a question of ${h.id}: add it, bump \`version\` and freeze the rule again`)
   }
   for (const test of rule.tests) {
@@ -502,7 +503,7 @@ function checkReport(study: Study, log: IssueLog): void {
 
   for (const entry of study.sections) {
     const section = entry.section
-    if (section.status !== "retired" && section.answers.length === 0 && section.uses.length === 0 && !section.blocks.some((b) => b.product !== undefined))
+    if (!isRetired("section", entry) && linkTargets("section", "answers", entry).length === 0 && linkTargets("section", "uses", entry).length === 0)
       log.add("W-UNUSED-SECTION", entry.id, entry.file, "the section answers no hypothesis and uses no product")
 
     for (const block of section.blocks) {

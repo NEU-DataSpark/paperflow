@@ -139,6 +139,8 @@ export function emit(kinds: readonly KindNode[]): string {
   out.push("  /** The file that declares the object's references, relative to the study root. */")
   out.push("  file: (object: ObjectOf<C>) => string")
   out.push("  retired: (object: ObjectOf<C>) => boolean")
+  out.push("  /** The field that marks the object retired, in the file that declares the object. */")
+  out.push("  retiredField: string")
   out.push("  links: readonly LinkSpec<ObjectOf<C>>[]")
   out.push("}")
   out.push("")
@@ -149,6 +151,7 @@ export function emit(kinds: readonly KindNode[]): string {
     out.push(`    collection: ${quote(kind.collection)},`)
     out.push(`    file: ${file},`)
     out.push(`    retired: (o) => ${access("o", kind.retired.segments)} === ${quote(kind.retiredValue)},`)
+    out.push(`    retiredField: ${quote(kind.retired.segments.at(-1)?.name ?? "")},`)
     if (kind.links.length === 0) out.push("    links: [],")
     else {
       out.push("    links: [")

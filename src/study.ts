@@ -3,8 +3,10 @@ import { join, posix, resolve } from "node:path"
 import { parse as parseYaml } from "yaml"
 import type { ZodType } from "zod"
 
+import type { Kind } from "./generated/metamodel.ts"
 import { IssueLog } from "./issues.ts"
 import { sha256 } from "./hash.ts"
+import { forEachObject } from "./metamodel.ts"
 import {
   DatasetSchema,
   HypothesisSchema,
@@ -36,8 +38,6 @@ import {
 /** Where the team file is looked for when `STUDY.yaml` does not name one. */
 export const DEFAULT_TEAM_FILE = "TEAM.yaml"
 export const PLAN_FILE = "PLAN.yaml"
-
-import type { Kind } from "./generated/metamodel.ts"
 
 export type { Kind }
 
@@ -271,12 +271,6 @@ function loadProducts(study: Study, claim: (id: string, file: string) => boolean
 /** Every ID in the study (and every rule name) with its kind and file. */
 export function registeredObjects(study: Study): Map<string, Registered> {
   const map = new Map<string, Registered>()
-  for (const s of study.sources) map.set(s.id, { kind: "source", id: s.id, file: s.file })
-  for (const h of study.hypotheses) map.set(h.id, { kind: "hypothesis", id: h.id, file: h.file })
-  for (const q of study.questions) map.set(q.id, { kind: "question", id: q.id, file: q.file })
-  for (const d of study.datasets) map.set(d.id, { kind: "dataset", id: d.id, file: d.file })
-  for (const r of study.rules) map.set(r.id, { kind: "rule", id: r.id, file: r.file })
-  for (const p of study.products) map.set(p.id, { kind: "product", id: p.id, file: p.envelope?.file ?? "products/products.yaml" })
-  for (const s of study.sections) map.set(s.id, { kind: "section", id: s.id, file: s.file })
+  forEachObject(study, (kind, object, file) => map.set(object.id, { kind, id: object.id, file }))
   return map
 }

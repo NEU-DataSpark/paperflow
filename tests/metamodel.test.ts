@@ -2,9 +2,9 @@ import { readFileSync } from "node:fs"
 import { describe, expect, it } from "vite-plus/test"
 
 import { generate, OUTPUT_FILE, parseMetamodel } from "../scripts/metamodel.ts"
-import { declaredReferences, retiredIds, withoutRetired } from "../src/metamodel.ts"
+import { declaredReferences, isRetired, linkTargets, retiredField, retiredIds, withoutRetired } from "../src/metamodel.ts"
 import { IssueLog } from "../src/issues.ts"
-import type { Study } from "../src/study.ts"
+import { registeredObjects, type Study } from "../src/study.ts"
 
 /** A study in memory. Only the fields the metamodel reads are filled in. */
 function study(parts: Partial<Record<"sources" | "hypotheses" | "questions" | "datasets" | "rules" | "products" | "sections", unknown[]>>): Study {
@@ -59,6 +59,36 @@ describe("declared references", () => {
       { from: "P-001", to: "D-001", rel: "inputs", expects: "dataset", file: "products/products.yaml" },
       { from: "P-001", to: "r", rel: "rules", expects: "rule", file: "products/products.yaml" },
       { from: "R-1", to: "P-001", rel: "uses", expects: "product", file: "presentation/report.yaml" },
+    ])
+  })
+})
+
+describe("helpers for the commands and the checks", () => {
+  const product = {
+    id: "P-001",
+    declared: { id: "P-001", status: "retired", inputs: [], rules: ["r@1"], answers: ["Q-001"], tests: [] },
+    envelope: loaded("P-001", "products/P-001/product.json", { answers: ["Q-001", "Q-002"], rules: [{ name: "r" }] }),
+  }
+
+  it("tells whether an object is retired by the field its kind uses", () => {
+    expect(isRetired("product", product as never)).toBe(true)
+    expect(isRetired("hypothesis", loaded("H-001", "h.yaml", { lifecycle: "retired", status: "active" }) as never)).toBe(true)
+    expect(isRetired("hypothesis", loaded("H-001", "h.yaml", { status: "retired" }) as never)).toBe(false)
+    expect(retiredField("hypothesis")).toBe("lifecycle")
+    expect(retiredField("section")).toBe("status")
+  })
+
+  it("reads the distinct targets of one reference from every path", () => {
+    expect(linkTargets("product", "answers", product as never)).toEqual(["Q-001", "Q-002"])
+    expect(linkTargets("product", "rules", product as never)).toEqual(["r"])
+    expect(() => linkTargets("product", "basis", product as never)).toThrow(/no 'basis' reference for product/)
+  })
+
+  it("registers every object with its kind and the file that declares it", () => {
+    const registered = registeredObjects(study({ products: [product], rules: [loaded("r", "rules/r.yaml", {})] }))
+    expect([...registered.values()]).toEqual([
+      { kind: "rule", id: "r", file: "rules/r.yaml" },
+      { kind: "product", id: "P-001", file: "products/P-001/product.json" },
     ])
   })
 })

@@ -1,9 +1,12 @@
-import { KINDS, METAMODEL, type Collection, type Kind, type LinkSpec } from "./generated/metamodel.ts"
+import { KINDS, METAMODEL, type Collection, type Kind, type LinkSpec, type ObjectOf } from "./generated/metamodel.ts"
 import type { Study } from "./study.ts"
 
 // Works on any kind through the table generated from metamodel/study.pfm, so adding a reference or a kind is a change to the metamodel, not to this file.
 
-export { KINDS, PREFIX, type Kind } from "./generated/metamodel.ts"
+export { KINDS, METAMODEL, PREFIX, type Kind } from "./generated/metamodel.ts"
+
+/** The object type of a kind: `ObjectFor<"product">` is a `ProductObject`. */
+export type ObjectFor<K extends Kind> = ObjectOf<(typeof METAMODEL)[K]["collection"]>
 
 /** `name@3` gives `{name, version}`; a plain name gives no version. */
 export function splitRuleRef(ref: string): { name: string; version?: number } {
@@ -27,6 +30,7 @@ interface ErasedSpec {
   collection: Collection
   file: (object: unknown) => string
   retired: (object: unknown) => boolean
+  retiredField: string
   links: readonly LinkSpec<unknown>[]
 }
 
@@ -34,6 +38,26 @@ interface ErasedSpec {
 const SPECS = KINDS.map((kind) => ({ kind, spec: METAMODEL[kind] as unknown as ErasedSpec }))
 
 const objectsOf = (study: Study, spec: ErasedSpec) => study[spec.collection] as readonly { id: string }[]
+
+/** Calls `visit` for every object of the study, kind by kind in metamodel order, with the file that declares its references. */
+export function forEachObject(study: Study, visit: (kind: Kind, object: { id: string }, file: string) => void): void {
+  for (const { kind, spec } of SPECS) for (const object of objectsOf(study, spec)) visit(kind, object, spec.file(object))
+}
+
+/** Whether an object of the given kind is marked retired. */
+export function isRetired<K extends Kind>(kind: K, object: ObjectFor<K>): boolean {
+  return (METAMODEL[kind] as unknown as ErasedSpec).retired(object)
+}
+
+/** The field that marks an object of the kind retired (`lifecycle` for hypotheses, `status` for the others). */
+export const retiredField = (kind: Kind): string => METAMODEL[kind].retiredField
+
+/** The distinct values of one reference of an object, read from every path the metamodel gives for it. Throws for a relation the kind does not declare. */
+export function linkTargets<K extends Kind>(kind: K, rel: string, object: ObjectFor<K>): string[] {
+  const link = (METAMODEL[kind] as unknown as ErasedSpec).links.find((l) => l.rel === rel)
+  if (!link) throw new Error(`the metamodel declares no '${rel}' reference for ${kind}`)
+  return [...new Set(link.read(object).flatMap((value) => (value === undefined ? [] : [targetOf(link, value)])))]
+}
 
 /** The name a reference value points to: the value itself, or the part before `@` for versioned references. */
 const targetOf = (link: LinkSpec<unknown>, value: string) => (link.versioned ? splitRuleRef(value).name : value)

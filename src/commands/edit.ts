@@ -6,6 +6,7 @@ import { EXIT, type ExitCode } from "../exit-codes.ts"
 import { addToList, editYaml, insertAfter, listAt, locate, removeFromList, type Location, type Path } from "../edit.ts"
 import { frozenRuleHash, sha256 } from "../hash.ts"
 import { nextId } from "../ids.ts"
+import { retiredField } from "../metamodel.ts"
 import type { Io } from "../io.ts"
 import { BASIS_ROLES, memberId } from "../schema.ts"
 import { loadStudy, registeredObjects, type Study } from "../study.ts"
@@ -486,7 +487,7 @@ export function unlinkCommand(from: string, to: string, dir: string, options: Ed
 
 // ---------------------------------------------------------------- retire
 
-/** Marks an object retired. The ID stays in the study and is never reused. Objects without a status field get `status: retired`. */
+/** Marks an object retired, in the field the metamodel names for its kind. The ID stays in the study and is never reused. */
 export function retireCommand(id: string, dir: string, options: EditOptions, io: Io): ExitCode {
   const study = openStudy(dir, io)
   if (!study) return EXIT.FAILED
@@ -502,7 +503,7 @@ export function retireCommand(id: string, dir: string, options: EditOptions, io:
   const location = locate(study, readDoc(study), id)
   if (!location) return usage(io, `${id} cannot be edited (a product that has no entry in products/products.yaml?)`)
 
-  const field = location.kind === "hypothesis" ? "lifecycle" : "status"
+  const field = retiredField(location.kind)
   const changed = editYaml(study.root, location.file, (doc) => {
     const at = (key: string): Path => [...location.base, key]
     let touched = false
