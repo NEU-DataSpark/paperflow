@@ -27,7 +27,7 @@ Run `paperflow <command> [study-dir]`. If it is not on `PATH`, run `node <paperf
 | Who is in the team, who is assigned what | `paperflow team`, `paperflow schedule [--by <member>]` |
 | Assign a stage of a hypothesis to a member (writes `PLAN.yaml`) | `paperflow assign H-001 rule --to <member> [--start <day>] [--due <day>] [--started <day>]` |
 | Overview and graph | `paperflow readme --out-dir <dir>`, `paperflow graph --format svg\|mermaid\|gantt` |
-| Work on a paper (a separate root, `PAPER.yaml`) | `paperflow paper init\|validate\|status\|new\|snapshot\|export` (see [write-paper](write-paper/SKILL.md)) |
+| Work on a paper (a separate root, `PAPER.yaml`) | `paperflow paper init\|validate\|status\|new\|item\|snapshot\|export` (see [write-paper](write-paper/SKILL.md)) |
 | Read the study in a browser (Docker or Podman, throwaway container deleted on exit, image kept) | `paperflow viewer [study-dir]`; manage the image with `paperflow viewer update\|remove\|status` (see [read-status](read-status/SKILL.md#viewer)) |
 
 `new`, `link`, `unlink`, `retire` and `freeze` edit only the field they own and keep comments and layout. `manifest` and `seal` only read files and fill in hash fields: they produce no content, and no other tool is needed for hashes. Prefer them to hand-editing references. Edit the other fields (titles, statements, rules, definitions) by hand.

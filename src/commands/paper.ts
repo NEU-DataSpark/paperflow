@@ -4,9 +4,11 @@ import { isSeq, parseDocument, stringify } from "yaml"
 
 import { EXIT, type ExitCode } from "../exit-codes.ts"
 import type { Io } from "../io.ts"
-import { activeSections, isResolved, loadPaper, ownText, recordHash, resolveRef } from "../paper.ts"
+import { activeSections, isResolved, loadPaper, openRevision, ownText, recordHash, resolveRef } from "../paper.ts"
 import { ALIAS_PATTERN } from "../paper-ref.ts"
-import { DISPOSITIONS, REVIEWERS, SECTION_KINDS, reportSectionRef } from "../paper-schema.ts"
+import { DISPOSITIONS, ITEM_STATUSES, REVIEWERS, SECTION_KINDS, VISIBILITIES, paperSectionId, reportSectionRef } from "../paper-schema.ts"
+import { Comparison, coverage, currentState, downstream, settledIn } from "../paper-revision.ts"
+import { memberOf } from "../team.ts"
 import { buildIndex, takeSnapshot } from "../paper-export.ts"
 import { changedSections, hasErrors, validatePaper } from "../paper-validate.ts"
 import { formatIssue } from "./validate.ts"
@@ -102,6 +104,26 @@ export function paperStatusCommand(dir: string, o: PaperOptions, io: Io): ExitCo
   const ai = p.reviews.filter((r) => r.data.reviewer === "ai")
   const aiReviews = { total: ai.length, ...Object.fromEntries(DISPOSITIONS.map((d) => [d, ai.filter((r) => r.data.disposition === d).length])) } as Record<string, number>
   const latest = p.snapshots.at(-1)?.data.version ?? null
+  const open = openRevision(p)
+  const last = p.snapshots.at(-1)
+  const comparison = last ? new Comparison(p, last.data, currentState(p)) : undefined
+  const covered = coverage(p, open?.data.items ?? [])
+  const revision = open
+    ? {
+        version: open.data.version,
+        from: open.data.from,
+        items: open.data.items.map((i) => ({
+          id: i.id,
+          status: i.status,
+          visibility: i.visibility,
+          ...(i.owner ? { owner: i.owner } : {}),
+          comments: i.comments,
+          changes: i.changes.map((ref) => ({ ref, class: comparison?.classOf(ref) ?? null, downstream: downstream(p, ref) })),
+        })),
+      }
+    : null
+  const changes = comparison ? comparison.changes().map((c) => ({ ...c, item: covered.get(c.ref) ?? (c.class !== "modified" ? covered.get(`newly:${c.ref}`) : undefined) ?? null })) : null
+  const settled = settledIn(p)
   const status = {
     paper: p.config?.data.name ?? null,
     studies: [...p.studies.keys()],
@@ -113,8 +135,11 @@ export function paperStatusCommand(dir: string, o: PaperOptions, io: Io): ExitCo
     sections,
     reviews: dispositions,
     aiReviews,
+    settled: Object.fromEntries([...settled].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))),
     snapshot: latest,
     changedSinceSnapshot: latest ? changedSections(p) : null,
+    revision,
+    changes,
     errors: v.issues.filter((i) => i.severity === "error").length,
     warnings: v.issues.filter((i) => i.severity === "warning").length,
   }
@@ -126,6 +151,17 @@ export function paperStatusCommand(dir: string, o: PaperOptions, io: Io): ExitCo
     io.out(`outline: ${sections.length} sections, ${sections.filter((s) => !s.written).length} not written\n`)
     io.out(`reviews: ${DISPOSITIONS.map((d) => `${dispositions[d]} ${d}`).join(", ")}${ai.length > 0 ? ` (${ai.length} from AI reviewers, ${aiReviews.pending} of them pending)` : ""}\n`)
     io.out(`snapshot: ${latest ?? "none"}${status.changedSinceSnapshot && status.changedSinceSnapshot.length > 0 ? `, changed since: ${status.changedSinceSnapshot.join(", ")}` : ""}\n`)
+    if (revision) {
+      io.out(`revision ${revision.version} (from ${revision.from}): ${revision.items.length} item${revision.items.length === 1 ? "" : "s"}\n`)
+      for (const i of revision.items) {
+        const listed = i.changes.map((c) => `${c.ref} ${c.class ?? "?"}${c.downstream.length > 0 ? ` (then ${c.downstream.join(", ")})` : ""}`).join("; ")
+        io.out(`  ${i.id} ${i.status}, ${i.visibility}${i.owner ? `, ${i.owner}` : ""}${i.comments.length > 0 ? `, answers ${i.comments.join(", ")}` : ", no comment"}${listed ? `: ${listed}` : ""}\n`)
+      }
+    }
+    if (changes && changes.length > 0) {
+      io.out(`changes since ${latest}:\n`)
+      for (const c of changes) io.out(`  ${c.ref} ${c.class}${c.item ? ` (${c.item})` : c.class === "removed" ? "" : " (no item)"}\n`)
+    }
   }
   return EXIT.OK
 }
@@ -133,17 +169,26 @@ export function paperStatusCommand(dir: string, o: PaperOptions, io: Io): ExitCo
 // ------------------------------------------------------------ snapshot
 
 export function paperSnapshotCommand(dir: string, o: PaperOptions, io: Io): ExitCode {
-  const out = takeSnapshot(dir)
+  const out = takeSnapshot(dir, { force: o.force === true, push: o.push === true })
+  const warnings = out.issues.filter((i) => i.code === "W-NO-GIT")
   if (!out.ok) {
-    if (o.json) json(io, { ok: false, reasons: out.reasons, issues: out.issues })
+    if (o.json) json(io, { ok: false, reasons: out.reasons, issues: out.issues, ...(out.result ? { result: out.result } : {}) })
     else {
-      for (const issue of out.issues.filter((i) => i.severity === "error")) io.out(`${formatIssue(issue)}\n`)
+      for (const issue of out.issues.filter((i) => i.severity === "error" || i.code === "W-CHANGE-UNLISTED")) io.out(`${formatIssue(issue)}\n`)
       for (const reason of out.reasons) io.err(`paperflow: ${reason}\n`)
     }
     return EXIT.FAILED
   }
-  if (o.json) json(io, { ok: true, ...out.result })
-  else io.out(`wrote ${out.result!.file}: ${out.result!.objects} objects and ${out.result!.sections} sections\n`)
+  const r = out.result!
+  if (o.json) json(io, { ok: true, ...r, warnings })
+  else {
+    io.out(`wrote ${r.file}: ${r.objects} objects and ${r.sections} sections${r.dirty ? " (forced over uncommitted changes: marked dirty)" : ""}\n`)
+    if (r.tag)
+      io.out(
+        `committed it as ${r.commit?.slice(0, 12)} and tagged it ${r.tag}${r.pushed ? `; pushed both to ${r.pushed}` : "; push the branch and the tag when you are ready (git push --follow-tags), or use --push next time"}\n`,
+      )
+    for (const w of warnings) io.out(`${formatIssue(w)}\n`)
+  }
   return EXIT.OK
 }
 
@@ -176,6 +221,124 @@ export const listIds = (dir: string, pattern: RegExp): number[] =>
         .map(Number)
     : []
 
+// ------------------------------------------------------------ revisions
+
+const asList = (value: unknown): string[] => ([] as string[]).concat((value as string[] | string | undefined) ?? [])
+
+/** `paperflow paper new revision`: opens `revisions/vN.yaml`, the work from the latest snapshot to the next. */
+function newRevision(root: string, o: PaperOptions, io: Io): ExitCode {
+  const paper = loadPaper(root)
+  const latest = paper.snapshots.at(-1)
+  if (!latest) return failed(io, "there is no snapshot yet; a revision is the work from one snapshot to the next, so take the first with paperflow paper snapshot")
+  const open = openRevision(paper)
+  if (open) return failed(io, `${open.file} is already open; finish it with paperflow paper snapshot first`)
+  const version = `v${Number(latest.data.version.slice(1)) + 1}`
+  const file = `revisions/${version}.yaml`
+  mkdirSync(join(root, "revisions"), { recursive: true })
+  writeFileSync(join(root, file), stringify({ schema_version: "1.0", version, from: latest.data.version, items: [] }, { lineWidth: 0 }))
+  if (o.json) json(io, { version, from: latest.data.version, file })
+  else io.out(`${file}: the work from ${latest.data.version} to ${version}; add items with paperflow paper new item\n`)
+  return EXIT.OK
+}
+
+const failed = (io: Io, message: string): ExitCode => {
+  io.err(`paperflow: ${message}\n`)
+  return EXIT.FAILED
+}
+
+/** Why an owner cannot be recorded, or undefined when a team of a study the paper uses has the member. */
+function ownerRefusal(paper: ReturnType<typeof loadPaper>, owner: string): string | undefined {
+  const studies = [...paper.studies.values()].flatMap((s) => (s.validation ? [s.validation.study] : []))
+  if (studies.some((study) => memberOf(study, owner))) return undefined
+  return `${owner} is not a member of the team of any study the paper uses; add them to a team file first`
+}
+
+/** Why a change cannot be listed, or undefined when it names a study object or a section of the outline. */
+function changeRefusal(paper: ReturnType<typeof loadPaper>, text: string): string | undefined {
+  if (paperSectionId.safeParse(text).success) return (paper.outline?.data.sections ?? []).some((s) => s.id === text) ? undefined : `${text} is not a section of the outline`
+  const resolved = resolveRef(paper, text)
+  return isResolved(resolved) ? undefined : resolved.error || `${text} cannot be resolved`
+}
+
+/** `paperflow paper new item`: adds a work item to the open revision. A reason and a visibility are required. */
+function newItem(root: string, o: PaperOptions, io: Io): ExitCode {
+  if (typeof o.reason !== "string" || o.reason.trim() === "") return usage(io, "an item needs --reason: why the change is made, even when no comment asked for it")
+  if (!(VISIBILITIES as readonly string[]).includes(String(o.visibility))) return usage(io, `an item needs --visibility ${VISIBILITIES.join(" or ")}: whether its reason may be published`)
+  const paper = loadPaper(root)
+  const open = openRevision(paper)
+  if (!open) return failed(io, "there is no open revision; open one with paperflow paper new revision")
+  const comments = [...new Set(asList(o.comment))]
+  const reviews = new Set(paper.reviews.map((r) => r.data.id))
+  for (const c of comments) {
+    if (!reviews.has(c)) return usage(io, `${c} is not a review comment of this paper`)
+    const other = open.data.items.find((i) => i.comments.includes(c))
+    if (other) return failed(io, `${c} is already answered by ${other.id} in ${open.file}; one comment is answered in one item`)
+  }
+  if (typeof o.owner === "string") {
+    const why = ownerRefusal(paper, o.owner)
+    if (why) return usage(io, why)
+  }
+  const next = Math.max(0, ...open.data.items.map((i) => Number(i.id.slice(2)))) + 1
+  const id = `A-${next}`
+  const item = { id, comments, reason: o.reason, visibility: o.visibility, status: "planned", ...(typeof o.owner === "string" ? { owner: o.owner } : {}), changes: [] }
+  const file = join(root, open.file)
+  const doc = parseDocument(readFileSync(file, "utf8"))
+  let seq = doc.get("items", true)
+  if (!isSeq(seq)) {
+    doc.set("items", doc.createNode([]))
+    seq = doc.get("items", true)
+  }
+  if (!isSeq(seq)) return EXIT.INTERNAL
+  seq.flow = false
+  seq.add(doc.createNode(item))
+  writeFileSync(file, String(doc))
+  if (o.json) json(io, { id, file: open.file })
+  else io.out(`${id} in ${open.file} (planned); list what it changes with paperflow paper item ${id} --change <ref>\n`)
+  return EXIT.OK
+}
+
+/** `paperflow paper item A-1`: updates an item of the open revision: status, changes, reason, visibility, owner. */
+export function paperItemCommand(id: string, dir: string, o: PaperOptions, io: Io): ExitCode {
+  const root = resolve(dir)
+  if (!existsSync(join(root, "PAPER.yaml"))) return usage(io, `'${dir}' is not a paper root (no PAPER.yaml)`)
+  if (o.status !== undefined && !(ITEM_STATUSES as readonly string[]).includes(String(o.status))) return usage(io, `--status is one of ${ITEM_STATUSES.join(", ")}`)
+  if (o.visibility !== undefined && !(VISIBILITIES as readonly string[]).includes(String(o.visibility))) return usage(io, `--visibility is one of ${VISIBILITIES.join(", ")}`)
+  if (o.reason !== undefined && String(o.reason).trim() === "") return usage(io, "--reason cannot be empty")
+  const paper = loadPaper(root)
+  const open = openRevision(paper)
+  if (!open) return failed(io, "there is no open revision; open one with paperflow paper new revision")
+  const record = open.data.items.find((i) => i.id === id)
+  if (!record) return failed(io, `${id} is not an item of ${open.file}`)
+  const changes = asList(o.change)
+  for (const text of changes) {
+    const why = changeRefusal(paper, text)
+    if (why) return usage(io, why)
+  }
+  if (typeof o.owner === "string") {
+    const why = ownerRefusal(paper, o.owner)
+    if (why) return usage(io, why)
+  }
+  const status = o.status === undefined ? record.status : String(o.status)
+  const all = [...new Set([...record.changes, ...changes])]
+  if (status === "done" && all.length === 0) return failed(io, `${id} lists no change; give what it changed with --change before marking it done`)
+
+  const file = join(root, open.file)
+  const doc = parseDocument(readFileSync(file, "utf8"))
+  const seq = doc.get("items", true)
+  if (!isSeq(seq)) return EXIT.INTERNAL
+  const node = seq.items.find((n) => (n as { get?: (k: string) => unknown }).get?.("id") === id) as { set: (k: string, v: unknown) => void } | undefined
+  if (!node) return EXIT.INTERNAL
+  if (o.status !== undefined) node.set("status", status)
+  if (o.reason !== undefined) node.set("reason", String(o.reason))
+  if (o.visibility !== undefined) node.set("visibility", String(o.visibility))
+  if (typeof o.owner === "string") node.set("owner", o.owner)
+  if (changes.length > 0) node.set("changes", doc.createNode(all))
+  writeFileSync(file, String(doc))
+  if (o.json) json(io, { id, file: open.file, status, changes: all })
+  else io.out(`${id} in ${open.file}: ${status}${all.length > 0 ? `, changes ${all.join(", ")}` : ""}\n`)
+  return EXIT.OK
+}
+
 export function paperNewCommand(kind: string, dir: string, o: PaperOptions, io: Io): ExitCode {
   const root = resolve(dir)
   if (!existsSync(join(root, "PAPER.yaml"))) return usage(io, `'${dir}' is not a paper root (no PAPER.yaml)`)
@@ -196,7 +359,9 @@ export function paperNewCommand(kind: string, dir: string, o: PaperOptions, io: 
     return EXIT.OK
   }
 
-  if (kind !== "section") return usage(io, `'${kind}' is not something a paper has; use section or review`)
+  if (kind === "revision") return newRevision(root, o, io)
+  if (kind === "item") return newItem(root, o, io)
+  if (kind !== "section") return usage(io, `'${kind}' is not something a paper has; use section, review, revision or item`)
   if (typeof o.title !== "string" || o.title.trim() === "") return usage(io, "a section needs --title")
   const sectionKind = String(o.kind ?? "other")
   if (!(SECTION_KINDS as readonly string[]).includes(sectionKind)) return usage(io, `--kind is one of ${SECTION_KINDS.join(", ")}`)

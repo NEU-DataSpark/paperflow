@@ -6,8 +6,8 @@ import type { ZodType } from "zod"
 import { canonicalJson, sha256 } from "./hash.ts"
 import { IssueLog } from "./issues.ts"
 import { formatRef, parseRef, type Ref } from "./paper-ref.ts"
-import { MaterialsSchema, OutlineSchema, PaperSchema, ReviewSchema, ScopeSchema, SnapshotSchema, SUPPORTED_MAJOR } from "./paper-schema.ts"
-import type { Materials, Outline, OutlineSectionRecord, Paper, Review, Scope, Snapshot } from "./paper-schema.ts"
+import { MaterialsSchema, OutlineSchema, PaperSchema, ReviewSchema, RevisionSchema, ScopeSchema, SnapshotSchema, SUPPORTED_MAJOR } from "./paper-schema.ts"
+import type { Materials, Outline, OutlineSectionRecord, Paper, Review, Revision, Scope, Snapshot } from "./paper-schema.ts"
 import { registeredObjects, type Registered, type SectionObject, type Study } from "./study.ts"
 import { extractAnchor, textBlocks } from "./text.ts"
 import { validateStudy, type Validation } from "./validate.ts"
@@ -40,13 +40,16 @@ export interface PaperRoot {
   text?: string
   reviews: PaperFile<Review>[]
   snapshots: PaperFile<Snapshot>[]
+  /** The work between two snapshots (`revisions/vN.yaml`), sorted by version. */
+  revisions: PaperFile<Revision>[]
   studies: Map<string, PaperStudy>
   issues: IssueLog
 }
 
 const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
 const listDir = (dir: string): string[] => (existsSync(dir) ? readdirSync(dir).sort(cmp) : [])
-const numberOf = (name: string) => Number(/\d+/.exec(name)?.[0] ?? 0)
+/** The number of a version or ID: 3 for `v3`, 12 for `A-12`. */
+export const numberOf = (name: string): number => Number(/\d+/.exec(name)?.[0] ?? 0)
 
 function readFile<T>(paper: PaperRoot, rel: string, schema: ZodType<T>, id = ""): PaperFile<T> | undefined {
   const bytes = readFileSync(join(paper.root, rel))
@@ -68,7 +71,7 @@ function readFile<T>(paper: PaperRoot, rel: string, schema: ZodType<T>, id = "")
 /** Reads a paper root and validates the studies it names. Never throws for a malformed paper: problems are recorded in `issues`. */
 export function loadPaper(dir: string): PaperRoot {
   const root = resolve(dir)
-  const paper: PaperRoot = { root, reviews: [], snapshots: [], studies: new Map(), issues: new IssueLog() }
+  const paper: PaperRoot = { root, reviews: [], snapshots: [], revisions: [], studies: new Map(), issues: new IssueLog() }
   if (!existsSync(root) || !statSync(root).isDirectory()) {
     paper.issues.add("E-SCHEMA", "", ".", `'${dir}' is not a directory`)
     return paper
@@ -118,6 +121,14 @@ export function loadPaper(dir: string): PaperRoot {
     paper.snapshots.push(snapshot)
   }
   paper.snapshots.sort((a, b) => numberOf(a.data.version) - numberOf(b.data.version))
+  for (const name of listDir(join(root, "revisions")).filter((n) => n.endsWith(".yaml"))) {
+    const id = name.replace(/\.yaml$/, "")
+    const revision = readFile(paper, `revisions/${name}`, RevisionSchema, id)
+    if (!revision) continue
+    if (revision.data.version !== id) paper.issues.add("E-SCHEMA", id, revision.file, `the file is named ${name} but the version is ${revision.data.version}`)
+    paper.revisions.push(revision)
+  }
+  paper.revisions.sort((a, b) => numberOf(a.data.version) - numberOf(b.data.version))
   return paper
 }
 
@@ -237,4 +248,19 @@ export function inventory(paper: PaperRoot): string[] {
     for (const id of seen) found.add(formatRef({ alias: start.ref.alias, id }))
   }
   return [...found].sort(cmp)
+}
+
+/** Every study object the paper used: the inventory, what the outline names or the text cites, and what the materials list keeps. Sorted. */
+export function usedRefs(paper: PaperRoot): string[] {
+  const refs = new Set<string>(inventory(paper))
+  for (const s of activeSections(paper)) for (const r of sectionRefs(paper, s)) refs.add(r)
+  for (const item of paper.materials?.data.items ?? []) if (item.role !== "dropped") refs.add(item.ref)
+  for (const item of paper.scope?.data.selected ?? []) refs.add(item.ref)
+  return [...refs].filter((r) => isResolved(resolveRef(paper, r))).sort(cmp)
+}
+
+/** The revision being worked on: the one whose version has no snapshot yet. Undefined when there is none. */
+export function openRevision(paper: PaperRoot): PaperFile<Revision> | undefined {
+  const versions = new Set(paper.snapshots.map((s) => s.data.version))
+  return paper.revisions.filter((r) => !versions.has(r.data.version)).at(-1)
 }

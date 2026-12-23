@@ -160,9 +160,10 @@ export const ReviewSchema = z
     concerns: z.array(z.string().refine((s) => parseRef(s) !== undefined || paperSectionId.safeParse(s).success, "must be alias:ID or PS-N")).default([]),
     disposition: z.enum(DISPOSITIONS).default("pending"),
     response: z.string().optional(),
-    /** What was changed or added because of the comment: study objects and paper sections. Each added object carries `origin: V-00N` in its own record. */
+    /** Before revisions: what was changed because of the comment. Still read, but new work lists its changes in an item of `revisions/vN.yaml`. */
     changes: z.array(z.string().refine((s) => parseRef(s) !== undefined || paperSectionId.safeParse(s).success, "must be alias:ID or PS-N")).default([]),
     responded_by: z.string().optional(),
+    /** Before revisions: the snapshot that settled the comment, typed by hand. It is now derived from the revisions. */
     resolved_in: snapshotVersion.optional(),
   })
   .superRefine((r, ctx) => {
@@ -172,16 +173,57 @@ export const ReviewSchema = z
       ctx.addIssue({ code: "custom", message: `a ${r.disposition} comment needs a response${r.disposition === "declined" ? " that gives the reason" : ""}`, path: ["response"] })
   })
 
+/** A full Git object name: SHA-1 or SHA-256. */
+const commit = z.string().regex(/^([0-9a-f]{40}|[0-9a-f]{64})$/, "must be a full Git commit name")
+
 /** snapshots/v1.yaml: the paper as it was when it was submitted. Lists are sorted, so the file is deterministic. */
 export const SnapshotSchema = z.looseObject({
   schema_version: version,
   version: snapshotVersion,
   taken_at: date.optional(),
   based_on: snapshotVersion.optional(),
+  /** The commit of each study's repository when the snapshot was taken (schema 1.1). `dirty`: the snapshot was forced over uncommitted changes in it. */
+  studies: z.record(z.string(), z.looseObject({ commit, dirty: z.boolean().optional() })).optional(),
+  /** The snapshot was forced over uncommitted changes in the paper itself. */
+  dirty: z.boolean().optional(),
   /** Hash of the record of every study object the paper used. */
   objects: z.array(z.looseObject({ ref: anyRef, sha256: sha })).default([]),
   /** Hash of the text of every paper section, whether its own or the report section it takes. */
   sections: z.array(z.looseObject({ id: paperSectionId, sha256: sha })).default([]),
+})
+
+/** `A-1`: one work item of a revision. */
+export const itemId = z.string().regex(/^A-\d+$/, "must look like A-1")
+
+export const ITEM_STATUSES = ["planned", "in_progress", "done", "dropped"] as const
+
+/** `public`: the reason may be published with the revision (export index). `internal`: a record for the team only. */
+export const VISIBILITIES = ["public", "internal"] as const
+
+const changeRef = z.string().refine((s) => parseRef(s) !== undefined || paperSectionId.safeParse(s).success, "must be alias:ID or PS-N")
+
+/** One piece of work between two versions: the comments it answers (none for a change nobody asked for), why, and what it changed. */
+const RevisionItem = z.looseObject({
+  id: itemId,
+  comments: z.array(reviewId).default([]),
+  reason: z.string().refine((s) => s.trim() !== "", "an item needs a reason"),
+  /** No default: nothing is published or held back by accident. */
+  visibility: z.enum(VISIBILITIES),
+  status: z.enum(ITEM_STATUSES).default("planned"),
+  /** A member ID of a study's team. */
+  owner: z.string().min(1).optional(),
+  /** What was changed: study objects (`assoc:Q-006`) and paper sections (`PS-6`). What lies downstream of them is derived, not listed. */
+  changes: z.array(changeRef).default([]),
+})
+
+/** revisions/v3.yaml: the work that turns the snapshot `from` into the snapshot `version`. See docs/design/review-revisions.md. */
+export const RevisionSchema = z.looseObject({
+  schema_version: version,
+  /** The snapshot this revision produces. */
+  version: snapshotVersion,
+  /** The latest snapshot when the revision was opened. */
+  from: snapshotVersion,
+  items: z.array(RevisionItem).default([]),
 })
 
 export type Paper = z.infer<typeof PaperSchema>
@@ -192,3 +234,5 @@ export type OutlineSectionRecord = z.infer<typeof OutlineSection>
 export type PaperBlockRecord = z.infer<typeof PaperBlock>
 export type Review = z.infer<typeof ReviewSchema>
 export type Snapshot = z.infer<typeof SnapshotSchema>
+export type Revision = z.infer<typeof RevisionSchema>
+export type RevisionItemRecord = z.infer<typeof RevisionItem>

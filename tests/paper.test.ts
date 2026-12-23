@@ -7,7 +7,7 @@ import { parse, stringify } from "yaml"
 import { sha256 } from "../src/hash.ts"
 import { extractAnchor } from "../src/text.ts"
 import { EXIT } from "../src/exit-codes.ts"
-import { exec, FIXTURES_DIR, type Issue } from "./helpers.ts"
+import { commitAll, exec, FIXTURES_DIR, git, gitInit, type Issue } from "./helpers.ts"
 
 /** Every file under a folder with its hash, to show that nothing was written there. */
 const tree = (dir: string): Record<string, string> => {
@@ -88,6 +88,13 @@ function build(options: { studies?: number; section?: "report" | "own"; fixture?
     issues,
     codes: () => [...new Set(issues().map((i) => i.code))].sort(),
   }
+}
+
+/** Opens the next revision with one done, internal item that lists the changes, so that the next snapshot may be taken. */
+function revise(b: Built, ...changes: string[]): void {
+  expect(b.pf("new", "revision", b.paper).exit).toBe(EXIT.OK)
+  expect(b.pf("new", "item", b.paper, "--reason", "A change made in the test.", "--visibility", "internal").exit).toBe(EXIT.OK)
+  expect(b.pf("item", "A-1", b.paper, ...changes.flatMap((c) => ["--change", c]), "--status", "done").exit).toBe(EXIT.OK)
 }
 
 describe("paper init and validate", () => {
@@ -398,10 +405,12 @@ describe("blocks in a section with its own text", () => {
     const changed = () => b.pf("export", b.paper).err
     place(b, "      - {product: s:P-001, as: chart}\n      - {product: s:P-001, as: table}\n")
     expect(changed()).toMatch(/changed since v1 \(PS-1\)/)
+    revise(b, "PS-1")
     b.pf("snapshot", b.paper)
     expect(b.pf("export", b.paper).exit).toBe(EXIT.OK)
     b.edit("outline.yaml", (t) => t.replace("as: chart}\n      - {product: s:P-001, as: table}", "as: table}\n      - {product: s:P-001, as: chart}"))
     expect(changed()).toMatch(/changed since v2 \(PS-1\)/)
+    revise(b, "PS-1")
     b.pf("snapshot", b.paper)
     b.edit("outline.yaml", (t) => t.replace(/ {4}blocks:\n(?: {6}- .*\n)+/, ""))
     expect(changed()).toMatch(/changed since v3 \(PS-1\)/)
@@ -463,5 +472,179 @@ describe("status", () => {
     const second = JSON.parse(b.pf("status", b.paper, "--json").out)
     expect(second).toMatchObject({ snapshot: "v1", changedSinceSnapshot: [] })
     expect(b.pf("status", b.paper).out).toMatch(/snapshot: v1/)
+  })
+})
+
+describe("revisions", () => {
+  const item = (b: Built, ...extra: string[]) => b.pf("new", "item", b.paper, "--reason", "A reason.", "--visibility", "internal", ...extra)
+
+  it("opens a revision only after a snapshot, and one at a time", () => {
+    const b = build()
+    const none = b.pf("new", "revision", b.paper)
+    expect(none.exit).toBe(EXIT.FAILED)
+    expect(none.err).toMatch(/no snapshot yet/)
+    b.pf("snapshot", b.paper)
+    const opened = JSON.parse(b.pf("new", "revision", b.paper, "--json").out)
+    expect(opened).toEqual({ version: "v2", from: "v1", file: "revisions/v2.yaml" })
+    const again = b.pf("new", "revision", b.paper)
+    expect(again.exit).toBe(EXIT.FAILED)
+    expect(again.err).toMatch(/already open/)
+  })
+
+  it("needs a reason and a visibility for an item, answers a comment once, and marks nothing done without a change", () => {
+    const b = build()
+    expect(item(b).exit).toBe(EXIT.FAILED)
+    b.pf("snapshot", b.paper)
+    b.pf("new", "review", b.paper, "--on", "v1", "--label", "R1", "--gist", "g")
+    b.pf("new", "revision", b.paper)
+    expect(b.pf("new", "item", b.paper, "--visibility", "public").exit).toBe(EXIT.USAGE)
+    expect(b.pf("new", "item", b.paper, "--reason", "   ", "--visibility", "public").exit).toBe(EXIT.USAGE)
+    expect(b.pf("new", "item", b.paper, "--reason", "r").exit).toBe(EXIT.USAGE)
+    expect(b.pf("new", "item", b.paper, "--reason", "r", "--visibility", "secret").exit).toBe(EXIT.USAGE)
+    expect(item(b, "--comment", "V-009").exit).toBe(EXIT.USAGE)
+    expect(item(b, "--owner", "mallory").exit).toBe(EXIT.USAGE)
+    expect(item(b, "--comment", "V-001", "--owner", "alice").exit).toBe(EXIT.OK)
+    const twice = item(b, "--comment", "V-001")
+    expect(twice.exit).toBe(EXIT.FAILED)
+    expect(twice.err).toMatch(/already answered by A-1/)
+    expect(b.pf("item", "A-1", b.paper, "--status", "done").exit).toBe(EXIT.FAILED)
+    expect(b.pf("item", "A-2", b.paper, "--status", "done").exit).toBe(EXIT.FAILED)
+    expect(b.pf("item", "A-1", b.paper, "--change", "s:R-9").exit).toBe(EXIT.USAGE)
+    expect(b.pf("item", "A-1", b.paper, "--change", "PS-9").exit).toBe(EXIT.USAGE)
+    expect(b.pf("item", "A-1", b.paper, "--change", "PS-1", "--change", "PS-1", "--status", "done").exit).toBe(EXIT.OK)
+    const revision = parse(readFileSync(join(b.paper, "revisions/v2.yaml"), "utf8"))
+    expect(revision.items).toEqual([{ id: "A-1", comments: ["V-001"], reason: "A reason.", visibility: "internal", status: "done", owner: "alice", changes: ["PS-1"] }])
+  })
+
+  it("checks a revision written by hand", () => {
+    const b = build()
+    b.pf("snapshot", b.paper)
+    b.pf("new", "review", b.paper, "--on", "v1", "--label", "R1", "--gist", "g")
+    b.edit("reviews/V-001.yaml", (t) => t.replace("pending", "addressed") + 'response: "Done."\n')
+    expect(b.codes()).toContain("W-REVISION-UNPLANNED")
+    mkdirSync(join(b.paper, "revisions"))
+    const write = (value: unknown) => writeFileSync(join(b.paper, "revisions/v2.yaml"), stringify({ schema_version: "1.0", version: "v2", from: "v1", ...(value as object) }, { lineWidth: 0 }))
+    write({ items: [{ id: "A-1", comments: ["V-001"], reason: "r", status: "planned" }] })
+    expect(b.codes()).toContain("E-SCHEMA")
+    write({
+      items: [
+        { id: "A-1", comments: ["V-001"], reason: "r", visibility: "public", status: "done" },
+        { id: "A-2", comments: ["V-001"], reason: "r", visibility: "internal", changes: ["s:P-001"] },
+      ],
+    })
+    const issues = b.issues()
+    expect(issues.filter((i) => ["E-COMMENT-TWICE", "E-ITEM-EMPTY", "W-CHANGE-UNCHANGED"].includes(i.code)).map((i) => [i.code, i.id])).toEqual([
+      ["E-COMMENT-TWICE", "V-001"],
+      ["E-ITEM-EMPTY", "A-1"],
+      ["W-CHANGE-UNCHANGED", "A-2"],
+    ])
+    expect(b.codes()).not.toContain("W-REVISION-UNPLANNED")
+    writeFileSync(join(b.paper, "revisions/v2.yaml"), stringify({ schema_version: "1.0", version: "v2", from: "v0", items: [] }))
+    expect(b.issues().find((i) => i.code === "E-REVISION-FROM")?.message).toMatch(/from v0 has no snapshot/)
+    writeFileSync(join(b.paper, "revisions/v3.yaml"), stringify({ schema_version: "1.0", version: "v4", from: "v1", items: [] }))
+    expect(b.issues().find((i) => i.code === "E-SCHEMA" && i.file === "revisions/v3.yaml")).toBeDefined()
+  })
+
+  it("blocks the snapshot on a change no item lists, and covers what a listed change leads to", () => {
+    const b = build()
+    b.pf("snapshot", b.paper)
+    b.editStudy("presentation/text.md", (t) => `${t}\nAnother plain sentence.\n`)
+    expect(
+      b
+        .issues()
+        .filter((i) => i.code === "W-CHANGE-UNLISTED")
+        .map((i) => i.id),
+    ).toEqual(["PS-1", "s:R-1"])
+    const refused = b.pf("snapshot", b.paper)
+    expect(refused.exit).toBe(EXIT.FAILED)
+    expect(refused.err).toMatch(/W-CHANGE-UNLISTED/)
+    b.pf("new", "revision", b.paper)
+    item(b)
+    expect(b.pf("snapshot", b.paper).err).toMatch(/A-1 \(planned\)/)
+    b.pf("item", "A-1", b.paper, "--change", "s:R-1")
+    expect(b.codes()).not.toContain("W-CHANGE-UNLISTED")
+    const status = JSON.parse(b.pf("status", b.paper, "--json").out)
+    expect(status.revision).toMatchObject({ version: "v2", from: "v1", items: [{ id: "A-1", status: "planned", changes: [{ ref: "s:R-1", class: "modified" }] }] })
+    expect(status.changes).toEqual(expect.arrayContaining([{ ref: "s:R-1", class: "modified", item: "A-1" }]))
+    b.pf("item", "A-1", b.paper, "--status", "done")
+    expect(b.pf("snapshot", b.paper).exit).toBe(EXIT.OK)
+    expect(JSON.parse(b.pf("status", b.paper, "--json").out)).toMatchObject({ snapshot: "v2", revision: null, changes: [] })
+  })
+
+  it("tells added, newly used and modified objects apart when the study is in Git", () => {
+    const b = build()
+    // S-002 is in the study at v1 but the paper does not use it; S-003 comes after v1.
+    const source = (id: string) => {
+      mkdirSync(join(b.study, `sources/${id}`))
+      writeFileSync(join(b.study, `sources/${id}/source.yaml`), readFileSync(join(b.study, "sources/S-001/source.yaml"), "utf8").replace("id: S-001", `id: ${id}`))
+    }
+    source("S-002")
+    gitInit(b.root)
+    expect(b.pf("snapshot", b.paper).exit).toBe(EXIT.OK)
+    source("S-003")
+    b.edit("materials.yaml", (t) => `${t}  - {ref: "s:S-002", role: background}\n  - {ref: "s:S-003", role: background}\n`)
+    b.editStudy("presentation/text.md", (t) => `${t}\nAnother plain sentence.\n`)
+    const changes = JSON.parse(b.pf("status", b.paper, "--json").out).changes as { ref: string; class: string }[]
+    expect(Object.fromEntries(changes.map((c) => [c.ref, c.class]))).toMatchObject({ "s:S-002": "newly_used", "s:S-003": "added", "s:R-1": "modified" })
+  })
+
+  it("commits and tags the snapshot in Git, refuses over uncommitted work unless forced, and pushes the tag", () => {
+    const b = build()
+    gitInit(b.root)
+    const first = JSON.parse(b.pf("snapshot", b.paper, "--json").out)
+    expect(first).toMatchObject({ version: "v1", tag: "paper/demo-paper/v1", commit: git(b.root, "rev-parse", "HEAD") })
+    expect(git(b.root, "status", "--porcelain")).toBe("")
+    expect(b.codes()).not.toContain("W-NO-GIT")
+
+    b.editStudy("presentation/text.md", (t) => `${t}\nAnother plain sentence.\n`)
+    revise(b, "s:R-1")
+    const dirty = b.pf("snapshot", b.paper)
+    expect(dirty.exit).toBe(EXIT.FAILED)
+    expect(dirty.err).toMatch(/uncommitted changes/)
+    git(b.root, "tag", "paper/demo-paper/v2")
+    commitAll(b.root, "revise")
+    expect(b.pf("snapshot", b.paper).err).toMatch(/paper\/demo-paper\/v2 already exists/)
+    git(b.root, "tag", "-d", "paper/demo-paper/v2")
+    expect(b.pf("snapshot", b.paper, "--push").err).toMatch(/upstream|remote/)
+
+    const remote = mkdtempSync(join(tmpdir(), "paperflow-remote-"))
+    git(remote, "init", "-q", "--bare")
+    git(b.root, "remote", "add", "origin", remote)
+    git(b.root, "push", "-q", "-u", "origin", "main")
+    const pushed = JSON.parse(b.pf("snapshot", b.paper, "--push", "--json").out)
+    expect(pushed).toMatchObject({ version: "v2", tag: "paper/demo-paper/v2", pushed: "origin", dirty: false })
+    expect(git(remote, "rev-parse", "paper/demo-paper/v2^{commit}")).toBe(git(b.root, "rev-parse", "HEAD"))
+    expect(git(remote, "rev-parse", "main")).toBe(git(b.root, "rev-parse", "HEAD"))
+
+    b.editStudy("presentation/text.md", (t) => `${t}\nOne more.\n`)
+    revise(b, "s:R-1")
+    const forced = JSON.parse(b.pf("snapshot", b.paper, "--force", "--json").out)
+    expect(forced).toMatchObject({ version: "v3", dirty: true })
+    expect(parse(readFileSync(join(b.paper, "snapshots/v3.yaml"), "utf8"))).toMatchObject({ schema_version: "1.1", dirty: true, studies: { s: { dirty: true } } })
+    expect(
+      b
+        .issues()
+        .filter((i) => i.code === "W-SNAPSHOT-DIRTY")
+        .map((i) => i.id),
+    ).toEqual(["v3"])
+  })
+
+  it("exports the public items of closed revisions only", () => {
+    const b = build()
+    b.pf("snapshot", b.paper)
+    b.pf("new", "review", b.paper, "--on", "v1", "--label", "R1", "--gist", "g")
+    b.edit("reviews/V-001.yaml", (t) => t.replace("pending", "addressed") + 'response: "Done."\n')
+    b.editStudy("presentation/text.md", (t) => `${t}\nAnother plain sentence.\n`)
+    b.pf("new", "revision", b.paper)
+    b.pf("new", "item", b.paper, "--comment", "V-001", "--reason", "The reviewer asked for it.", "--visibility", "public")
+    item(b)
+    b.pf("item", "A-1", b.paper, "--change", "s:R-1", "--status", "done")
+    b.pf("item", "A-2", b.paper, "--change", "PS-1", "--status", "done")
+    expect(JSON.parse(b.pf("export", b.paper, "--json").out).revisions).toBeUndefined()
+    const v2 = b.pf("snapshot", b.paper)
+    expect(v2.err).toBe("")
+    expect(v2.exit).toBe(EXIT.OK)
+    const index = JSON.parse(b.pf("export", b.paper, "--json").out)
+    expect(index.revisions).toEqual([{ version: "v2", from: "v1", items: [{ id: "A-1", comments: ["V-001"], reason: "The reviewer asked for it.", changes: [{ ref: "s:R-1", class: "modified" }] }] }])
   })
 })

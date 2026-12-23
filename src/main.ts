@@ -7,7 +7,7 @@ import { freezeCommand, initCommand, linkCommand, newCommand, retireCommand, unl
 import { manifestCommand, sealCommand, type SealOptions } from "./commands/seal.ts"
 import { verifyCommand, type VerifyOptions } from "./commands/verify.ts"
 import { getCommand, impactCommand, linksCommand, lsCommand, statusCommand, traceCommand, type QueryOptions } from "./commands/query.ts"
-import { paperExportCommand, paperInitCommand, paperNewCommand, paperSnapshotCommand, paperStatusCommand, paperValidateCommand, type PaperOptions } from "./commands/paper.ts"
+import { paperExportCommand, paperInitCommand, paperItemCommand, paperNewCommand, paperSnapshotCommand, paperStatusCommand, paperValidateCommand, type PaperOptions } from "./commands/paper.ts"
 import { validateCommand } from "./commands/validate.ts"
 import { aiReviewImportCommand, aiReviewListCommand, aiReviewPromptCommand, aiReviewRunCommand, realAgentEnv, type AgentEnv, type AiReviewOptions } from "./commands/ai-review.ts"
 import { realViewerEnv, viewerCommand, viewerRemoveCommand, viewerStatusCommand, viewerUpdateCommand, type ViewerEnv, type ViewerOptions } from "./commands/viewer.ts"
@@ -217,16 +217,17 @@ function buildProgram(io: Io, finish: (code: ExitCode) => void, viewerEnv: Viewe
     .action((dir: string, o: PaperOptions) => finish(paperInitCommand(dir, o, io)))
   paperRoot(paper.command("validate").description("Check a paper and its references into the studies")).action((dir: string, o: PaperOptions) => finish(paperValidateCommand(dir, o, io)))
   paperRoot(paper.command("status").description("Show the scope, sections, review comments and snapshot of a paper")).action((dir: string, o: PaperOptions) => finish(paperStatusCommand(dir, o, io)))
-  paperRoot(paper.command("snapshot").description("Record the hash of every study object and section the paper uses as the next version")).action((dir: string, o: PaperOptions) =>
-    finish(paperSnapshotCommand(dir, o, io)),
-  )
+  paperRoot(paper.command("snapshot").description("Record the hash of every study object and section the paper uses as the next version, then commit and tag it in Git"))
+    .option("--force", "take the snapshot over uncommitted changes (it is marked dirty); nothing else is lifted")
+    .option("--push", "push the branch and the new tag to the remote the current branch tracks")
+    .action((dir: string, o: PaperOptions) => finish(paperSnapshotCommand(dir, o, io)))
   paperRoot(paper.command("export").description("Write the index of locations and hashes that a typesetting tool reads"))
     .option("--out <file>", "write the index to a file instead of standard output")
     .action((dir: string, o: PaperOptions) => finish(paperExportCommand(dir, o, io)))
   paper
     .command("new")
-    .description("Add a section to the outline or a review comment")
-    .argument("<kind>", "section or review")
+    .description("Add a section to the outline, a review comment, a revision (the work towards the next snapshot) or an item of the open revision")
+    .argument("<kind>", "section, review, revision or item")
     .argument("[paper-dir]", "root of the paper", ".")
     .option("--title <title>", "section title")
     .option("--kind <kind>", "section kind: abstract, introduction, related_work, methods, results, discussion, limitations, conclusion, appendix or other", "other")
@@ -239,8 +240,24 @@ function buildProgram(io: Io, finish: (code: ExitCode) => void, viewerEnv: Viewe
     .option("--concern <ref>", "review: an object or section the comment concerns; repeat for several", collect)
     .option("--reviewer <who>", "review: human or ai (a comment from an AI reviewer)", "human")
     .option("--agent <name>", "review: the program that played the AI reviewer, like claude (only with --reviewer ai)")
+    .option("--comment <id>", "item: a review comment the item answers, like V-001; repeat for several, or leave out for a change no comment asked for", collect)
+    .option("--reason <text>", "item: why the change is made (required)")
+    .option("--visibility <v>", "item: public (the reason may be published) or internal (a record for the team); required")
+    .option("--owner <member>", "item: the team member who does the work")
     .option("--json", "print the result as JSON")
     .action((kind: string, dir: string, o: PaperOptions) => finish(paperNewCommand(kind, dir, o, io)))
+  paper
+    .command("item")
+    .description("Update an item of the open revision: its status, what it changed, its reason, visibility or owner")
+    .argument("<id>", "the item, like A-1")
+    .argument("[paper-dir]", "root of the paper", ".")
+    .option("--status <status>", "planned, in_progress, done or dropped")
+    .option("--change <ref>", "a study object or paper section the item changed, like assoc:Q-006 or PS-6; repeat for several (added to the list)", collect)
+    .option("--reason <text>", "replace the reason")
+    .option("--visibility <v>", "public or internal")
+    .option("--owner <member>", "the team member who does the work")
+    .option("--json", "print the result as JSON")
+    .action((id: string, dir: string, o: PaperOptions) => finish(paperItemCommand(id, dir, o, io)))
 
   // The AI reviewer (battle test): AI reviewers defined in the team file review the latest snapshot, each alone, and each comment becomes a pending review record.
   const aiReview = paper.command("ai-review").description("Let the AI reviewers of the team file battle-test the latest snapshot: list them, write one's prompt, or run them, and record the comments")

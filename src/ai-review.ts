@@ -8,6 +8,7 @@ import { parseRef } from "./paper-ref.ts"
 import { paperSectionId, type Review } from "./paper-schema.ts"
 import type { AI_AGENTS, AI_PERSONAS, AiReviewer } from "./schema.ts"
 import { textBlocks } from "./text.ts"
+import { itemsFor } from "./paper-revision.ts"
 
 // The AI reviewer ("battle test"): before a paper goes to real reviewers, local AI agents review a snapshot.
 // Each AI reviewer is a profile in the team file (`ai_reviewers` in TEAM.yaml): an agent program, a model, an effort and a role or brief.
@@ -153,7 +154,11 @@ export function buildPrompt({ paper, on, reviewer }: PromptInput): string {
   for (const r of own) {
     out.push(`- ${r.id} (on ${r.on}, ${r.disposition}): ${r.gist}`)
     if (r.response) out.push(`  - Response: ${oneLine(r.response)}`)
-    if (r.changes.length > 0) out.push(`  - Changed: ${r.changes.join(", ")}${r.resolved_in ? ` in ${r.resolved_in}` : ""}`)
+    const items = itemsFor(paper, r.id).filter((x) => x.item.status !== "dropped")
+    for (const { revision, item } of items)
+      out.push(`  - ${item.status === "done" ? "Changed" : `Planned (${item.status})`}${item.changes.length > 0 ? `: ${item.changes.join(", ")}` : ""} in ${revision.version} (${item.id})`)
+    // A comment answered before revisions existed keeps its own list.
+    if (items.length === 0 && r.changes.length > 0) out.push(`  - Changed: ${r.changes.join(", ")}${r.resolved_in ? ` in ${r.resolved_in}` : ""}`)
   }
   out.push("")
   return out.join("\n")

@@ -6,6 +6,7 @@ import type { Issue } from "./issues.ts"
 import { activeSections, inventory, isResolved, loadPaper, ownText, paperSectionHash, recordHash, resolveRef, sectionRefs, type PaperRoot, type Resolved } from "./paper.ts"
 import { parseCellRef, parseRef } from "./paper-ref.ts"
 import { paperSectionId } from "./paper-schema.ts"
+import { checkRevisions } from "./paper-revision.ts"
 import { CELL_RE, CITE_RE, findBareNumber } from "./text.ts"
 import { hasErrors } from "./validate.ts"
 
@@ -17,7 +18,7 @@ export interface PaperValidation {
 }
 
 /** Warnings that stop `paper export`: the paper is not in a state to be handed to a typesetting tool. */
-export const EXPORT_BLOCKERS = ["W-PAPER-STALE", "W-PRODUCT-NOT-OK", "W-REVIEW-PENDING"] as const
+export const EXPORT_BLOCKERS = ["W-CHANGE-UNLISTED", "W-PAPER-STALE", "W-PRODUCT-NOT-OK", "W-REVIEW-PENDING", "W-REVISION-UNPLANNED"] as const
 
 export { hasErrors }
 
@@ -179,16 +180,18 @@ export function validatePaper(dir: string): PaperValidation {
   }
 
   // ----------------------------------------------------------------- reviews
+  /** A study object or a section of the outline, as comments and revision items name them. */
+  const checkChange = (text: string, id: string, file: string) => {
+    if (paperSectionId.safeParse(text).success) {
+      if (!sectionIds.has(text)) log.add("E-REF", id, file, `${text} is not a section of the outline`)
+    } else need(text, id, file)
+  }
   const versions = new Set(paper.snapshots.map((s) => s.data.version))
   for (const r of paper.reviews) {
     const d = r.data
     if (!versions.has(d.on)) log.add("E-REF", d.id, r.file, `the comment is on ${d.on}, which has no snapshot`)
     if (d.resolved_in && !versions.has(d.resolved_in)) log.add("E-REF", d.id, r.file, `resolved_in ${d.resolved_in} has no snapshot`)
-    for (const text of [...d.concerns, ...d.changes]) {
-      if (paperSectionId.safeParse(text).success) {
-        if (!sectionIds.has(text)) log.add("E-REF", d.id, r.file, `${text} is not a section of the outline`)
-      } else need(text, d.id, r.file)
-    }
+    for (const text of [...d.concerns, ...d.changes]) checkChange(text, d.id, r.file)
     if (d.disposition === "pending") log.add("W-REVIEW-PENDING", d.id, r.file, `comment ${d.id} (${d.label}${d.reviewer === "ai" ? ", AI reviewer" : ""}) has no response yet`)
   }
 
@@ -209,6 +212,9 @@ export function validatePaper(dir: string): PaperValidation {
       } else if (recordHash(resolved) !== entry.sha256) log.add("W-PAPER-STALE", entry.ref, latest.file, `${entry.ref} has changed since ${latest.data.version}${where}`)
     }
   }
+
+  // --------------------------------------------------------------- revisions
+  checkRevisions(paper, log, checkChange)
 
   return { paper, inventory: inv, issues: log.sorted() }
 }

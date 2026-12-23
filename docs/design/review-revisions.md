@@ -1,6 +1,6 @@
 # Design: from review comments to the next version
 
-**Status:** Proposed. Nothing here is implemented yet. It extends step 11 of [UC-3 Author a paper](../use-cases/uc-3-author.md) and replaces gap 3 there (`origin: V-00N` is not enforced). When it is implemented, the parts that hold move into UC-3 and this file is removed.
+**Status:** Implemented in `paperflow`, except `paperflow paper verify` (see [New issue codes](#new-issue-codes)). The viewer history view and the demo migration are still to do. It extends step 11 of [UC-3 Author a paper](../use-cases/uc-3-author.md) and replaces gap 3 there (`origin: V-00N` is not enforced). When it is implemented, the parts that hold move into UC-3 and this file is removed.
 
 ## The problem
 
@@ -78,13 +78,15 @@ For each entry under `changes` the CLI compares the current state with the `from
 | `newly_used` | The object existed, but the paper did not use it at `from` | Not in the `from` snapshot's `objects` |
 | `modified` | The paper used it at `from`, and its record hash differs now | Hash in the `from` snapshot |
 | `unchanged` | The paper used it at `from`, and the hash is the same | Hash in the `from` snapshot |
+| `removed` | The paper used it at `from` and no longer does | In the `from` snapshot's `objects`, not used now |
+| `unused` | The paper used it neither at `from` nor now | Neither |
 
-A paper section (`PS-N`) is `added` or `modified` by the same comparison against the snapshot's `sections`.
+A paper section (`PS-N`) is `added`, `modified` or `removed` by the same comparison against the snapshot's `sections`. `removed` and `unused` are shown by `paper status` but need no reason: nothing of them is in the next version.
 
 - An `added` object is work done after the results and the review were known. The export index and the viewer show it as such, and the `revise-paper` Skill asks that the text treat its results as exploratory. This replaces `origin: V-00N`, and needs nothing in the study record.
 - The Author lists what was touched, not the whole chain. A new question usually brings a dataset, a product and a report section with it; what lies downstream of a listed object is derived from the existing links (the same walk as `paperflow impact`) and shown in `paper status` and the viewer. It is not stored.
 - Hypotheses keep their own rule: one registered or frozen late, or changed, is already a warning in the study (UC-2).
-- **Nothing changes without a reason.** Every study object the paper uses that is `added`, `newly_used` or `modified` since `from`, and every paper section that is `added` or `modified`, must be listed in an item or lie downstream of an object that is. Otherwise it is `W-CHANGE-UNLISTED`, which blocks the snapshot and the export. `--force` does not lift it; it only concerns uncommitted changes. The fix is an item with a reason, `internal` when the reason is not for publication.
+- **Nothing changes without a reason.** Every study object the paper uses that is `added`, `newly_used` or `modified` since `from`, and every paper section that is `added` or `modified`, must be listed in an item or be covered by one: downstream of a listed object, a section that takes a listed report section (`from`), or an `added` or `newly_used` object that a listed section uses. Otherwise it is `W-CHANGE-UNLISTED`, which blocks the snapshot and the export. `--force` does not lift it; it only concerns uncommitted changes. The fix is an item with a reason, `internal` when the reason is not for publication.
 
 ## Snapshots, commits and tags
 
@@ -133,9 +135,10 @@ v1 ──(V-00N on v1)──▶ revisions/v2 ──▶ v2 ──(V-00N on v2)─
 | `W-CHANGE-UNLISTED` | warning | An object the paper uses, or a paper section, changed since `from` and is neither listed in an item nor downstream of one. Blocks the snapshot and the export |
 | `W-SNAPSHOT-UNTAGGED` | warning | A committed snapshot has no `paper/<name>/vN` tag, for example one taken before this change |
 | `W-SNAPSHOT-DIRTY` | warning | A snapshot was forced over uncommitted changes (`dirty: true`), so its commit cannot reproduce it |
-| `W-NO-GIT` | warning | The paper or a study is not in a Git repository, so changes cannot be classed and old versions cannot be recovered |
+| `W-REVIEW-RESOLVED` | warning | A comment's stored `resolved_in` differs from the version the revisions settle it in |
+| `W-NO-GIT` | warning | The paper or a study is not in a Git repository, so changes cannot be classed and old versions cannot be recovered. `paper validate` reports it only for a paper with revisions; `paper snapshot` reports it and writes the snapshot without a commit or tag |
 
-`paperflow paper verify vN` (a separate, slower command) reads every study at its recorded commit, recomputes the hashes and reports `E-SNAPSHOT-HASH` when they differ from the snapshot, for example after a tag was moved or history was rewritten. A study recorded with `dirty: true` is skipped and named instead, since no commit holds its content.
+Not implemented yet: `paperflow paper verify vN` (a separate, slower command) reads every study at its recorded commit, recomputes the hashes and reports `E-SNAPSHOT-HASH` when they differ from the snapshot, for example after a tag was moved or history was rewritten. A study recorded with `dirty: true` is skipped and named instead, since no commit holds its content.
 
 `E-REF`, `E-SCHEMA` and `E-ACTOR` apply to revisions as to other records; `E-SCHEMA` includes an item without a `reason` or a `visibility`. `W-REVIEW-PENDING` is unchanged.
 
@@ -143,13 +146,13 @@ v1 ──(V-00N on v1)──▶ revisions/v2 ──▶ v2 ──(V-00N on v2)─
 
 | Repository | Change |
 | --- | --- |
-| `paperflow` | `RevisionSchema` and snapshot `studies` in `src/paper-schema.ts`; the checks above in `src/paper-validate.ts`; Git access in one module (reads; the snapshot commit and tag; the push with `--push`); `--force` and `--push` on `paper snapshot`; `paper new revision`, `paper new item`, `paper item`, `paper verify`; classes and downstream in `paper status`; `public` items in the export index; the AI reviewer prompt reads changes from items (`src/ai-review.ts`); `revise-paper`, `battle-test-paper` and `write-paper` Skills; `references/issues.md`; tests and fixtures in one commit with the code |
+| `paperflow` | `RevisionSchema` and snapshot `studies` in `src/paper-schema.ts`; the checks above in `src/paper-validate.ts`; Git access in one module (reads; the snapshot commit and tag; the push with `--push`); `--force` and `--push` on `paper snapshot`; `paper new revision`, `paper new item`, `paper item` (`paper verify` is still to do); classes and downstream in `paper status`; `public` items in the export index; the AI reviewer prompt reads changes from items (`src/ai-review.ts`); `revise-paper`, `battle-test-paper` and `write-paper` Skills; `references/issues.md`; tests and fixtures in one commit with the code |
 | `paperflow-viewer` | The paper history view, with internal items marked; comments show their item, and settled-in is derived |
 | `paperflow-demo-asr-compressed-audio` | Tag the existing `v1` and `v2` by hand (they were committed before this change); open `revisions/v3.yaml`; add an `internal` item for any change since `v2` that no comment asked for; work `V-012` (repeat the timing runs) through the study; snapshot `v3` |
 
 ## Compatibility
 
-- A review record with `changes` or `resolved_in` stays valid. `paperflow paper validate` reports where it disagrees with the revisions. A one-time step in the `revise-paper` Skill moves those `changes` into an item of `revisions/<resolved_in>.yaml`.
+- A review record with `changes` or `resolved_in` stays valid. A comment with `resolved_in` and no item is not `W-REVISION-UNPLANNED`; where `resolved_in` disagrees with the revisions, `paperflow paper validate` reports `W-REVIEW-RESOLVED`. A one-time step in the `revise-paper` Skill moves those `changes` into an item of `revisions/<resolved_in>.yaml`.
 - `origin` fields already written in study records are left alone. They are ignored, as every unknown field is.
 - Snapshot `schema_version` `1.0` files keep working, as described above.
 

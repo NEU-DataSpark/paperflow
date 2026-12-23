@@ -6,7 +6,7 @@ import { describe, expect, it } from "vite-plus/test"
 import { parse, stringify } from "yaml"
 
 import { EXIT } from "../src/exit-codes.ts"
-import { exec, type Issue } from "./helpers.ts"
+import { commitAll, exec, git, gitInit, type Issue } from "./helpers.ts"
 
 const SKILLS = resolve(import.meta.dirname, "../skills/paperflow")
 const SUB_SKILLS = [
@@ -320,6 +320,9 @@ describe("a paper built from that study by following write-paper and revise-pape
 
     expect(index.sections.find((x) => x.id === "PS-3")?.overrides).toBe("commute:R-1")
 
+    // The Author puts the study and the paper under Git, as revise-paper needs.
+    gitInit(dirname(paper))
+
     // revise-paper: a comment is recorded, blocks the export until it has a response, and the paper is revised
     pf("paper", "new", "review", paper, "--on", "v1", "--label", "R1", "--gist", "Only two pairs were checked.", "--concern", "commute:P-001", "--concern", "PS-3")
     expect(codes(paper)).toContain("W-REVIEW-PENDING")
@@ -343,21 +346,40 @@ describe("a paper built from that study by following write-paper and revise-pape
     expect(stale.find((i) => i.code === "W-PAPER-STALE" && i.id === "commute:R-1")?.message).toContain("PS-2")
     expect(exec(["paper", "export", paper]).exit).toBe(EXIT.FAILED)
 
-    // The Author reads it, copies the new hash from the message, and takes the next version.
+    // The Author reads it and copies the new hash from the message.
     const message = stale.find((i) => i.code === "W-OVERRIDE-SOURCE-CHANGED")!.message
     const hash = /overrides_sha256: ([0-9a-f]{64})/.exec(message)?.[1]
     expect(hash).toBeDefined()
     change(at("outline.yaml"), (v) => {
       v.sections.find((s: { id: string }) => s.id === "PS-3").overrides_sha256 = hash
     })
+
+    // revise-paper, steps 3 to 6: no comment asked for the study's change, so it gets an item of its own, with a reason kept for the team.
+    expect(stale.filter((i) => i.code === "W-CHANGE-UNLISTED").map((i) => i.id)).toEqual(["PS-2", "commute:R-1"])
+    expect(exec(["paper", "snapshot", paper]).err).toContain("W-CHANGE-UNLISTED")
+    pf("paper", "new", "revision", paper)
+    pf("paper", "new", "item", paper, "--reason", "The study's report gained a paragraph; PS-2 takes it as it is and PS-3 keeps its own text.", "--visibility", "internal")
+    pf("paper", "item", "A-1", paper, "--change", "commute:R-1", "--status", "done")
+    expect(codes(paper)).not.toContain("W-CHANGE-UNLISTED")
+
+    // step 8: commit, then the next version. The snapshot refuses over uncommitted work, then commits its file alone and tags it.
+    expect(exec(["paper", "snapshot", paper]).err).toContain("uncommitted changes")
+    commitAll(dirname(paper), "Revise the paper")
     pf("paper", "snapshot", paper)
-    expect(parse(readFileSync(at("snapshots/v2.yaml"), "utf8")).based_on).toBe("v1")
-    change(at("reviews/V-001.yaml"), (v) => {
-      v.resolved_in = "v2"
-    })
+    const v2 = parse(readFileSync(at("snapshots/v2.yaml"), "utf8"))
+    expect(v2.based_on).toBe("v1")
+    expect(v2.studies.commute.commit).toBe(git(dirname(paper), "rev-parse", "HEAD~1"))
+    expect(git(dirname(paper), "rev-parse", "paper/commute-paper/v2^{commit}")).toBe(git(dirname(paper), "rev-parse", "HEAD"))
+    expect(git(dirname(paper), "show", "--name-only", "--format=%s", "HEAD").split("\n")).toEqual(["paper(commute-paper): snapshot v2", "", "paper/snapshots/v2.yaml"])
+    // v1 was taken before the folder was under Git, so it has no tag; the Skill tags it by hand.
+    expect(codes(paper)).toEqual(["W-SNAPSHOT-UNTAGGED"])
+    git(dirname(paper), "tag", "-a", "paper/commute-paper/v1", git(dirname(paper), "rev-list", "-1", "HEAD", "--", "paper/snapshots/v1.yaml"), "-m", "commute-paper v1")
     expect(paperIssues(paper)).toEqual([])
+    // An internal item stays out of the export index.
     pf("paper", "export", paper, "--out", indexFile)
-    expect((JSON.parse(readFileSync(indexFile, "utf8")) as { paper: { snapshot: string } }).paper.snapshot).toBe("v2")
+    const index2 = JSON.parse(readFileSync(indexFile, "utf8")) as { paper: { snapshot: string }; revisions: unknown }
+    expect(index2.paper.snapshot).toBe("v2")
+    expect(index2.revisions).toEqual([{ version: "v2", from: "v1", items: [] }])
 
     // Every paper command since the study's own change left the study as it was. (`paper validate` of the study is read-only: no registry file is written.)
     expect(treeHash(study)).toBe(studyAfterEdit)

@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process"
 import { cpSync, existsSync, mkdtempSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
@@ -71,4 +72,30 @@ export function copyFixture(name: string): string {
 /** The issues `validate` reports for a study, read from its `--json` output. */
 export function issuesOf(dir: string): Issue[] {
   return (JSON.parse(exec(["validate", dir, "--json", "--no-registry"]).out) as { issues: Issue[] }).issues
+}
+
+/** Runs git in a folder and returns its trimmed output; fails the test when git fails. */
+export function git(dir: string, ...args: string[]): string {
+  const r = spawnSync("git", ["-C", dir, ...args], { encoding: "utf8" })
+  if (r.status !== 0) throw new Error(`git ${args.join(" ")} failed: ${r.stderr}`)
+  return r.stdout.trim()
+}
+
+/** Makes a folder a Git repository with a committer and no signing, and commits what is in it. */
+export function gitInit(dir: string): void {
+  git(dir, "init", "-q", "-b", "main")
+  for (const [key, value] of [
+    ["user.name", "Test Author"],
+    ["user.email", "author@example.org"],
+    ["commit.gpgsign", "false"],
+    ["tag.gpgsign", "false"],
+  ] as const)
+    git(dir, "config", key, value)
+  commitAll(dir, "start")
+}
+
+/** Commits every change in the repository. */
+export function commitAll(dir: string, message: string): void {
+  git(dir, "add", "-A")
+  git(dir, "commit", "-q", "--allow-empty", "-m", message)
 }

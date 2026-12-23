@@ -71,3 +71,14 @@ Same shape as above, with file paths relative to the paper root. A paper also re
 | `W-OVERRIDE-SOURCE-CHANGED` | warning | A report section that a paper section replaced has changed since | Read it, follow it or not, then copy the new hash from the message into `overrides_sha256` |
 | `W-PAPER-STALE` | warning | A study object the paper used changed since the latest snapshot. Blocks the export | Update the affected sections, then `paperflow paper snapshot` |
 | `W-REVIEW-PENDING` | warning | A review comment has no disposition yet. Blocks the export | Decide and respond ([revise-paper](../revise-paper/SKILL.md)) |
+| `E-REVISION-FROM` | error | A revision's `from` is not the snapshot before its `version`, or a second revision is open | Set `from` to the latest snapshot; keep one open revision |
+| `E-COMMENT-TWICE` | error | A comment is in two items of the same revision | Answer it in one item |
+| `E-ITEM-EMPTY` | error | A `done` item lists no change | `paperflow paper item A-1 --change <ref>`, or drop the item and say why |
+| `E-SNAPSHOT-COMMIT` | error | A commit a snapshot records for a study is not in that study's repository | Fetch the history that has it; do not rewrite history a snapshot names |
+| `W-REVISION-UNPLANNED` | warning | A comment is `addressed` or `partly` but in no revision item. Blocks the export | `paperflow paper new item --comment V-00N` ([revise-paper](../revise-paper/SKILL.md)) |
+| `W-CHANGE-UNCHANGED` | warning | An item lists an object or section that did not change since `from` | Remove it from `changes`, or make the change |
+| `W-CHANGE-UNLISTED` | warning | An object the paper uses, or a paper section, changed since the latest snapshot and is neither listed in an item nor downstream of one. Blocks the snapshot and the export | Add an item with a reason, `internal` when the reason is not for publication |
+| `W-REVIEW-RESOLVED` | warning | A comment stores `resolved_in`, and the revisions settle it in another version | Remove `resolved_in`; it is derived |
+| `W-SNAPSHOT-UNTAGGED` | warning | A committed snapshot has no `paper/<name>/vN` tag | Tag the commit that added it (`git tag -a`) and push the tag |
+| `W-SNAPSHOT-DIRTY` | warning | A snapshot was forced over uncommitted changes, so its commit cannot reproduce it | Nothing to fix; take the next snapshot from committed work |
+| `W-NO-GIT` | warning | The paper or a study is not in a Git repository, so changes cannot be classed and old versions cannot be recovered | Put them under Git |

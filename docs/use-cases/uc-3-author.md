@@ -67,14 +67,14 @@ snapshots/v1.yaml          hashes of every object the paper used, and of every s
 8. **Snapshot.** `paperflow paper snapshot` writes `v1`. It refuses while there are errors, and records the hash of every object the paper used and of every section's text. It is the version that is submitted.
 9. **Export index.** `paperflow paper export --out index.json` is read-only for the records and writes an index that points to everything a typesetting tool needs (see below). It refuses (exit 1) while there are errors, `W-PAPER-STALE`, `W-PRODUCT-NOT-OK` or `W-REVIEW-PENDING`, when there is no snapshot, and when a section changed since the latest snapshot.
 10. **Typeset (outside Paperflow).** The external tool reads the index and the files it names. Paperflow does not read or judge the product, and has no command for recording it (see the end).
-11. **Review and revise.** Each reviewer comment becomes a small record (`paperflow paper new review`, which writes `reviews/V-001.yaml`): an anonymous label, a one-line gist, links to the hypotheses, products or sections it concerns, a disposition (`addressed`, `partly`, `declined`, `pending`) and the response. Revising goes back to Inventory or Sort, then Draft, Check and a new snapshot, `v2`. How the work between two snapshots is to be recorded, and how Git keeps the earlier versions, is proposed in [Design: from review comments to the next version](../design/review-revisions.md).
+11. **Review and revise.** Each reviewer comment becomes a small record (`paperflow paper new review`, which writes `reviews/V-001.yaml`): an anonymous label, a one-line gist, links to the hypotheses, products or sections it concerns, a disposition (`addressed`, `partly`, `declined`, `pending`) and the response. Revising goes back to Inventory or Sort, then Draft, Check and a new snapshot, `v2`. The work between two snapshots is a revision record (`paperflow paper new revision`, then `paper new item` and `paper item`, which write `revisions/v2.yaml`): items that answer comments, each with a reason that is `public` or `internal` and the changes it made. The snapshot is refused while a change has no item, is committed and tagged `paper/<name>/vN` in Git, and can be pushed with `--push`; see [Design: from review comments to the next version](../design/review-revisions.md).
 
 ## Review comments as records
 
 - A comment links to what it concerns, so `paperflow trace` and `impact` connect the reason for a change to the change.
-- A `pending` comment is `W-REVIEW-PENDING`, and blocks the export. Every other disposition needs a non-empty `response`, and a `declined` one needs its reason in it. A comment names the snapshot it is about (`on`), and `resolved_in` the one that settled it.
+- A `pending` comment is `W-REVIEW-PENDING`, and blocks the export. Every other disposition needs a non-empty `response`, and a `declined` one needs its reason in it. A comment names the snapshot it is about (`on`). The version that settled it is derived from the revision whose `done` item answers it; a stored `resolved_in` is kept from older papers and checked against that (`W-REVIEW-RESOLVED`).
 - The objects in a comment's `concerns` and `changes` must exist (`E-REF`), and a product it points at shows up in `W-PRODUCT-NOT-OK` like any other. A response that says "we changed the rule" needs the rule's new `version` and `changes` entry (UC-2); that is a rule of the Skill and of `paperflow validate` in the study.
-- Anything added because of a comment (a hypothesis, a product) should carry `origin: V-00N` in its own record, so that a reader can see that it was done after the results and the review were known and treat it as exploratory. This is an instruction in the `revise-paper` Skill; the CLI does not check it.
+- Anything added because of a comment (a hypothesis, a product) is told apart from Git: an object that did not exist in the study at the earlier snapshot's commit is `added`, and the export index and `paper status` show it as such, so that a reader can treat it as exploratory. No `origin` field is needed.
 - Only the gist and the response are stored, never the full text of a review, and never the identity of a reviewer. Reviews are usually confidential.
 
 ## AI reviewers (battle test)
@@ -142,7 +142,7 @@ The product meets this use case when each statement is true.
 
 1. **Claim sentences are not checked** (`E-CLAIM-UNBACKED` was considered). Numbers are checked; whether a sentence is backed is a Skill rule and the Author's judgment.
 2. **Duplicate sources across studies are not detected** (`W-DUP-SOURCE` was considered).
-3. **`origin: V-00N` is not enforced** on objects added in response to a comment. The [revision design](../design/review-revisions.md) proposes to drop it and derive what was added from Git instead.
+3. **`paperflow paper verify vN` is not implemented.** Re-reading every study at its recorded commit and recomputing the hashes (`E-SNAPSHOT-HASH`) is part of the [revision design](../design/review-revisions.md) and still to do.
 4. **Typesetter write-back** (a record of the built product) has no command.
 5. **Override granularity** is a whole paper section. Replacing only one block of a referenced section is not supported.
 6. **Math and other inline formatting** are carried in the Markdown text as written. Whether equations need their own marker is not decided.

@@ -328,10 +328,12 @@ describe("paper ai-review run", () => {
     const b = build()
     expect(pf(["paper", "ai-review", "run", b.paper, "--reviewer", "claude-skeptic"], fakeAgent(ANSWER).env).exit).toBe(EXIT.OK)
     const v1 = join(b.paper, "reviews", "V-001.yaml")
-    writeFileSync(v1, stringify({ ...parse(readFileSync(v1, "utf8")), disposition: "addressed", response: "Narrowed the claim to the sample.", changes: ["PS-1"] }, { lineWidth: 0 }))
+    writeFileSync(v1, stringify({ ...parse(readFileSync(v1, "utf8")), disposition: "addressed", response: "Narrowed the claim to the sample." }, { lineWidth: 0 }))
     writeFileSync(join(b.paper, "text.md"), "## ps-1\n\nFor this sample only, the value is {{cell:s:P-001#a@v}}.\n")
+    expect(exec(["paper", "new", "revision", b.paper]).exit).toBe(EXIT.OK)
+    expect(exec(["paper", "new", "item", b.paper, "--comment", "V-001", "--reason", "Narrow the claim to the sample.", "--visibility", "public"]).exit).toBe(EXIT.OK)
+    expect(exec(["paper", "item", "A-1", b.paper, "--change", "PS-1", "--status", "done"]).exit).toBe(EXIT.OK)
     expect(exec(["paper", "snapshot", b.paper]).exit).toBe(EXIT.OK)
-    writeFileSync(v1, stringify({ ...parse(readFileSync(v1, "utf8")), resolved_in: "v2" }, { lineWidth: 0 }))
 
     const agent = fakeAgent(JSON.stringify({ comments: [] }))
     const r = pf(["paper", "ai-review", "run", b.paper, "--reviewer", "claude-skeptic"], agent.env)
@@ -340,7 +342,7 @@ describe("paper ai-review run", () => {
     expect(prompt).toContain("(snapshot v2)")
     expect(prompt).toContain("Check against the text of v2 whether the change really fixes it")
     expect(prompt).toContain("  - Response: Narrowed the claim to the sample.")
-    expect(prompt).toContain("  - Changed: PS-1 in v2")
+    expect(prompt).toContain("  - Changed: PS-1 in v2 (A-1)")
     expect(prompt).not.toContain("further pass")
   })
 
