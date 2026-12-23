@@ -30,7 +30,11 @@ export interface SnapshotOptions {
   force?: boolean
   /** Push the branch and the new tag to the remote the current branch tracks. */
   push?: boolean
+  /** Trailer lines (`Key: value`, like a co-author) appended to the snapshot commit message, for teams whose commits must carry them. */
+  trailers?: string[]
 }
+
+const TRAILER = /^[A-Za-z][A-Za-z0-9-]*: \S.*$/
 
 export interface SnapshotResult {
   version: string
@@ -55,6 +59,8 @@ const listFiles = (files: string[]) => (files.length > 8 ? `${files.slice(0, 8).
  * and over uncommitted changes unless forced. In a Git repository it then commits that one file and tags the commit `paper/<name>/vN`.
  */
 export function takeSnapshot(dir: string, options: SnapshotOptions = {}): Outcome<SnapshotResult> {
+  const badTrailer = (options.trailers ?? []).find((t) => !TRAILER.test(t))
+  if (badTrailer !== undefined) return { ok: false, reasons: [`'${badTrailer}' is not a trailer line; write it as Key: value, like 'Co-Authored-By: Name <mail>'`], issues: [] }
   const v = validatePaper(dir)
   if (hasErrors(v.issues)) return { ok: false, reasons: ["the paper has errors; fix them before taking a snapshot"], issues: v.issues }
   const paper = v.paper
@@ -137,7 +143,7 @@ export function takeSnapshot(dir: string, options: SnapshotOptions = {}): Outcom
   if (!paperRepo) return { ok: true, reasons: [], issues, result }
 
   const name = paper.config?.data.name ?? "paper"
-  const committedFile = commitFile(paperRepo, `${paperRepo.prefix}${file}`, `paper(${name}): snapshot ${version}`)
+  const committedFile = commitFile(paperRepo, `${paperRepo.prefix}${file}`, `paper(${name}): snapshot ${version}${options.trailers?.length ? `\n\n${options.trailers.join("\n")}` : ""}`)
   if (!committedFile.ok) return { ok: false, reasons: [`wrote ${file} but could not commit it: ${committedFile.err}`], issues, result }
   result.commit = head(paperRepo)
   const tagged = tagHead(paperRepo, tag, `${name} ${version}`)

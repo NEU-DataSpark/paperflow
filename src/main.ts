@@ -220,6 +220,7 @@ function buildProgram(io: Io, finish: (code: ExitCode) => void, viewerEnv: Viewe
   paperRoot(paper.command("snapshot").description("Record the hash of every study object and section the paper uses as the next version, then commit and tag it in Git"))
     .option("--force", "take the snapshot over uncommitted changes (it is marked dirty); nothing else is lifted")
     .option("--push", "push the branch and the new tag to the remote the current branch tracks")
+    .option("--trailer <line>", "a trailer line for the snapshot commit, like 'Co-Authored-By: Name <mail>'; repeat for several", collect)
     .action((dir: string, o: PaperOptions) => finish(paperSnapshotCommand(dir, o, io)))
   paperRoot(paper.command("export").description("Write the index of locations and hashes that a typesetting tool reads"))
     .option("--out <file>", "write the index to a file instead of standard output")

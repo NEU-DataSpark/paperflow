@@ -170,7 +170,7 @@ export function paperStatusCommand(dir: string, o: PaperOptions, io: Io): ExitCo
 // ------------------------------------------------------------ snapshot
 
 export function paperSnapshotCommand(dir: string, o: PaperOptions, io: Io): ExitCode {
-  const out = takeSnapshot(dir, { force: o.force === true, push: o.push === true })
+  const out = takeSnapshot(dir, { force: o.force === true, push: o.push === true, trailers: asList(o.trailer) })
   const warnings = out.issues.filter((i) => i.code === "W-NO-GIT")
   if (!out.ok) {
     if (o.json) json(io, { ok: false, reasons: out.reasons, issues: out.issues, ...(out.result ? { result: out.result } : {}) })

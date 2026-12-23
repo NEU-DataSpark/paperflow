@@ -640,6 +640,18 @@ describe("revisions", () => {
     ).toEqual(["v3"])
   })
 
+  it("adds trailer lines to the snapshot commit, and refuses a line that is not a trailer", () => {
+    const b = build()
+    gitInit(b.root)
+    const bad = b.pf("snapshot", b.paper, "--trailer", "Hagicode")
+    expect(bad.exit).toBe(EXIT.FAILED)
+    expect(bad.err).toMatch(/not a trailer line/)
+    expect(existsSync(join(b.paper, "snapshots/v1.yaml"))).toBe(false)
+    expect(b.pf("snapshot", b.paper, "--trailer", "Co-Authored-By: Hagicode <noreply@hagicode.com>", "--trailer", "Reviewed-by: A <a@example.org>").exit).toBe(EXIT.OK)
+    expect(git(b.root, "log", "-1", "--format=%B")).toBe("paper(demo-paper): snapshot v1\n\nCo-Authored-By: Hagicode <noreply@hagicode.com>\nReviewed-by: A <a@example.org>")
+    expect(git(b.root, "log", "-1", "--format=%(trailers:key=Co-Authored-By,valueonly)")).toBe("Hagicode <noreply@hagicode.com>")
+  })
+
   it("exports the public items of closed revisions only", () => {
     const b = build()
     b.pf("snapshot", b.paper)
