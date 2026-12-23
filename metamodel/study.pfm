@@ -8,6 +8,7 @@
 //   json        where parts of the object appear in the `--json` output of the CLI (`{ id, kind, file, data }`);
 //               without it the object appears as it is read
 //   link        a reference: its relation name, the kind it points to, and the paths in the object it is read from.
+//               `to rule@version` reads values written `name@3`; a path that ends `with version` reads the version from that field beside it.
 //               A reference to a retired object is dropped from the overview and the graphs.
 
 kind source {
@@ -59,7 +60,7 @@ kind product {
   link tests to hypothesis: declared.tests[], envelope.data.tests[]
   link answers to question: declared.answers[], envelope.data.answers[]
   link inputs to dataset: declared.inputs[], envelope.data.inputs[].ref
-  link rules to rule@version: declared.rules[], envelope.data.rules[].name
+  link rules to rule@version: declared.rules[], envelope.data.rules[].name with version
 }
 
 kind section {

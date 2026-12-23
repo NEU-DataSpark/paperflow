@@ -15,7 +15,8 @@ Kind:
         links+=Link*
     '}';
 
-// `to rule@version` marks references written as `name@3`: only the name before `@` points to the rule.
+// `to rule@version` marks versioned references. A value is written `name@3`, and only the name before `@` points to the rule,
+// unless its path ends `with` the field beside it that holds the version: `envelope.data.rules[].name with version`.
 Link:
     'link' rel=ID 'to' target=[Kind:ID] (versioned?='@version')? ':' paths+=Path (',' paths+=Path)*;
 
@@ -25,15 +26,16 @@ View:
     from=Path 'as' to=Path;
 
 // A path into an object: `data.basis[].source`. `[]` steps into every element of a list.
+// `with` is only for the paths of a versioned link (see Link).
 Path:
-    segments+=Segment ('.' segments+=Segment)*;
+    segments+=Segment ('.' segments+=Segment)* ('with' version=FieldName)?;
 
 Segment:
     name=FieldName (many?='[]')?;
 
 // Field names may be keywords of this language, such as `file`.
 FieldName returns string:
-    ID | 'kind' | 'prefix' | 'collection' | 'file' | 'default' | 'retired' | 'when' | 'is' | 'json' | 'as' | 'link' | 'to';
+    ID | 'kind' | 'prefix' | 'collection' | 'file' | 'default' | 'retired' | 'when' | 'is' | 'json' | 'as' | 'link' | 'to' | 'with';
 
 hidden terminal WS: /\s+/;
 terminal ID: /[_a-zA-Z][\w-]*/;

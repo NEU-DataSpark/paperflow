@@ -21,6 +21,8 @@ export interface LinkSpec<T> {
   paths: readonly (readonly string[])[]
   /** The values of the reference in one object, read from every path. Missing values are `undefined`. */
   read: (object: T) => (string | undefined)[]
+  /** The versions of the paths that name a version field (`with version`), so that `tsc` checks the field exists. */
+  readVersions?: (object: T) => (string | number | undefined)[]
 }
 
 export interface KindSpec<C extends Collection> {
@@ -93,7 +95,7 @@ export const METAMODEL: { source: KindSpec<"sources">; hypothesis: KindSpec<"hyp
       { rel: "tests", target: "hypothesis", versioned: false, paths: [["declared", "tests[]"], ["envelope", "data", "tests[]"]], read: (o) => [...(o.declared?.tests ?? []), ...(o.envelope?.data?.tests ?? [])] },
       { rel: "answers", target: "question", versioned: false, paths: [["declared", "answers[]"], ["envelope", "data", "answers[]"]], read: (o) => [...(o.declared?.answers ?? []), ...(o.envelope?.data?.answers ?? [])] },
       { rel: "inputs", target: "dataset", versioned: false, paths: [["declared", "inputs[]"], ["envelope", "data", "inputs[]", "ref"]], read: (o) => [...(o.declared?.inputs ?? []), ...(o.envelope?.data?.inputs ?? []).flatMap((x0) => [x0.ref])] },
-      { rel: "rules", target: "rule", versioned: true, paths: [["declared", "rules[]"], ["envelope", "data", "rules[]", "name"]], read: (o) => [...(o.declared?.rules ?? []), ...(o.envelope?.data?.rules ?? []).flatMap((x0) => [x0.name])] },
+      { rel: "rules", target: "rule", versioned: true, paths: [["declared", "rules[]"], ["envelope", "data", "rules[]", "name"]], read: (o) => [...(o.declared?.rules ?? []), ...(o.envelope?.data?.rules ?? []).flatMap((x0) => [x0.name])], readVersions: (o) => (o.envelope?.data?.rules ?? []).flatMap((x0) => [x0.version]) },
     ],
   },
   section: {

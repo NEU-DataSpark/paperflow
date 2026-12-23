@@ -16,6 +16,8 @@ export interface SharedLink {
   /** Values are written `name@3`; only the name points to the target. */
   versioned: boolean
   paths: readonly (readonly string[])[]
+  /** For each path, the field beside its last one that holds the version (the value is then a plain name), or null. */
+  versions: readonly (string | null)[]
 }
 
 export interface SharedKind {
@@ -32,48 +34,48 @@ export const SHARED_METAMODEL: Record<Kind, SharedKind> = {
   hypothesis: {
     retired: { path: ["data", "lifecycle"], value: "retired" },
     links: [
-      { rel: "basis", target: "source", versioned: false, paths: [["data", "basis[]", "source"]] },
-      { rel: "expects", target: "product", versioned: false, paths: [["data", "expects[]"]] },
-      { rel: "rule-test", target: "product", versioned: false, paths: [["data", "decision_rule", "tests[]", "product"]] },
-      { rel: "rule-question", target: "question", versioned: false, paths: [["data", "decision_rule", "tests[]", "question"], ["data", "decision_rule", "questions[]"]] },
-      { rel: "report_slot", target: "section", versioned: false, paths: [["data", "report_slot"]] },
+      { rel: "basis", target: "source", versioned: false, paths: [["data", "basis[]", "source"]], versions: [null] },
+      { rel: "expects", target: "product", versioned: false, paths: [["data", "expects[]"]], versions: [null] },
+      { rel: "rule-test", target: "product", versioned: false, paths: [["data", "decision_rule", "tests[]", "product"]], versions: [null] },
+      { rel: "rule-question", target: "question", versioned: false, paths: [["data", "decision_rule", "tests[]", "question"], ["data", "decision_rule", "questions[]"]], versions: [null, null] },
+      { rel: "report_slot", target: "section", versioned: false, paths: [["data", "report_slot"]], versions: [null] },
     ],
   },
   question: {
     retired: { path: ["data", "status"], value: "retired" },
     links: [
-      { rel: "question-of", target: "hypothesis", versioned: false, paths: [["data", "hypothesis"]] },
-      { rel: "data_needs", target: "dataset", versioned: false, paths: [["data", "data_needs[]"]] },
+      { rel: "question-of", target: "hypothesis", versioned: false, paths: [["data", "hypothesis"]], versions: [null] },
+      { rel: "data_needs", target: "dataset", versioned: false, paths: [["data", "data_needs[]"]], versions: [null] },
     ],
   },
   dataset: {
     retired: { path: ["data", "status"], value: "retired" },
     links: [
-      { rel: "derived_from", target: "dataset", versioned: false, paths: [["data", "derived_from[]"]] },
-      { rel: "cites", target: "source", versioned: false, paths: [["data", "method", "cites[]", "source"]] },
-      { rel: "derive-rules", target: "rule", versioned: true, paths: [["data", "derive", "rules[]"]] },
+      { rel: "derived_from", target: "dataset", versioned: false, paths: [["data", "derived_from[]"]], versions: [null] },
+      { rel: "cites", target: "source", versioned: false, paths: [["data", "method", "cites[]", "source"]], versions: [null] },
+      { rel: "derive-rules", target: "rule", versioned: true, paths: [["data", "derive", "rules[]"]], versions: [null] },
     ],
   },
   rule: {
     retired: { path: ["data", "status"], value: "retired" },
     links: [
-      { rel: "cites", target: "source", versioned: false, paths: [["data", "cites[]", "source"]] },
+      { rel: "cites", target: "source", versioned: false, paths: [["data", "cites[]", "source"]], versions: [null] },
     ],
   },
   product: {
     retired: { path: ["data", "declared", "status"], value: "retired" },
     links: [
-      { rel: "tests", target: "hypothesis", versioned: false, paths: [["data", "declared", "tests[]"], ["data", "envelope", "tests[]"]] },
-      { rel: "answers", target: "question", versioned: false, paths: [["data", "declared", "answers[]"], ["data", "envelope", "answers[]"]] },
-      { rel: "inputs", target: "dataset", versioned: false, paths: [["data", "declared", "inputs[]"], ["data", "envelope", "inputs[]", "ref"]] },
-      { rel: "rules", target: "rule", versioned: true, paths: [["data", "declared", "rules[]"], ["data", "envelope", "rules[]", "name"]] },
+      { rel: "tests", target: "hypothesis", versioned: false, paths: [["data", "declared", "tests[]"], ["data", "envelope", "tests[]"]], versions: [null, null] },
+      { rel: "answers", target: "question", versioned: false, paths: [["data", "declared", "answers[]"], ["data", "envelope", "answers[]"]], versions: [null, null] },
+      { rel: "inputs", target: "dataset", versioned: false, paths: [["data", "declared", "inputs[]"], ["data", "envelope", "inputs[]", "ref"]], versions: [null, null] },
+      { rel: "rules", target: "rule", versioned: true, paths: [["data", "declared", "rules[]"], ["data", "envelope", "rules[]", "name"]], versions: [null, "version"] },
     ],
   },
   section: {
     retired: { path: ["data", "status"], value: "retired" },
     links: [
-      { rel: "answers", target: "hypothesis", versioned: false, paths: [["data", "answers[]"]] },
-      { rel: "uses", target: "product", versioned: false, paths: [["data", "uses[]"], ["data", "blocks[]", "product"]] },
+      { rel: "answers", target: "hypothesis", versioned: false, paths: [["data", "answers[]"]], versions: [null] },
+      { rel: "uses", target: "product", versioned: false, paths: [["data", "uses[]"], ["data", "blocks[]", "product"]], versions: [null, null] },
     ],
   },
 }

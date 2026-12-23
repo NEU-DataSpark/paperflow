@@ -199,6 +199,22 @@ describe("withoutRetired", () => {
   })
 })
 
+describe("version fields", () => {
+  it("allows a version field only on a path of a versioned link, beside a field", async () => {
+    const { errors } = await parseMetamodel(`
+      kind rule { collection rules retired when data.status with version is "retired" }
+      kind product {
+        collection products
+        retired when declared.status is "retired"
+        link inputs to rule: declared.inputs[] with version
+        link rules to rule@version: declared.rules[] with version, envelope.data.rules[].name with version
+      }`)
+    expect(errors.join("\n")).toMatch(/only a path of a versioned link can name a version field/)
+    expect(errors.join("\n")).toMatch(/the link 'inputs' of 'product' is not versioned/)
+    expect(errors.filter((e) => e.includes("version field sits beside"))).toHaveLength(1)
+  })
+})
+
 describe("the shared metamodel", () => {
   /** Reads a path of the shared metamodel from a `--json` entry, as paperflow-viewer does. */
   function read(value: unknown, path: readonly string[]): unknown[] {
@@ -227,11 +243,18 @@ describe("the shared metamodel", () => {
       {
         id: "P-001",
         declared: { id: "P-001", status: "retired", inputs: ["D-001"], rules: ["r@1"], answers: ["Q-001"], tests: ["H-001"] },
-        envelope: loaded("P-001", "products/P-001/product.json", { inputs: [{ ref: "D-002" }], rules: [{ name: "q" }], answers: ["Q-002"], tests: ["H-002"] }),
+        envelope: loaded("P-001", "products/P-001/product.json", { inputs: [{ ref: "D-002" }], rules: [{ name: "q", version: 4 }], answers: ["Q-002"], tests: ["H-002"] }),
       },
       { id: "P-002" },
     ],
     sections: [{ id: "R-1", file: "presentation/report.yaml", section: { id: "R-1", status: "retired", answers: ["H-001"], uses: ["P-001"], blocks: [{ text: "x" }, { product: "P-002" }] } }],
+  })
+
+  it("names the field that holds the version of a rule in a product envelope", () => {
+    const rules = SHARED_METAMODEL.product.links.find((l) => l.rel === "rules")
+    expect(rules?.versions).toEqual([null, "version"])
+    const [entry] = listEntries(full).filter((e) => e.id === "P-001")
+    expect(read(entry, ["data", "envelope", "rules[]", rules?.versions[1] ?? ""])).toEqual([4])
   })
 
   it("reads the same references and retired markers from the --json entries as the CLI reads from the study", () => {

@@ -25,6 +25,8 @@ interface SegmentNode extends AstNode {
 }
 interface PathNode extends AstNode {
   segments: SegmentNode[]
+  /** The field beside the last one that holds the version of a versioned reference. */
+  version?: string
 }
 interface LinkNode extends AstNode {
   rel: string
@@ -81,10 +83,18 @@ export async function parseMetamodel(text: string, grammar = readFileSync(GRAMMA
     if (kind.retired.segments.some((s) => s.many)) errors.push(`${at(kind.retired)} the retired field of '${kind.name}' cannot step into a list`)
     if (kind.file?.segments.some((s) => s.many)) errors.push(`${at(kind.file)} the file field of '${kind.name}' cannot step into a list`)
     for (const view of kind.views) if ([...view.from.segments, ...view.to.segments].some((s) => s.many)) errors.push(`${at(view)} a json view of '${kind.name}' cannot step into a list`)
+    for (const path of [kind.retired, ...(kind.file ? [kind.file] : []), ...kind.views.flatMap((v) => [v.from, v.to])])
+      if (path.version !== undefined) errors.push(`${at(path)} only a path of a versioned link can name a version field`)
     const rels = new Set<string>()
     for (const link of kind.links) {
       if (rels.has(link.rel)) errors.push(`${at(link)} '${kind.name}' declares the link '${link.rel}' twice`)
       rels.add(link.rel)
+      for (const path of link.paths) {
+        if (path.version === undefined) continue
+        if (!link.versioned) errors.push(`${at(path)} the link '${link.rel}' of '${kind.name}' is not versioned, so its paths name no version field`)
+        else if (path.segments.length < 2 || path.segments.at(-1)?.many)
+          errors.push(`${at(path)} a version field sits beside the last field of the path, which must be a field of a list element or an object`)
+      }
     }
     for (const path of [kind.retired, ...kind.links.flatMap((l) => l.paths)])
       if (jsonPath(kind, path) === undefined) errors.push(`${at(path)} '${pathText(path).join(".")}' of '${kind.name}' is in none of its json views`)
@@ -154,6 +164,8 @@ export function emitShared(kinds: readonly KindNode[]): string {
   out.push("  /** Values are written `name@3`; only the name points to the target. */")
   out.push("  versioned: boolean")
   out.push("  paths: readonly (readonly string[])[]")
+  out.push("  /** For each path, the field beside its last one that holds the version (the value is then a plain name), or null. */")
+  out.push("  versions: readonly (string | null)[]")
   out.push("}")
   out.push("")
   out.push("export interface SharedKind {")
@@ -172,7 +184,9 @@ export function emitShared(kinds: readonly KindNode[]): string {
       out.push("    links: [")
       for (const link of kind.links) {
         const target = link.target.ref?.name ?? link.target.$refText
-        out.push(`      { rel: ${quote(link.rel)}, target: ${quote(target)}, versioned: ${link.versioned}, paths: [${link.paths.map(path).join(", ")}] },`)
+        out.push(
+          `      { rel: ${quote(link.rel)}, target: ${quote(target)}, versioned: ${link.versioned}, paths: [${link.paths.map(path).join(", ")}], versions: [${link.paths.map((p) => (p.version === undefined ? "null" : quote(p.version))).join(", ")}] },`,
+        )
       }
       out.push("    ],")
     }
@@ -209,6 +223,8 @@ export function emit(kinds: readonly KindNode[]): string {
   out.push("  paths: readonly (readonly string[])[]")
   out.push("  /** The values of the reference in one object, read from every path. Missing values are `undefined`. */")
   out.push("  read: (object: T) => (string | undefined)[]")
+  out.push("  /** The versions of the paths that name a version field (`with version`), so that `tsc` checks the field exists. */")
+  out.push("  readVersions?: (object: T) => (string | number | undefined)[]")
   out.push("}")
   out.push("")
   out.push("export interface KindSpec<C extends Collection> {")
@@ -236,7 +252,9 @@ export function emit(kinds: readonly KindNode[]): string {
         const paths = `[${link.paths.map((p) => `[${pathText(p).map(quote).join(", ")}]`).join(", ")}]`
         const read = link.paths.length === 1 ? valuesOf("o", link.paths[0]!.segments) : `[${link.paths.map((p) => `...${valuesOf("o", p.segments)}`).join(", ")}]`
         const target = link.target.ref?.name ?? link.target.$refText
-        out.push(`      { rel: ${quote(link.rel)}, target: ${quote(target)}, versioned: ${link.versioned}, paths: ${paths}, read: (o) => ${read} },`)
+        const versioned = link.paths.flatMap((p) => (p.version === undefined ? [] : [valuesOf("o", [...p.segments.slice(0, -1), { name: p.version, many: false } as SegmentNode])]))
+        const readVersions = versioned.length === 0 ? "" : `, readVersions: (o) => ${versioned.length === 1 ? versioned[0] : `[${versioned.map((v) => `...${v}`).join(", ")}]`}`
+        out.push(`      { rel: ${quote(link.rel)}, target: ${quote(target)}, versioned: ${link.versioned}, paths: ${paths}, read: (o) => ${read}${readVersions} },`)
       }
       out.push("    ],")
     }
