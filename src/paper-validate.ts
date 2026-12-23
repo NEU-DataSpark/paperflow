@@ -121,7 +121,7 @@ export function validatePaper(dir: string): PaperValidation {
         log.add("E-REF", s.id, outlineFile, `the text ${s.text} was not found`)
       } else {
         const number = findBareNumber(body)
-        if (number !== undefined) log.add("E-NUMBER", s.id, s.text.split("#")[0]!, `bare number ${number} in text; write it as a {{cell:...}} reference or as {{literal: ...}}`)
+        if (number !== undefined) log.add("E-NUMBER", s.id, s.text.split("#")[0]!, `bare number ${number} in text; write it as a {{cell:...}} reference or as {{literal: ...}}, or put a name that contains digits in a code span`)
         for (const m of body.matchAll(CITE_RE)) {
           const source = need(m[1]!, s.id, s.text.split("#")[0]!)
           if (source && source.registered.kind !== "source") log.add("E-REF", s.id, s.text.split("#")[0]!, `${m[1]} is not a source`)
