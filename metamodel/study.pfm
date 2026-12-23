@@ -5,6 +5,8 @@
 //   collection  the field of `Study` that lists the objects of the kind
 //   file        where a reference is declared, when it is not the object's own `file`
 //   retired     the field and value that mark an object retired
+//   json        where parts of the object appear in the `--json` output of the CLI (`{ id, kind, file, data }`);
+//               without it the object appears as it is read
 //   link        a reference: its relation name, the kind it points to, and the paths in the object it is read from.
 //               A reference to a retired object is dropped from the overview and the graphs.
 
@@ -53,6 +55,7 @@ kind product {
   collection products
   file envelope.file default "products/products.yaml"
   retired when declared.status is "retired"
+  json declared as data.declared, envelope.data as data.envelope
   link tests to hypothesis: declared.tests[], envelope.data.tests[]
   link answers to question: declared.answers[], envelope.data.answers[]
   link inputs to dataset: declared.inputs[], envelope.data.inputs[].ref
@@ -63,6 +66,7 @@ kind section {
   prefix "R"
   collection sections
   retired when section.status is "retired"
+  json section as data
   link answers to hypothesis: section.answers[]
   link uses to product: section.uses[], section.blocks[].product
 }

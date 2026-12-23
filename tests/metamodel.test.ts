@@ -1,8 +1,10 @@
 import { readFileSync } from "node:fs"
 import { describe, expect, it } from "vite-plus/test"
 
-import { generate, OUTPUT_FILE, parseMetamodel } from "../scripts/metamodel.ts"
-import { declaredReferences, isRetired, linkTargets, retiredField, retiredIds, withoutRetired } from "../src/metamodel.ts"
+import { generate, OUTPUT_FILE, parseMetamodel, SHARED_FILE } from "../scripts/metamodel.ts"
+import { SHARED_METAMODEL } from "../src/generated/metamodel-shared.ts"
+import { declaredReferences, forEachObject, isRetired, linkTargets, retiredField, retiredIds, withoutRetired } from "../src/metamodel.ts"
+import { listEntries } from "../src/query.ts"
 import { IssueLog } from "../src/issues.ts"
 import { registeredObjects, type Study } from "../src/study.ts"
 
@@ -14,8 +16,22 @@ function study(parts: Partial<Record<"sources" | "hypotheses" | "questions" | "d
 const loaded = (id: string, file: string, data: Record<string, unknown>) => ({ id, file, dir: "", sha256: "", data })
 
 describe("metamodel", () => {
-  it("src/generated/metamodel.ts is generated from metamodel/study.pfm", async () => {
-    expect(readFileSync(OUTPUT_FILE, "utf8"), "run `pnpm metamodel`").toBe(await generate())
+  it("src/generated/metamodel.ts and metamodel-shared.ts are generated from metamodel/study.pfm", async () => {
+    const files = await generate()
+    expect(readFileSync(OUTPUT_FILE, "utf8"), "run `pnpm metamodel`").toBe(files.get(OUTPUT_FILE))
+    expect(readFileSync(SHARED_FILE, "utf8"), "run `pnpm metamodel`").toBe(files.get(SHARED_FILE))
+  })
+
+  it("requires every path of a kind with json views to be in one of them", async () => {
+    const { errors } = await parseMetamodel(`
+      kind product {
+        collection products
+        retired when declared.status is "retired"
+        json declared as data.declared, envelope.data[] as data.envelope
+        link tests to product: declared.tests[], built.tests[]
+      }`)
+    expect(errors.join("\n")).toMatch(/a json view of 'product' cannot step into a list/)
+    expect(errors.join("\n")).toMatch(/'built.tests\[\]' of 'product' is in none of its json views/)
   })
 
   it("reports an unknown kind, a link declared twice and a retired field inside a list", async () => {
@@ -180,5 +196,59 @@ describe("withoutRetired", () => {
   it("returns the same study when nothing is retired", () => {
     const active = study({ sources: [loaded("S-001", "sources/S-001/source.yaml", { status: "active" })] })
     expect(withoutRetired(active)).toBe(active)
+  })
+})
+
+describe("the shared metamodel", () => {
+  /** Reads a path of the shared metamodel from a `--json` entry, as paperflow-viewer does. */
+  function read(value: unknown, path: readonly string[]): unknown[] {
+    if (path.length === 0) return [value]
+    if (value === null || typeof value !== "object") return []
+    const [head = "", ...rest] = path
+    const field = (value as Record<string, unknown>)[head.replace(/\[\]$/, "")]
+    if (!head.endsWith("[]")) return read(field, rest)
+    return Array.isArray(field) ? field.flatMap((item) => read(item, rest)) : []
+  }
+
+  const full = study({
+    hypotheses: [
+      loaded("H-001", "hypotheses/H-001.yaml", {
+        lifecycle: "retired",
+        basis: [{ source: "S-001" }],
+        expects: ["P-001"],
+        decision_rule: { questions: ["Q-001"], tests: [{ question: "Q-002", product: "P-001" }] },
+        report_slot: "R-1",
+      }),
+    ],
+    questions: [loaded("Q-001", "questions/Q-001.yaml", { status: "active", hypothesis: "H-001", data_needs: ["D-001"] })],
+    datasets: [loaded("D-001", "data/D-001/dataset.yaml", { status: "retired", derived_from: ["D-002"], method: { cites: [{ source: "S-001" }] }, derive: { rules: ["r@2"] } })],
+    rules: [loaded("r", "rules/r.yaml", { status: "active", cites: [{ source: "S-002" }] })],
+    products: [
+      {
+        id: "P-001",
+        declared: { id: "P-001", status: "retired", inputs: ["D-001"], rules: ["r@1"], answers: ["Q-001"], tests: ["H-001"] },
+        envelope: loaded("P-001", "products/P-001/product.json", { inputs: [{ ref: "D-002" }], rules: [{ name: "q" }], answers: ["Q-002"], tests: ["H-002"] }),
+      },
+      { id: "P-002" },
+    ],
+    sections: [{ id: "R-1", file: "presentation/report.yaml", section: { id: "R-1", status: "retired", answers: ["H-001"], uses: ["P-001"], blocks: [{ text: "x" }, { product: "P-002" }] } }],
+  })
+
+  it("reads the same references and retired markers from the --json entries as the CLI reads from the study", () => {
+    const objects = new Map<string, unknown>()
+    forEachObject(full, (kind, object) => objects.set(`${kind}:${object.id}`, object))
+    const entries = listEntries(full)
+    expect(entries).toHaveLength(objects.size)
+    for (const entry of JSON.parse(JSON.stringify(entries)) as { id: string; kind: keyof typeof SHARED_METAMODEL }[]) {
+      const spec = SHARED_METAMODEL[entry.kind]
+      const object = objects.get(`${entry.kind}:${entry.id}`) as never
+      const where = `${entry.kind} ${entry.id}`
+      expect(read(entry, spec.retired.path).includes(spec.retired.value), where).toBe(isRetired(entry.kind, object))
+      for (const link of spec.links) {
+        const values = link.paths.flatMap((path) => read(entry, path)).filter((v): v is string => typeof v === "string")
+        const targets = [...new Set(link.versioned ? values.map((v) => v.split("@")[0]) : values)]
+        expect(targets.sort(), `${where} ${link.rel}`).toEqual(linkTargets(entry.kind, link.rel, object).sort())
+      }
+    }
   })
 })
