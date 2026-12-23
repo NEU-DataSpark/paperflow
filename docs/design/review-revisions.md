@@ -1,6 +1,6 @@
 # Design: from review comments to the next version
 
-**Status:** Implemented in `paperflow`, except `paperflow paper verify` (see [New issue codes](#new-issue-codes)). The viewer history view and the demo migration are still to do. It extends step 11 of [UC-3 Author a paper](../use-cases/uc-3-author.md) and replaces gap 3 there (`origin: V-00N` is not enforced). When it is implemented, the parts that hold move into UC-3 and this file is removed.
+**Status:** Implemented in `paperflow`, except `paperflow paper verify` (see [New issue codes](#new-issue-codes)). `paperflow-viewer` shows the history (`papers/<paper>/history`, from the `history` field of `paper status`); it shows each version's tag and comments, not the old text read from the tag. The demo migration is still to do. It extends step 11 of [UC-3 Author a paper](../use-cases/uc-3-author.md) and replaces gap 3 there (`origin: V-00N` is not enforced). When it is implemented, the parts that hold move into UC-3 and this file is removed.
 
 ## The problem
 
