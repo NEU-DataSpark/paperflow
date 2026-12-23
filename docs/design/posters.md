@@ -1,6 +1,6 @@
 # Design: posters
 
-**Status:** Implemented in `paperflow`: the `paperflow poster` commands, the issue codes, the `write-poster` Skill and `tests/poster.test.ts`. The viewer page, the documentation site and the demo poster are still to do. It adds a second kind of output next to the paper of [UC-3 Author a paper](../use-cases/uc-3-author.md). When it is implemented, the parts that hold move into a use case and this file is removed.
+**Status:** Implemented: the `paperflow poster` commands, the issue codes, the `write-poster` Skill and `tests/poster.test.ts` in `paperflow`, the sheet in `paperflow-viewer`, the guide in `paperflow.docs` and an example in `paperflow-demo`. The use case is still to be written. It adds a second kind of output next to the paper of [UC-3 Author a paper](../use-cases/uc-3-author.md). When it is implemented, the parts that hold move into a use case and this file is removed.
 
 ## The problem
 
@@ -102,9 +102,10 @@ The export also refuses while there are errors, when there is no snapshot, and w
 The viewer finds `posters/` as it finds `papers/`, and shows each poster as one page of the recorded size, scaled to the window.
 
 - The page is HTML and CSS with `@page` set to the poster's size, so **Print, then Save as PDF**, gives the file for the print shop. The preview and the print are the same layout.
-- Drawn chart outputs of a product are used as images. A declared chart with no drawn output is drawn in the page, as on product pages.
-- A panel whose content does not fit is marked on screen with the amount of overflow. Nothing is cut or shrunk silently.
-- Colours and the logo are settings of the poster; the viewer ships neutral defaults and open-licensed fonts only.
+- A poster is read to understand the work, so the sheet is used in full. A chart takes the height its panel has left, and the type of the whole sheet is enlarged until the fullest panel is full. It is never made smaller than the sheet's base size.
+- `as: chart` is drawn in the page from the product's declaration, so its labels are sized for a poster. `as: image` shows the drawn output, which was made for a page of a paper.
+- A panel whose content does not fit is marked with the amount of overflow, on screen and in print; room that is still empty is pointed out on screen only. Nothing is cut or shrunk silently.
+- Colours and the logo are settings of the poster; the viewer ships neutral default colours and no fonts (it asks for Lato and falls back to a system sans-serif).
 
 Alternative considered: set the poster with Typst, like a paper. It is already in the viewer image and gives a PDF from the command line, but the layout would be written twice (Typst for the print, HTML for the preview). A command-line PDF with a headless browser can be added later if printing by hand is not enough; it would add a browser to the image.
 
