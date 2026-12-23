@@ -114,7 +114,7 @@ sections: [...]
 ## The graph
 
 - **The study's lineage graph** keeps one card for the paper, its current sections and their links to the current study objects, as now.
-- **The paper's history** is a separate view in Paperflow Viewer: `v1 → comments → revision v2 → v2 → comments → revision v3 → current`. Each item links to the objects it changed, labelled with its class. An earlier version is shown from its tag, read-only, and has no edges into the current study.
+- **The paper's history** is a separate view in Paperflow Viewer: `v1 → comments → revision v2 → v2 → comments → revision v3 → current`. Each item links to the objects it changed, labelled with its class. An earlier version is shown from its tag, read-only, and has no edges into the current study. The viewer reads it from `paperflow paper status --json`, field `history`: every snapshot (`version`, `based_on`, `dirty`, and its `tag` when the tag exists) and every revision with all its items, internal ones too, each change classed against `from` and with what lies downstream. The viewer never classes a change itself.
 
 ```
 v1 ──(V-00N on v1)──▶ revisions/v2 ──▶ v2 ──(V-00N on v2)──▶ revisions/v3 ──▶ current ──▶ study objects

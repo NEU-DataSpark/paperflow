@@ -7,7 +7,7 @@ import type { Io } from "../io.ts"
 import { activeSections, isResolved, loadPaper, openRevision, ownText, recordHash, resolveRef } from "../paper.ts"
 import { ALIAS_PATTERN } from "../paper-ref.ts"
 import { DISPOSITIONS, ITEM_STATUSES, REVIEWERS, SECTION_KINDS, VISIBILITIES, paperSectionId, reportSectionRef } from "../paper-schema.ts"
-import { Comparison, coverage, currentState, downstream, settledIn } from "../paper-revision.ts"
+import { Comparison, coverage, currentState, downstream, history, settledIn } from "../paper-revision.ts"
 import { memberOf } from "../team.ts"
 import { buildIndex, takeSnapshot } from "../paper-export.ts"
 import { changedSections, hasErrors, validatePaper } from "../paper-validate.ts"
@@ -140,6 +140,7 @@ export function paperStatusCommand(dir: string, o: PaperOptions, io: Io): ExitCo
     changedSinceSnapshot: latest ? changedSections(p) : null,
     revision,
     changes,
+    history: history(p),
     errors: v.issues.filter((i) => i.severity === "error").length,
     warnings: v.issues.filter((i) => i.severity === "warning").length,
   }

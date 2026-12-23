@@ -190,6 +190,70 @@ export function comparisonOf(paper: PaperRoot, revision: Revision, now: () => Pa
   return new Comparison(paper, from.data, own ? snapshotState(own.data) : now())
 }
 
+/** One version of the paper's history, as `paper status --json` shows it under `history.snapshots`. */
+export interface HistorySnapshot {
+  version: string
+  based_on: string | null
+  /** Taken with `--force` over uncommitted changes in the paper or a study. */
+  dirty: boolean
+  /** The `paper/<name>/vN` tag when it exists, otherwise null (no Git, or not tagged). */
+  tag: string | null
+}
+
+/** One revision of the paper's history, with every item, internal ones too, and each change classed against `from`. */
+export interface HistoryRevision {
+  version: string
+  from: string
+  /** True for the revision being worked on (its version has no snapshot yet). */
+  open: boolean
+  items: {
+    id: string
+    status: string
+    visibility: string
+    owner?: string
+    comments: string[]
+    reason: string
+    changes: { ref: string; class: ChangeClass | null; downstream: string[] }[]
+  }[]
+}
+
+/** The paper's history: its snapshots in order, and every revision between them. Read-only, and in a fixed order. */
+export function history(paper: PaperRoot): { snapshots: HistorySnapshot[]; revisions: HistoryRevision[] } {
+  const repo = repoOf(paper.root)
+  const open = openRevision(paper)
+  let state: PaperState | undefined
+  const now = () => (state ??= currentState(paper))
+  return {
+    snapshots: paper.snapshots.map((s) => {
+      const d = s.data
+      const tag = snapshotTag(paper, d.version)
+      return {
+        version: d.version,
+        based_on: d.based_on ?? null,
+        dirty: d.dirty === true || Object.values(d.studies ?? {}).some((x) => x.dirty === true),
+        tag: repo && paper.config && tagCommit(repo, tag) ? tag : null,
+      }
+    }),
+    revisions: paper.revisions.map((r) => {
+      const comparison = comparisonOf(paper, r.data, now)
+      return {
+        version: r.data.version,
+        from: r.data.from,
+        open: r === open,
+        items: r.data.items.map((i) => ({
+          id: i.id,
+          status: i.status,
+          visibility: i.visibility,
+          ...(i.owner ? { owner: i.owner } : {}),
+          comments: [...i.comments],
+          reason: i.reason,
+          changes: i.changes.map((ref) => ({ ref, class: comparison?.classOf(ref) ?? null, downstream: downstream(paper, ref) })),
+        })),
+      }
+    }),
+  }
+}
+
 const nextVersion = (paper: PaperRoot) => `v${(paper.snapshots.at(-1) ? numberOf(paper.snapshots.at(-1)!.data.version) : 0) + 1}`
 
 /**
