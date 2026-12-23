@@ -309,6 +309,17 @@ describe("new section", () => {
     expect(b.pf("new", "section", b.paper, "--title", "x", "--parent", "PS-9").exit).toBe(EXIT.USAGE)
   })
 
+  it("places a section after a given one and its subsections", () => {
+    const b = build()
+    b.pf("new", "section", b.paper, "--title", "Discussion", "--kind", "discussion")
+    b.pf("new", "section", b.paper, "--title", "Detail", "--kind", "results", "--parent", "PS-1", "--after", "PS-1")
+    expect(b.pf("new", "section", b.paper, "--title", "Checks", "--kind", "results", "--from", "s:R-1", "--after", "PS-1").exit).toBe(EXIT.OK)
+    const outline = parse(readFileSync(join(b.paper, "outline.yaml"), "utf8")) as { sections: { id: string }[] }
+    expect(outline.sections.map((s) => s.id)).toEqual(["PS-1", "PS-1.1", "PS-3", "PS-2"])
+    expect(b.pf("new", "section", b.paper, "--title", "x", "--after", "PS-9").exit).toBe(EXIT.USAGE)
+    expect(b.pf("new", "section", b.paper, "--title", "x", "--parent", "PS-1", "--after", "PS-2").exit).toBe(EXIT.USAGE)
+  })
+
   it("records the hash of the report section it replaces, and rejects a section that both takes and replaces", () => {
     const b = build()
     expect(b.pf("new", "section", b.paper, "--title", "Reworded", "--kind", "results", "--overrides", "s:R-1").exit).toBe(EXIT.OK)

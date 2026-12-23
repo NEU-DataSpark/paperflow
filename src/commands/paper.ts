@@ -398,6 +398,9 @@ export function paperNewCommand(kind: string, dir: string, o: PaperOptions, io: 
   const ids = seq.items.map((item) => (item as { get?: (k: string) => unknown }).get?.("id")).filter((v): v is string => typeof v === "string")
   const parent = typeof o.parent === "string" ? o.parent : undefined
   if (parent !== undefined && !ids.includes(parent)) return usage(io, `--parent ${parent} is not a section of the outline`)
+  const after = typeof o.after === "string" ? o.after : undefined
+  if (after !== undefined && !ids.includes(after)) return usage(io, `--after ${after} is not a section of the outline`)
+  if (after !== undefined && parent !== undefined && after !== parent && !after.startsWith(`${parent}.`)) return usage(io, `--after ${after} is not ${parent} or one of its subsections`)
   const taken = ids.map((id) => id.replace(/^PS-/, "").split(".").map(Number))
   const next = parent === undefined ? Math.max(0, ...taken.map((n) => n[0]!)) + 1 : Math.max(0, ...taken.filter((n) => parent === `PS-${n.slice(0, -1).join(".")}`).map((n) => n.at(-1)!)) + 1
   const id = parent === undefined ? `PS-${next}` : `${parent}.${next}`
@@ -411,7 +414,15 @@ export function paperNewCommand(kind: string, dir: string, o: PaperOptions, io: 
     ...(blocks.length > 0 ? { blocks } : {}),
   }
   seq.flow = false
-  seq.add(doc.createNode(entry))
+  const node = doc.createNode(entry)
+  if (after === undefined) seq.add(node)
+  else {
+    // The new section goes right after the named one and after that one's subsections, which belong with it.
+    const itemIds = seq.items.map((item) => (item as { get?: (k: string) => unknown }).get?.("id"))
+    let at = itemIds.indexOf(after)
+    while (at + 1 < itemIds.length && typeof itemIds[at + 1] === "string" && (itemIds[at + 1] as string).startsWith(`${after}.`)) at++
+    seq.items.splice(at + 1, 0, node)
+  }
   writeFileSync(file, String(doc))
   if (!o.from) appendFileSync(join(root, "text.md"), `${existsSync(join(root, "text.md")) && readFileSync(join(root, "text.md"), "utf8") !== "" ? "\n" : ""}## ${anchor}\n\n`)
   if (o.json) json(io, { id, ...(o.from ? { from: o.from } : { text: `text.md#${anchor}` }) })

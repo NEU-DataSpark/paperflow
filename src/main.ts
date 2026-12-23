@@ -234,6 +234,7 @@ function buildProgram(io: Io, finish: (code: ExitCode) => void, viewerEnv: Viewe
     .option("--from <ref>", "take a study's report section as it is, like assoc:R-1 (without it the section has its own text)")
     .option("--overrides <ref>", "give the section its own text that replaces a study's report section, like assoc:R-2 (records the hash of that section)")
     .option("--parent <id>", "make the section a subsection of this one, like PS-2")
+    .option("--after <id>", "place the section right after this one and its subsections, like PS-6 (without it the section goes last); the ID still counts up")
     .option("--on <version>", "review: the snapshot the comment is about, like v1")
     .option("--label <label>", "review: an anonymous label such as R1")
     .option("--gist <text>", "review: one line on what the comment says")

@@ -38,7 +38,7 @@ The CLI never builds products and never judges a verdict. `manifest` and `seal` 
 | Command | What it does |
 | --- | --- |
 | `paper init [paper-dir]` | Create the folder skeleton. `--study alias=path` (repeat for several studies), `--claim`, `--name`, `--title`, `--language`, `--venue` |
-| `paper new section [paper-dir]` | Add a section to the outline. `--title`, `--kind`, `--parent`, and one source of content: `--from alias:R-1` (take a study's report section as it is) or `--overrides alias:R-2` (own text that replaces it; records the hash of the replaced section). Without either, the section has its own text in `text.md` |
+| `paper new section [paper-dir]` | Add a section to the outline. `--title`, `--kind`, `--parent`, `--after` (place it after a section and its subsections instead of last), and one source of content: `--from alias:R-1` (take a study's report section as it is) or `--overrides alias:R-2` (own text that replaces it; records the hash of the replaced section). Without either, the section has its own text in `text.md` |
 | `paper new review [paper-dir]` | Add a review comment as a record. `--on` (the snapshot), `--label`, `--gist`, `--concern` (repeat), `--reviewer ai` and `--agent` for a comment from an AI reviewer |
 | `paper new revision [paper-dir]` | Open `revisions/vN.yaml`, the record of the work from the latest snapshot to the next |
 | `paper new item [paper-dir]` | Add a work item to the open revision. `--reason` and `--visibility public\|internal` are required; `--comment` (repeat) names the comments it answers, `--owner` a team member |
