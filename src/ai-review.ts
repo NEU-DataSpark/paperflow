@@ -168,6 +168,28 @@ export interface AgentCall {
   input?: string
   /** The program writes its last message to this file instead of (or as well as) standard output. */
   answerFile?: string
+  /** Reads the program's standard output when it is not the answer itself: the answer, and the model that gave it when the program says. */
+  read?: (stdout: string) => { answer: string; model?: string }
+}
+
+/**
+ * Claude Code's JSON result: the answer is `result`, and `modelUsage` names every model the session used.
+ * The one with the most output tokens wrote the answer; the others did small tasks of the program's own.
+ * Claude Code may run another model than the one asked for (when an organization restricts it), so the record names the one that ran.
+ */
+export function readClaudeResult(stdout: string): { answer: string; model?: string } {
+  let data: unknown
+  try {
+    data = JSON.parse(stdout)
+  } catch {
+    return { answer: stdout }
+  }
+  if (typeof data !== "object" || data === null || typeof (data as { result?: unknown }).result !== "string") return { answer: stdout }
+  const { result, modelUsage } = data as { result: string; modelUsage?: Record<string, { outputTokens?: number }> }
+  const models = Object.entries(modelUsage ?? {})
+    .map(([name, u]) => [name, typeof u?.outputTokens === "number" ? u.outputTokens : 0] as const)
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+  return models.length > 0 ? { answer: result, model: models[0]![0] } : { answer: result }
 }
 
 export interface AgentContext {
@@ -207,7 +229,7 @@ export const AGENTS = {
         ...opt("--model", c.model),
         ...opt("--effort", c.effort),
         "--output-format",
-        "text",
+        "json",
         "--permission-mode",
         "dontAsk",
         "--no-session-persistence",
@@ -216,6 +238,7 @@ export const AGENTS = {
         "Read,Glob,Grep",
       ],
       input: c.prompt,
+      read: readClaudeResult,
     }),
   },
   codex: {

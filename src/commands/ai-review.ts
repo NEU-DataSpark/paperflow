@@ -224,7 +224,7 @@ interface Recorded {
  * Writes the comments of one reviewer's answer as review records (`reviewer: ai`, labelled with its ID, `pending`).
  * A gist this reviewer already recorded is skipped, so recording the same answer twice changes nothing.
  */
-function record(s: Setup, reviewer: AiReviewer, agent: string, answer: string, dryRun: boolean): { recorded: Recorded[]; skipped: Skipped[] } | { error: string } {
+function record(s: Setup, reviewer: AiReviewer, agent: string, answer: string, dryRun: boolean, ranModel?: string): { recorded: Recorded[]; skipped: Skipped[] } | { error: string } {
   const parsed = parseAnswer(answer)
   if ("error" in parsed) return parsed
   const seen = new Set(ownComments(s.paper, reviewer.id).map((r) => oneLine(r.gist).toLowerCase()))
@@ -232,6 +232,7 @@ function record(s: Setup, reviewer: AiReviewer, agent: string, answer: string, d
   const recorded: Recorded[] = []
   const skipped: Skipped[] = []
   const ran = agent === reviewer.agent
+  const model = ranModel ?? reviewer.model
   for (const c of parsed.comments) {
     const gist = oneLine(c.gist)
     if (gist === "") continue
@@ -251,7 +252,7 @@ function record(s: Setup, reviewer: AiReviewer, agent: string, answer: string, d
         label: reviewer.id,
         reviewer: "ai",
         agent,
-        ...(ran && reviewer.model ? { model: reviewer.model } : {}),
+        ...(ran && model ? { model } : {}),
         ...(ran && reviewer.effort ? { effort: reviewer.effort } : {}),
         gist,
         concerns: kept,
@@ -317,6 +318,8 @@ interface RunResult {
   reviewer: string
   agent: string
   model?: string
+  /** The model the profile asked for, when the program ran another one. */
+  requestedModel?: string
   effort?: string
   status: "recorded" | "already-reviewed" | "failed" | "dry-run"
   alreadyReviewed?: string[]
@@ -386,15 +389,21 @@ export function aiReviewRunCommand(dir: string, o: AiReviewOptions, io: Io, env:
       fail(`${call.command} exited with ${r.status}; nothing was recorded`)
       continue
     }
-    const answer = call.answerFile && existsSync(call.answerFile) && readFileSync(call.answerFile, "utf8").trim() !== "" ? readFileSync(call.answerFile, "utf8") : r.stdout
+    const raw = call.answerFile && existsSync(call.answerFile) && readFileSync(call.answerFile, "utf8").trim() !== "" ? readFileSync(call.answerFile, "utf8") : r.stdout
+    const { answer, model: ranModel } = call.read ? call.read(raw) : { answer: raw }
     if (call.answerFile !== answerFile) writeFileSync(answerFile, answer)
-    const result = record(s, reviewer, reviewer.agent, answer, false)
+    const swapped = ranModel !== undefined && reviewer.model !== undefined && ranModel !== reviewer.model && !ranModel.includes(reviewer.model)
+    const result = record(s, reviewer, reviewer.agent, answer, false, ranModel !== undefined && (swapped || reviewer.model === undefined) ? ranModel : undefined)
     if ("error" in result) {
       fail(`cannot record the answer: ${result.error}. It is kept in ${relative(process.cwd(), answerFile)}; fix it and run paperflow paper ai-review import on it with --reviewer ${reviewer.id}`)
       continue
     }
-    results.push({ ...base, status: "recorded", ...result, ...files })
-    if (!o.json) printRecorded(io, s, reviewer, reviewer.agent, false, result)
+    const ran = swapped ? { model: ranModel, requestedModel: reviewer.model } : reviewer.model === undefined && ranModel !== undefined ? { model: ranModel } : {}
+    results.push({ ...base, ...ran, status: "recorded", ...result, ...files })
+    if (!o.json) {
+      if (swapped) io.err(`paperflow: ${reviewer.id} asked for model ${reviewer.model}, but ${AGENTS[reviewer.agent].title} ran ${ranModel}; the comments name ${ranModel}\n`)
+      printRecorded(io, s, reviewer, reviewer.agent, false, result)
+    }
   }
 
   const anyFailed = results.some((r) => r.status === "failed")

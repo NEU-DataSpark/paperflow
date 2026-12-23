@@ -4,7 +4,7 @@ import { join } from "node:path"
 import { describe, expect, it } from "vite-plus/test"
 import { parse, stringify } from "yaml"
 
-import { AGENT_NAMES, AGENTS, parseAnswer } from "../src/ai-review.ts"
+import { AGENT_NAMES, AGENTS, parseAnswer, readClaudeResult } from "../src/ai-review.ts"
 import type { AgentEnv } from "../src/commands/ai-review.ts"
 import { EXIT } from "../src/exit-codes.ts"
 import { run, type Io } from "../src/main.ts"
@@ -274,6 +274,34 @@ describe("paper ai-review run", () => {
     expect(b.reviews().map((v) => v.label)).toEqual(["claude-skeptic", "claude-novice"])
   })
 
+  it("records the model Claude Code really ran when it is not the one the profile asked for", () => {
+    const b = build()
+    const result = (text: string, usage: Record<string, number>) =>
+      JSON.stringify({ type: "result", result: text, modelUsage: Object.fromEntries(Object.entries(usage).map(([m, n]) => [m, { outputTokens: n }])) })
+    const fake = fakeAgent(result(answer("A swapped point."), { "claude-haiku-5-5": 40, "claude-opus-5-5": 900 }))
+    const r = pf(["paper", "ai-review", "run", b.paper, "--reviewer", "claude-skeptic", "--reviewer", "claude-novice", "--json"], fake.env)
+    expect(r.exit, r.err).toBe(EXIT.OK)
+    expect(fake.calls[0]!.args).toEqual(expect.arrayContaining(["--output-format", "json"]))
+    // claude-skeptic asked for opus and got an opus model: the profile's name stays. claude-novice asked for none: the one that ran is named.
+    expect(b.reviews().map((v) => [v.label, v.model])).toEqual([
+      ["claude-skeptic", "opus"],
+      ["claude-novice", "claude-opus-5-5"],
+    ])
+    const out = JSON.parse(r.out) as { reviews: { reviewer: string; model?: string; requestedModel?: string }[] }
+    expect(out.reviews.map((x) => [x.reviewer, x.model, x.requestedModel])).toEqual([
+      ["claude-skeptic", "opus", undefined],
+      ["claude-novice", "claude-opus-5-5", undefined],
+    ])
+
+    const c = build()
+    appendFileSync(join(c.study, "TEAM.yaml"), "  - {id: claude-sonnet, agent: claude, model: sonnet, effort: max, persona: skeptic}\n")
+    const swapped = fakeAgent(result(answer("Another point."), { "claude-opus-5-5": 900 }))
+    const t = pf(["paper", "ai-review", "run", c.paper, "--reviewer", "claude-sonnet"], swapped.env)
+    expect(t.exit, t.err).toBe(EXIT.OK)
+    expect(t.err).toContain("claude-sonnet asked for model sonnet, but Claude Code ran claude-opus-5-5")
+    expect(c.reviews().map((v) => [v.label, v.model, v.effort])).toEqual([["claude-sonnet", "claude-opus-5-5", "max"]])
+  })
+
   it("reviews a snapshot once per reviewer: a second run runs nothing, --again runs once more", () => {
     const b = build()
     expect(pf(["paper", "ai-review", "run", b.paper, "--reviewer", "codex-referee"], fakeAgent(answer("First.")).env).exit).toBe(EXIT.OK)
@@ -368,6 +396,13 @@ describe("ai-review building blocks", () => {
     // A prompt too long for one argument is passed as a pointer to the prompt file.
     const long = AGENTS.copilot.call({ ...context, prompt: "x".repeat(200_000) })
     expect(long.args[1]).toContain(context.promptFile)
+  })
+
+  it("reads Claude Code's JSON result and the model that wrote it, or takes plain text as the answer", () => {
+    expect(readClaudeResult('{"result":"ok","modelUsage":{"b":{"outputTokens":1},"a":{"outputTokens":5}}}')).toEqual({ answer: "ok", model: "a" })
+    expect(readClaudeResult('{"result":"ok"}')).toEqual({ answer: "ok" })
+    expect(readClaudeResult("not json")).toEqual({ answer: "not json" })
+    expect(readClaudeResult('{"other":1}')).toEqual({ answer: '{"other":1}' })
   })
 
   it("reads the answer object from plain JSON, a fenced block or surrounding text", () => {
