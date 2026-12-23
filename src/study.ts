@@ -37,7 +37,9 @@ import {
 export const DEFAULT_TEAM_FILE = "TEAM.yaml"
 export const PLAN_FILE = "PLAN.yaml"
 
-export type Kind = "source" | "hypothesis" | "question" | "dataset" | "product" | "section" | "rule"
+import type { Kind } from "./generated/metamodel.ts"
+
+export type { Kind }
 
 /** An object file read from the study: its parsed content, where it is and the hash of its bytes. */
 export interface Loaded<T> {

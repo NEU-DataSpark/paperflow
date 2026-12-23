@@ -27,6 +27,7 @@ Formatting: no semicolons, `printWidth: 200`. Run `pnpm check` before finishing.
 ## Rules of the project
 
 - The Skills are in `skills/paperflow/` (a parent Skill with nested sub-Skills). When a command, option or issue code changes, update the Skills and `references/issues.md` in the same commit. `tests/skills.test.ts` checks the Skills and replays a study built by following them.
+- The kinds of object, their ID prefixes, their retired markers and the references each kind declares live in `metamodel/study.pfm`, a small language defined with Langium (`metamodel/paperflow.langium`). `pnpm metamodel` writes `src/generated/metamodel.ts` from it; never edit that file by hand. `src/metamodel.ts` reads the generated table for the references, the retired objects and the overview. Langium is a development dependency only. `tests/metamodel.test.ts` fails when the generated file is out of date, and `pnpm typecheck` fails when a path in the metamodel does not exist in the schema.
 - The CLI never builds products and never computes or judges a verdict. It only validates structure, format and completeness, manages links, and generates the overview and graphs.
 - Output must be deterministic: sort by ID, no timestamps.
 - Every command supports `--json`. Exit codes: `0` OK, `1` validation errors, `2` usage error, `3` internal error or not implemented (`src/exit-codes.ts`).

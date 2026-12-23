@@ -1,10 +1,10 @@
 import { existsSync, readdirSync } from "node:fs"
 import { join } from "node:path"
 
+import { PREFIX } from "./metamodel.ts"
 import { registeredObjects, type Study } from "./study.ts"
 
-/** The ID prefix of each kind that has numbered IDs. Rules are named, not numbered. */
-export const PREFIX = { source: "S", hypothesis: "H", question: "Q", dataset: "D", product: "P", section: "R" } as const
+export { PREFIX }
 export type NumberedKind = keyof typeof PREFIX
 
 /** The largest number used so far for a prefix, looking at loaded objects and at the names of folders and files, so an ID that failed to load is not reused. */

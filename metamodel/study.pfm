@@ -1,0 +1,68 @@
+// The kinds of object a Paperflow study holds and the references each kind declares.
+// This file is the single source of these facts. After a change run `pnpm metamodel` to regenerate src/generated/metamodel.ts.
+//
+//   prefix      the ID prefix of numbered kinds (rules are named, not numbered)
+//   collection  the field of `Study` that lists the objects of the kind
+//   file        where a reference is declared, when it is not the object's own `file`
+//   retired     the field and value that mark an object retired
+//   link        a reference: its relation name, the kind it points to, and the paths in the object it is read from.
+//               A reference to a retired object is dropped from the overview and the graphs.
+
+kind source {
+  prefix "S"
+  collection sources
+  retired when data.status is "retired"
+}
+
+kind hypothesis {
+  prefix "H"
+  collection hypotheses
+  retired when data.lifecycle is "retired"
+  link basis to source: data.basis[].source
+  link expects to product: data.expects[]
+  link rule-test to product: data.decision_rule.tests[].product
+  link rule-question to question: data.decision_rule.tests[].question, data.decision_rule.questions[]
+  link report_slot to section: data.report_slot
+}
+
+kind question {
+  prefix "Q"
+  collection questions
+  retired when data.status is "retired"
+  link question-of to hypothesis: data.hypothesis
+  link data_needs to dataset: data.data_needs[]
+}
+
+kind dataset {
+  prefix "D"
+  collection datasets
+  retired when data.status is "retired"
+  link derived_from to dataset: data.derived_from[]
+  link cites to source: data.method.cites[].source
+  link derive-rules to rule@version: data.derive.rules[]
+}
+
+kind rule {
+  collection rules
+  retired when data.status is "retired"
+  link cites to source: data.cites[].source
+}
+
+kind product {
+  prefix "P"
+  collection products
+  file envelope.file default "products/products.yaml"
+  retired when declared.status is "retired"
+  link tests to hypothesis: declared.tests[], envelope.data.tests[]
+  link answers to question: declared.answers[], envelope.data.answers[]
+  link inputs to dataset: declared.inputs[], envelope.data.inputs[].ref
+  link rules to rule@version: declared.rules[], envelope.data.rules[].name
+}
+
+kind section {
+  prefix "R"
+  collection sections
+  retired when section.status is "retired"
+  link answers to hypothesis: section.answers[]
+  link uses to product: section.uses[], section.blocks[].product
+}

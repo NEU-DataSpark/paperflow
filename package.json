@@ -30,6 +30,8 @@
     "lint": "vp lint .",
     "fmt": "vp fmt",
     "test": "vp test run",
+    "metamodel": "node scripts/metamodel.ts",
+    "metamodel:check": "node scripts/metamodel.ts --check",
     "skills:sync": "node scripts/sync-third-party-skills.mjs",
     "skills:check": "node scripts/sync-third-party-skills.mjs --check",
     "publish:prepare-dev-version": "node scripts/prepare-dev-version.mjs",
@@ -37,6 +39,7 @@
   },
   "devDependencies": {
     "@types/node": "^24.19.2",
+    "langium": "4.5.0",
     "typescript": "~5.9",
     "vite": "catalog:",
     "vite-plus": "catalog:"
