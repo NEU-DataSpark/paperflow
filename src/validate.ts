@@ -523,7 +523,8 @@ function checkReport(study: Study, log: IssueLog): void {
 
     for (const { file, text } of prose) {
       const number = findBareNumber(text)
-      if (number !== undefined) log.add("E-NUMBER", entry.id, file, `bare number ${number} in text; write it as a {{cell:...}} reference or as {{literal: ...}}, or put a name that contains digits in a code span`)
+      if (number !== undefined)
+        log.add("E-NUMBER", entry.id, file, `bare number ${number} in text; write it as a {{cell:...}} reference or as {{literal: ...}}, or put a name that contains digits in a code span`)
 
       for (const m of text.matchAll(CELL_RE)) {
         const [, productId = "", key = "", column = ""] = m
