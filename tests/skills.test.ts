@@ -21,6 +21,7 @@ const SUB_SKILLS = [
   "read-status",
   "migrate",
   "write-paper",
+  "write-poster",
   "revise-paper",
   "battle-test-paper",
 ]

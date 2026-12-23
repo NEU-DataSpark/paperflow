@@ -22,6 +22,7 @@ A proposal describes a change that is not implemented yet. When it is implemente
 | Proposal | Extends |
 | --- | --- |
 | [From review comments to the next version](design/review-revisions.md): a revision record per version, links from the paper to the study objects a comment changed, and Git commits and tags for earlier versions | UC-3, step 11 |
+| [Posters](design/posters.md): a second kind of output, one root per poster, with panels that show a chosen part of one or more studies | A new output next to UC-3 |
 
 ## Ground rules shared by both use cases
 

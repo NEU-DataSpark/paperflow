@@ -8,6 +8,7 @@ import { manifestCommand, sealCommand, type SealOptions } from "./commands/seal.
 import { verifyCommand, type VerifyOptions } from "./commands/verify.ts"
 import { getCommand, impactCommand, linksCommand, lsCommand, statusCommand, traceCommand, type QueryOptions } from "./commands/query.ts"
 import { paperExportCommand, paperInitCommand, paperItemCommand, paperNewCommand, paperSnapshotCommand, paperStatusCommand, paperValidateCommand, type PaperOptions } from "./commands/paper.ts"
+import { posterExportCommand, posterInitCommand, posterSnapshotCommand, posterStatusCommand, posterValidateCommand, type PosterOptions } from "./commands/poster.ts"
 import { validateCommand } from "./commands/validate.ts"
 import { aiReviewImportCommand, aiReviewListCommand, aiReviewPromptCommand, aiReviewRunCommand, realAgentEnv, type AgentEnv, type AiReviewOptions } from "./commands/ai-review.ts"
 import { realViewerEnv, viewerCommand, viewerRemoveCommand, viewerStatusCommand, viewerUpdateCommand, type ViewerEnv, type ViewerOptions } from "./commands/viewer.ts"
@@ -300,6 +301,31 @@ function buildProgram(io: Io, finish: (code: ExitCode) => void, viewerEnv: Viewe
     .option("--dry-run", "show what would be recorded and write nothing")
     .option("--json", "print the result as JSON")
     .action((file: string, dir: string, o: AiReviewOptions) => finish(aiReviewImportCommand(file, dir, o, io)))
+
+  // A poster is a separate root (POSTER.yaml), one per poster, that reads one or more studies like a paper does.
+  const poster = program.command("poster").description("Work on a poster that shows a chosen part of one or more studies (see docs/design/posters.md)")
+  const posterRoot = (cmd: Command) => cmd.argument("[poster-dir]", "root of the poster", ".").option("--json", "print the result as JSON")
+  posterRoot(poster.command("init").description("Create the folder skeleton of a poster, with four panels"))
+    .option("--name <name>", "poster name (default: the folder name)")
+    .option("--title <title>", "poster title (required)")
+    .option("--subtitle <text>", "one line under the title")
+    .option("--language <code>", "language of the poster", "en")
+    .option("--event <text>", "where the poster is shown (free text)")
+    .option("--author <name>", "an author for the header; repeat for several", collect)
+    .option("--study <alias=path>", "a study the poster draws on; repeat for several", collect)
+    .action((dir: string, o: PosterOptions) => finish(posterInitCommand(dir, o, io)))
+  posterRoot(poster.command("validate").description("Check a poster and its references into the studies")).action((dir: string, o: PosterOptions) => finish(posterValidateCommand(dir, o, io)))
+  posterRoot(poster.command("status").description("Show what a poster displays, what is not ok and what changed since the snapshot")).action((dir: string, o: PosterOptions) =>
+    finish(posterStatusCommand(dir, o, io)),
+  )
+  posterRoot(poster.command("snapshot").description("Record the hash of everything the poster shows as the next version, then commit and tag it in Git"))
+    .option("--force", "take the snapshot over uncommitted changes (it is marked dirty); nothing else is lifted")
+    .option("--push", "push the branch and the new tag to the remote the current branch tracks")
+    .option("--trailer <line>", "a trailer line for the snapshot commit, like 'Co-Authored-By: Name <mail>'; repeat for several", collect)
+    .action((dir: string, o: PosterOptions) => finish(posterSnapshotCommand(dir, o, io)))
+  posterRoot(poster.command("export").description("Write the index of panels, locations and hashes that a typesetting tool reads"))
+    .option("--out <file>", "write the index to a file instead of standard output")
+    .action((dir: string, o: PosterOptions) => finish(posterExportCommand(dir, o, io)))
 
   return program
 }

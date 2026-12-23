@@ -83,3 +83,13 @@ Same shape as above, with file paths relative to the paper root. A paper also re
 | `W-SNAPSHOT-UNTAGGED` | warning | A committed snapshot has no `paper/<name>/vN` tag | Tag the commit that added it (`git tag -a`) and push the tag |
 | `W-SNAPSHOT-DIRTY` | warning | A snapshot was forced over uncommitted changes, so its commit cannot reproduce it | Nothing to fix; take the next snapshot from committed work |
 | `W-NO-GIT` | warning | The paper or a study is not in a Git repository, so changes cannot be classed and old versions cannot be recovered | Put them under Git |
+
+## Poster issues (`paperflow poster validate --json`)
+
+Same shape as above, with file paths relative to the poster root. A poster also reports `E-SCHEMA`, `E-STUDY`, `E-REF`, `E-KEY`, `E-NUMBER`, `E-CHART` and `W-UNVERIFIED` with the meanings above; `W-NO-GIT` appears when a snapshot cannot record a commit. A block is named by its place, as `panels.0.blocks.1`.
+
+| Code | Severity | Meaning | Usual action |
+| --- | --- | --- | --- |
+| `E-ASSET` | error | An image a block or `theme.logo` names is not a file inside the poster root | Put it under `assets/` and correct the path |
+| `W-PRODUCT-NOT-OK` | warning | A product the poster shows is stale, partial, failed or not built. Blocks the export. A `partial` one is accepted when `POSTER.yaml` has `preliminary` | Rebuild it in the study; for unfinished work write the `preliminary` note |
+| `W-POSTER-STALE` | warning | A study object or a file of the poster changed since the latest snapshot. Blocks the export | Check the change, commit, then `paperflow poster snapshot` |

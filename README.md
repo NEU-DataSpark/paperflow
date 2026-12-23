@@ -6,7 +6,7 @@ The CLI manages the folder structure, the common definitions and queries, and th
 
 ## Skills
 
-`skills/paperflow/` holds the Skills that guide an LLM and the person it works with through the whole research cycle with the CLI: `guide-study` finds the current stage and says what to do next (it asks for a hypothesis when there is none, and offers the next one when a loop is done); the other Skills cover how to register a source, draft a hypothesis, split it into questions, write and freeze its decision rule, design a product, write a report section, judge a hypothesis, read the status, and migrate an existing project; after the study, `write-paper` builds a paper from one or more studies and `revise-paper` handles review comments. Start from `skills/paperflow/SKILL.md`. No other tool is needed for hashes: `paperflow manifest` and `paperflow seal` write them.
+`skills/paperflow/` holds the Skills that guide an LLM and the person it works with through the whole research cycle with the CLI: `guide-study` finds the current stage and says what to do next (it asks for a hypothesis when there is none, and offers the next one when a loop is done); the other Skills cover how to register a source, draft a hypothesis, split it into questions, write and freeze its decision rule, design a product, write a report section, judge a hypothesis, read the status, and migrate an existing project; after the study, `write-paper` builds a paper from one or more studies, `revise-paper` handles review comments and `write-poster` makes a poster. Start from `skills/paperflow/SKILL.md`. No other tool is needed for hashes: `paperflow manifest` and `paperflow seal` write them.
 
 `skills/third-party/` ships verbatim copies of public Skills for statistics, figures, citations and paper writing (K-Dense Scientific Agent Skills, Orchestra Research AI Research Skills and humanizer), each under its own license (see `NOTICE`). `skills/third-party/UPSTREAM.yaml` records the repository, commit and SHA-256 of every copied file: change a commit or the list there and run `pnpm skills:sync`; `pnpm skills:check` and the tests fail when a copy differs. `skills/paperflow/references/third-party.md` says which Skill serves which step.
 
@@ -25,6 +25,7 @@ Every command takes an optional study folder (default `.`) and `--json`. Exit co
 | `seal <P-001>` or `seal <S-001>` | Fill in the hashes of a product envelope (inputs, rules, outputs) or of a source copy |
 | `ls`, `get`, `refs`, `used-by`, `trace`, `impact` | Look up objects and what depends on them |
 | `readme`, `graph` | Generate the overview and the relationship graphs (`--check` compares without writing) |
+| `poster init`, `poster validate`, `poster status`, `poster snapshot`, `poster export` | Work on a poster, one folder per poster with a `POSTER.yaml`: a header, panels of blocks that show a chosen part of one or more studies, versions tagged in Git, and an export index for a typesetting tool (see below) |
 | `paper init`, `paper new`, `paper item`, `paper validate`, `paper status`, `paper snapshot`, `paper export`, `paper ai-review` | Work on a paper that draws on one or more studies, as its own folder with a `PAPER.yaml`: scope, materials, outline, review comments, revisions, versions tagged in Git, and an export index of locations and hashes for a typesetting tool. Paperflow never typesets and never writes to a study (see below) |
 | `viewer [study-dir]` | Show the study in [Paperflow Viewer](https://github.com/paperflow-org/paperflow-viewer): run the published image in a throwaway Docker or Podman container (see below) |
 | `viewer update`, `viewer remove`, `viewer status` | Pull the viewer image now, delete it, show whether it is pulled and when it was last pulled |
@@ -65,6 +66,17 @@ A reference into a study carries the alias defined in `PAPER.yaml`, such as `ass
 - **Name clash.** A study folder named `update`, `remove` or `status` is written `./update`.
 
 The container is started with `--security-opt label=disable`, so the read-only mount also works on SELinux hosts (Fedora) without relabelling the study folder.
+
+## Posters
+
+`paperflow poster <command> [poster-dir]` works on a poster, a folder of its own such as `posters/<name>/`. A study can have any number of posters. The design is in `docs/design/posters.md` and the fields are in `skills/paperflow/references/poster-layout.md`. Numbers are cell references, figures are products and verdicts come from the hypothesis records, as in a paper; unlike a paper, a poster shows only what it chooses to and needs no scope. Paperflow does not draw it.
+
+| Command | What it does |
+| --- | --- |
+| `poster init [poster-dir]` | Create the folder skeleton with four panels. `--title` and `--study alias=path` (repeat) are required; `--name`, `--subtitle`, `--event`, `--author` (repeat), `--language` |
+| `poster validate`, `poster status` | Check the poster and the references into its studies, or show the panels, verdicts, products and the latest snapshot |
+| `poster snapshot` | Record the hash of every study object shown and every file of the poster as the next version, commit that file and tag it `poster/<name>/vN`. `--force`, `--push`, `--trailer` as for a paper |
+| `poster export [--out <file>]` | Write the export index. Refused without a snapshot, or while there are errors, products that are not ok or changes since the snapshot |
 
 ## Development
 
