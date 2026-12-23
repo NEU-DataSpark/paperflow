@@ -33,4 +33,4 @@ Formatting: no semicolons, `printWidth: 200`. Run `pnpm check` before finishing.
 - Every command supports `--json`. Exit codes: `0` OK, `1` validation errors, `2` usage error, `3` internal error or not implemented (`src/exit-codes.ts`).
 - `skills/third-party/` holds unmodified copies of public Skills, tracked in `skills/third-party/UPSTREAM.yaml` (repository, commit, license, SHA-256 per file). Change them only with `pnpm skills:sync` after editing that file, then update `skills/paperflow/references/third-party.md`, the wrapping sub-skills and `NOTICE` in the same commit. Only permissive licenses (MIT, Apache-2.0, BSD and the like) may be added; `tests/third-party-skills.test.ts` checks the hashes and the listings.
 - Test fixtures with deliberate mistakes live in `tests/fixtures/` with expected codes in `tests/fixtures/EXPECTED.yaml`. The example study lives in the separate `paperflow-demo` repository.
-- This repository is a child repository of the NEU-DataSpark monorepo. Commit inside this repository, never in the root repository.
+- This repository is a child repository of paperflow-mono. Commit inside this repository, never in the root repository.

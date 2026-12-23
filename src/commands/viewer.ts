@@ -8,7 +8,7 @@ import { EXIT, type ExitCode } from "../exit-codes.ts"
 import type { Io } from "../io.ts"
 
 /** The published Paperflow Viewer image. `edge` follows `main`, so it is the one that is worth refreshing. */
-export const DEFAULT_VIEWER_IMAGE = "ghcr.io/neu-dataspark/paperflow-viewer:edge"
+export const DEFAULT_VIEWER_IMAGE = "ghcr.io/paperflow-org/paperflow-viewer:edge"
 /** The viewer listens on this port inside the container. */
 export const CONTAINER_PORT = 8080
 /** A pulled image is refreshed on the next start when the last pull is older than this. */

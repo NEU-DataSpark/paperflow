@@ -5,7 +5,7 @@
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/NEU-DataSpark/paperflow.git"
+    "url": "git+https://github.com/paperflow-org/paperflow.git"
   },
   "type": "module",
   "bin": {

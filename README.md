@@ -10,7 +10,7 @@ The CLI manages the folder structure, the common definitions and queries, and th
 
 `skills/third-party/` ships verbatim copies of public Skills for statistics, figures, citations and paper writing (K-Dense Scientific Agent Skills, Orchestra Research AI Research Skills and humanizer), each under its own license (see `NOTICE`). `skills/third-party/UPSTREAM.yaml` records the repository, commit and SHA-256 of every copied file: change a commit or the list there and run `pnpm skills:sync`; `pnpm skills:check` and the tests fail when a copy differs. `skills/paperflow/references/third-party.md` says which Skill serves which step.
 
-In HagiCode, registering this repository as a skill base makes one scan Skill Kit of everything under `skills/`. `.hagicode/kit.yaml` gives that Kit the fixed name `neu-dataspark:paperflow`, the same on every machine (the Kit id `scan-<baseId>` is not). A study repository requires the Kit by listing that name under `skillKits` in its own `.hagicode/project.yaml` (`hagi project-file set --add-skill-kit neu-dataspark:paperflow`), so its sessions load these Skills without a separate install.
+In HagiCode, registering this repository as a skill base makes one scan Skill Kit of everything under `skills/`. `.hagicode/kit.yaml` gives that Kit the fixed name `paperflow-org:paperflow`, the same on every machine (the Kit id `scan-<baseId>` is not). A study repository requires the Kit by listing that name under `skillKits` in its own `.hagicode/project.yaml` (`hagi project-file set --add-skill-kit paperflow-org:paperflow`), so its sessions load these Skills without a separate install.
 
 ## Commands
 
@@ -26,7 +26,7 @@ Every command takes an optional study folder (default `.`) and `--json`. Exit co
 | `ls`, `get`, `refs`, `used-by`, `trace`, `impact` | Look up objects and what depends on them |
 | `readme`, `graph` | Generate the overview and the relationship graphs (`--check` compares without writing) |
 | `paper init`, `paper new`, `paper item`, `paper validate`, `paper status`, `paper snapshot`, `paper export`, `paper ai-review` | Work on a paper that draws on one or more studies, as its own folder with a `PAPER.yaml`: scope, materials, outline, review comments, revisions, versions tagged in Git, and an export index of locations and hashes for a typesetting tool. Paperflow never typesets and never writes to a study (see below) |
-| `viewer [study-dir]` | Show the study in [Paperflow Viewer](https://github.com/NEU-DataSpark/paperflow-viewer): run the published image in a throwaway Docker or Podman container (see below) |
+| `viewer [study-dir]` | Show the study in [Paperflow Viewer](https://github.com/paperflow-org/paperflow-viewer): run the published image in a throwaway Docker or Podman container (see below) |
 | `viewer update`, `viewer remove`, `viewer status` | Pull the viewer image now, delete it, show whether it is pulled and when it was last pulled |
 
 The CLI never builds products and never judges a verdict. `manifest` and `seal` only read files and fill in hash fields.
@@ -55,7 +55,7 @@ A reference into a study carries the alias defined in `PAPER.yaml`, such as `ass
 
 ### Viewer
 
-`paperflow viewer [study-dir]` needs Docker or Podman. It runs `ghcr.io/neu-dataspark/paperflow-viewer:edge` with the study mounted read-only, prints `http://localhost:8080` (reachable from this machine only) and stays in the foreground. Press Ctrl+C to stop: the container is deleted (`--rm`), the pulled image is kept. The command never writes to the study.
+`paperflow viewer [study-dir]` needs Docker or Podman. It runs `ghcr.io/paperflow-org/paperflow-viewer:edge` with the study mounted read-only, prints `http://localhost:8080` (reachable from this machine only) and stays in the foreground. Press Ctrl+C to stop: the container is deleted (`--rm`), the pulled image is kept. The command never writes to the study.
 
 - **Runtime.** `--runtime docker|podman`, or `PAPERFLOW_CONTAINER_RUNTIME`; otherwise the first of Docker and Podman whose `info` works. The two keep separate image stores, so each has its own pull record.
 - **Image.** Pulled when it is missing. When it is there but the last pull is more than a day old (or unknown), the next start tries to refresh it; if that fails (offline), it warns and uses the local copy. `--no-update` skips the refresh. `--image <ref>` or `PAPERFLOW_VIEWER_IMAGE` selects another image or tag.

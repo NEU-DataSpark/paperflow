@@ -1,4 +1,4 @@
 # Fixed name of the HagiCode scan Skill Kit built from this repository's skills/.
 # A scan Kit id (scan-<baseId>) differs from machine to machine; this name does not.
 # A study repository requires the Kit by listing it under skillKits in its own .hagicode/project.yaml.
-name: neu-dataspark:paperflow
+name: paperflow-org:paperflow

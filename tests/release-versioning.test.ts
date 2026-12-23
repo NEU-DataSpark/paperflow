@@ -59,7 +59,7 @@ describe("release versioning helpers", () => {
     await expect(
       resolveDevelopmentBaseVersion({
         packageVersion: "0.1.6",
-        repository: "NEU-DataSpark/paperflow",
+        repository: "paperflow-org/paperflow",
         githubToken: "token",
         fetchImpl,
       }),
@@ -80,7 +80,7 @@ describe("release versioning helpers", () => {
     await expect(
       resolveDevelopmentBaseVersion({
         packageVersion: "0.1.6",
-        repository: "NEU-DataSpark/paperflow",
+        repository: "paperflow-org/paperflow",
         githubToken: "token",
         fetchImpl,
         requireUnreleasedTag: true,
@@ -103,7 +103,7 @@ describe("release versioning helpers", () => {
     await expect(
       resolveDevelopmentBaseVersion({
         packageVersion: "0.1.6",
-        repository: "NEU-DataSpark/paperflow",
+        repository: "paperflow-org/paperflow",
         githubToken: "token",
         fetchImpl,
       }),

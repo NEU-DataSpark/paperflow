@@ -194,7 +194,7 @@ function buildProgram(io: Io, finish: (code: ExitCode) => void, viewerEnv: Viewe
   const containerOptions = (cmd: Command) =>
     cmd
       .option("--runtime <name>", "docker or podman (default: PAPERFLOW_CONTAINER_RUNTIME, else the first one that works)")
-      .option("--image <ref>", "image to use (default: PAPERFLOW_VIEWER_IMAGE, else ghcr.io/neu-dataspark/paperflow-viewer:edge)")
+      .option("--image <ref>", "image to use (default: PAPERFLOW_VIEWER_IMAGE, else ghcr.io/paperflow-org/paperflow-viewer:edge)")
       .option("--json", "print the result as JSON")
   containerOptions(viewer).action((dir: string, o: ViewerOptions) => finish(viewerCommand(dir, o, io, viewerEnv)))
   containerOptions(viewer.command("update").description("Pull the viewer image now")).action((o: ViewerOptions) => finish(viewerUpdateCommand(o, io, viewerEnv)))

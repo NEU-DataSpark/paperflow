@@ -26,7 +26,7 @@ jobs:
       # The demo study is the acceptance target. The tests look for it next to this repository (and fail without it, see PAPERFLOW_REQUIRE_DEMO).
       - uses: actions/checkout@v7
         with:
-          repository: NEU-DataSpark/paperflow-demo
+          repository: paperflow-org/paperflow-demo
           path: paperflow-demo
 
       - uses: pnpm/action-setup@v6

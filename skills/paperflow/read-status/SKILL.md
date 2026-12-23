@@ -36,7 +36,7 @@ Run `impact` before changing a rule, a dataset or a source: it lists the dataset
 
 `paperflow viewer [study-dir]` shows the study in Paperflow Viewer, a documentation site that follows the study while it runs. It needs Docker or Podman and never writes to the study.
 
-- **What it does.** Pulls the image `ghcr.io/neu-dataspark/paperflow-viewer:edge` when it is missing, starts a throwaway container with the study mounted read-only, prints `http://localhost:8080` (this machine only; `--port <n>` changes it) and stays in the foreground. When it stops, the container is deleted and the pulled image is kept.
+- **What it does.** Pulls the image `ghcr.io/paperflow-org/paperflow-viewer:edge` when it is missing, starts a throwaway container with the study mounted read-only, prints `http://localhost:8080` (this machine only; `--port <n>` changes it) and stays in the foreground. When it stops, the container is deleted and the pulled image is kept.
 - **Updates.** The time of the last pull is recorded outside the study. When it is more than a day old, the next start tries to pull again; if that fails (offline) it warns and uses the local image. `--no-update` skips the refresh.
 - **Runtime and image.** `--runtime docker|podman` (or `PAPERFLOW_CONTAINER_RUNTIME`; otherwise the first one that works), `--image <ref>` (or `PAPERFLOW_VIEWER_IMAGE`). Docker and Podman keep separate images and separate pull records.
 - **Manage the image.** `paperflow viewer status` shows whether the image is pulled, when it was last pulled and whether the next start refreshes it; `paperflow viewer update` pulls now; `paperflow viewer remove` deletes the image and its pull record (it asks nothing, so say what will go before running it). Each takes `--runtime`, `--image` and `--json`.
