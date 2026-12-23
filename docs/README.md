@@ -15,6 +15,14 @@ A use case describes one role going through one goal with the real commands, and
 
 The two roles meet at the same files. What the driver writes is what the reader reads, so UC-1 is the acceptance test for UC-2. The Author (UC-3) reads the studies the Driver recorded and never writes to them; a typesetting tool outside Paperflow turns the Author's records into a formatted paper. The Coordinator (UC-4) adds who is in the team and who is planned to do what; the actors the Driver records are checked against that team, and the plan never changes a research record.
 
+## Design proposals
+
+A proposal describes a change that is not implemented yet. When it is implemented, what holds moves into the use cases and the proposal is removed.
+
+| Proposal | Extends |
+| --- | --- |
+| [From review comments to the next version](design/review-revisions.md): a revision record per version, links from the paper to the study objects a comment changed, and Git commits and tags for earlier versions | UC-3, step 11 |
+
 ## Ground rules shared by both use cases
 
 - **Paperflow checks, it does not decide.** The CLI validates structure, hashes and references, manages links and generates overviews. It never builds a product and never computes or judges a verdict. A verdict is a record written by a named actor: the ID of a member of the study's team, never a model.

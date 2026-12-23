@@ -67,7 +67,7 @@ snapshots/v1.yaml          hashes of every object the paper used, and of every s
 8. **Snapshot.** `paperflow paper snapshot` writes `v1`. It refuses while there are errors, and records the hash of every object the paper used and of every section's text. It is the version that is submitted.
 9. **Export index.** `paperflow paper export --out index.json` is read-only for the records and writes an index that points to everything a typesetting tool needs (see below). It refuses (exit 1) while there are errors, `W-PAPER-STALE`, `W-PRODUCT-NOT-OK` or `W-REVIEW-PENDING`, when there is no snapshot, and when a section changed since the latest snapshot.
 10. **Typeset (outside Paperflow).** The external tool reads the index and the files it names. Paperflow does not read or judge the product, and has no command for recording it (see the end).
-11. **Review and revise.** Each reviewer comment becomes a small record (`paperflow paper new review`, which writes `reviews/V-001.yaml`): an anonymous label, a one-line gist, links to the hypotheses, products or sections it concerns, a disposition (`addressed`, `partly`, `declined`, `pending`) and the response. Revising goes back to Inventory or Sort, then Draft, Check and a new snapshot, `v2`.
+11. **Review and revise.** Each reviewer comment becomes a small record (`paperflow paper new review`, which writes `reviews/V-001.yaml`): an anonymous label, a one-line gist, links to the hypotheses, products or sections it concerns, a disposition (`addressed`, `partly`, `declined`, `pending`) and the response. Revising goes back to Inventory or Sort, then Draft, Check and a new snapshot, `v2`. How the work between two snapshots is to be recorded, and how Git keeps the earlier versions, is proposed in [Design: from review comments to the next version](../design/review-revisions.md).
 
 ## Review comments as records
 
@@ -142,7 +142,7 @@ The product meets this use case when each statement is true.
 
 1. **Claim sentences are not checked** (`E-CLAIM-UNBACKED` was considered). Numbers are checked; whether a sentence is backed is a Skill rule and the Author's judgment.
 2. **Duplicate sources across studies are not detected** (`W-DUP-SOURCE` was considered).
-3. **`origin: V-00N` is not enforced** on objects added in response to a comment.
+3. **`origin: V-00N` is not enforced** on objects added in response to a comment. The [revision design](../design/review-revisions.md) proposes to drop it and derive what was added from Git instead.
 4. **Typesetter write-back** (a record of the built product) has no command.
 5. **Override granularity** is a whole paper section. Replacing only one block of a referenced section is not supported.
 6. **Math and other inline formatting** are carried in the Markdown text as written. Whether equations need their own marker is not decided.
