@@ -1,6 +1,6 @@
 name: Publish npm
 
-# Publishes @neu-dataspark/paperflow to npm through npm trusted publishing (OIDC).
+# Publishes @paperflow-org/paperflow to npm through npm trusted publishing (OIDC).
 # No npm token is stored in this repository: the trusted publisher entry on npmjs.com
 # must point at this repository and at the workflow file name `npm-publish.yml`.
 
@@ -128,9 +128,9 @@ jobs:
         env:
           DEV_VERSION: ${{ needs.dev-version.outputs.version }}
         run: |
-          if npm view "@neu-dataspark/paperflow@${DEV_VERSION}" version --registry https://registry.npmjs.org >/dev/null 2>&1; then
+          if npm view "@paperflow-org/paperflow@${DEV_VERSION}" version --registry https://registry.npmjs.org >/dev/null 2>&1; then
             echo "exists=true" >> "$GITHUB_OUTPUT"
-            echo "@neu-dataspark/paperflow@${DEV_VERSION} is already on npm; skipping publish." >> "$GITHUB_STEP_SUMMARY"
+            echo "@paperflow-org/paperflow@${DEV_VERSION} is already on npm; skipping publish." >> "$GITHUB_STEP_SUMMARY"
           else
             echo "exists=false" >> "$GITHUB_OUTPUT"
           fi
@@ -141,7 +141,7 @@ jobs:
           DEV_VERSION: ${{ needs.dev-version.outputs.version }}
         run: |
           npm publish --tag dev --access public --provenance
-          echo "Published @neu-dataspark/paperflow@${DEV_VERSION} with dist-tag dev." >> "$GITHUB_STEP_SUMMARY"
+          echo "Published @paperflow-org/paperflow@${DEV_VERSION} with dist-tag dev." >> "$GITHUB_STEP_SUMMARY"
 
   publish-release:
     if: github.event_name == 'workflow_dispatch' || (github.event_name == 'release' && github.event.action == 'published' && !github.event.release.prerelease && !github.event.release.draft)
@@ -217,9 +217,9 @@ jobs:
         env:
           RELEASE_VERSION: ${{ steps.version.outputs.version }}
         run: |
-          if npm view "@neu-dataspark/paperflow@${RELEASE_VERSION}" version --registry https://registry.npmjs.org >/dev/null 2>&1; then
+          if npm view "@paperflow-org/paperflow@${RELEASE_VERSION}" version --registry https://registry.npmjs.org >/dev/null 2>&1; then
             echo "exists=true" >> "$GITHUB_OUTPUT"
-            echo "@neu-dataspark/paperflow@${RELEASE_VERSION} is already on npm; skipping publish." >> "$GITHUB_STEP_SUMMARY"
+            echo "@paperflow-org/paperflow@${RELEASE_VERSION} is already on npm; skipping publish." >> "$GITHUB_STEP_SUMMARY"
           else
             echo "exists=false" >> "$GITHUB_OUTPUT"
           fi
@@ -230,4 +230,4 @@ jobs:
           RELEASE_VERSION: ${{ steps.version.outputs.version }}
         run: |
           npm publish --access public --provenance
-          echo "Published @neu-dataspark/paperflow@${RELEASE_VERSION} with dist-tag latest." >> "$GITHUB_STEP_SUMMARY"
+          echo "Published @paperflow-org/paperflow@${RELEASE_VERSION} with dist-tag latest." >> "$GITHUB_STEP_SUMMARY"
