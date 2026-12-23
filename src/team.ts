@@ -73,6 +73,10 @@ export function checkTeam(study: Study, log: IssueLog): void {
     seen.add(m.id)
     if (m.to !== undefined && m.to < m.from) log.add("E-TEAM", m.id, team.file, `member ${m.id} leaves (${m.to}) before joining (${m.from})`)
   }
+  for (const r of team.data.ai_reviewers) {
+    if (seen.has(r.id)) log.add("E-TEAM", r.id, team.file, `${r.id} is declared twice (an AI reviewer has an ID of its own, apart from the members)`)
+    seen.add(r.id)
+  }
 
   for (const r of actorRecords(study)) {
     const member = memberOf(study, r.actor)

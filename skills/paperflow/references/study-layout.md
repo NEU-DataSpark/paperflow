@@ -160,7 +160,18 @@ name: neu-dataspark                     # optional
 members:                                # names, roles and periods only: no e-mail addresses or accounts
   - {id: alice, name: Alice Zhang, role: driver, from: 2026-09-01}             # id: lower case, digits, hyphens
   - {id: bob, name: Bob Li, role: reviewer, from: 2026-09-01, to: 2027-06-30}  # to: last day in the team
+ai_reviewers:                           # optional: AI reviewers for `paperflow paper ai-review`, never members or actors
+  - {id: claude-skeptic, agent: claude, model: opus, effort: high, persona: skeptic, max: 3}
+  - id: codex-referee                   # an ID of its own, not a member's (E-TEAM)
+    name: Codex as the venue's referee
+    agent: codex                        # claude | codex | copilot | antigravity | grok
+    model: gpt-6.2-sol                  # optional, passed to the agent as it is
+    effort: high                        # optional thinking effort, passed to the agent as it is
+    persona: referee                    # referee | skeptic | methods | statistics | evidence | clarity
+    brief: Judge it as a systems venue would.  # optional; a persona, a brief or both
 ```
+
+An AI reviewer is a profile: one program may play several reviewers with different models, efforts, personas and briefs. It runs only when it is named (`paperflow paper ai-review run <paper> --reviewer <id>`) and sees only its own earlier comments (battle-test-paper Skill).
 
 `PLAN.yaml` is optional until a hypothesis is being worked on. It says who is assigned a stage of a hypothesis and when it is planned. The current stage of every active hypothesis must have an assignee (`E-UNASSIGNED`). It is kept apart from the hypothesis so that reassigning work never changes a research record. Write it with `paperflow assign`:
 

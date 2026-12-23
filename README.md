@@ -25,7 +25,7 @@ Every command takes an optional study folder (default `.`) and `--json`. Exit co
 | `seal <P-001>` or `seal <S-001>` | Fill in the hashes of a product envelope (inputs, rules, outputs) or of a source copy |
 | `ls`, `get`, `refs`, `used-by`, `trace`, `impact` | Look up objects and what depends on them |
 | `readme`, `graph` | Generate the overview and the relationship graphs (`--check` compares without writing) |
-| `paper init`, `paper new`, `paper validate`, `paper status`, `paper snapshot`, `paper export` | Work on a paper that draws on one or more studies, as its own folder with a `PAPER.yaml`: scope, materials, outline, review comments, versions, and an export index of locations and hashes for a typesetting tool. Paperflow never typesets and never writes to a study (see below) |
+| `paper init`, `paper new`, `paper validate`, `paper status`, `paper snapshot`, `paper export`, `paper ai-review` | Work on a paper that draws on one or more studies, as its own folder with a `PAPER.yaml`: scope, materials, outline, review comments, versions, and an export index of locations and hashes for a typesetting tool. Paperflow never typesets and never writes to a study (see below) |
 | `viewer [study-dir]` | Show the study in [Paperflow Viewer](https://github.com/NEU-DataSpark/paperflow-viewer): run the published image in a throwaway Docker or Podman container (see below) |
 | `viewer update`, `viewer remove`, `viewer status` | Pull the viewer image now, delete it, show whether it is pulled and when it was last pulled |
 
@@ -39,7 +39,11 @@ The CLI never builds products and never judges a verdict. `manifest` and `seal` 
 | --- | --- |
 | `paper init [paper-dir]` | Create the folder skeleton. `--study alias=path` (repeat for several studies), `--claim`, `--name`, `--title`, `--language`, `--venue` |
 | `paper new section [paper-dir]` | Add a section to the outline. `--title`, `--kind`, `--parent`, and one source of content: `--from alias:R-1` (take a study's report section as it is) or `--overrides alias:R-2` (own text that replaces it; records the hash of the replaced section). Without either, the section has its own text in `text.md` |
-| `paper new review [paper-dir]` | Add a review comment as a record. `--on` (the snapshot), `--label`, `--gist`, `--concern` (repeat) |
+| `paper new review [paper-dir]` | Add a review comment as a record. `--on` (the snapshot), `--label`, `--gist`, `--concern` (repeat), `--reviewer ai` and `--agent` for a comment from an AI reviewer |
+| `paper ai-review list [paper-dir]` | List the AI reviewers the paper's teams declare (`ai_reviewers` in `TEAM.yaml`: a profile with an agent, a model, an effort, a persona and a brief) and whether each has reviewed the latest snapshot |
+| `paper ai-review prompt [paper-dir] --reviewer <id>` | Battle test, mode 1: print (or `--out`) the prompt that asks that AI reviewer to review the latest snapshot, to run in any agent or chat. A reviewer sees only its own earlier comments, never another reviewer's. It reviews a snapshot once; `--again` reviews it once more |
+| `paper ai-review run [paper-dir] --reviewer <id>` | Battle test, mode 2: run each named reviewer's local agent (`claude`, `codex`, `copilot`, `antigravity` or `grok`) read-only with its model and effort, one after another (repeat `--reviewer`; `--bin`, `--timeout`, `--dry-run`, `--again`), and record the comments as pending review records with `reviewer: ai` and the reviewer's ID as the label |
+| `paper ai-review import <answer-file> [paper-dir] --reviewer <id>` | Record the JSON answer of a prompt that was run by hand (`-` reads standard input; `--agent` names the program, default `manual`; `--dry-run`, `--again`) |
 | `paper validate`, `paper status` | Check the paper and the references into its studies, or show scope, inventory, outline, comments and the latest snapshot |
 | `paper snapshot` | Record the hash of every study object and section text the paper uses as the next version (`v1`, `v2`) |
 | `paper export [--out <file>]` | Write the export index: paths and hashes, no content. Refused while there are errors, stale inputs, unproduced products or pending comments |

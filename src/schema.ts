@@ -306,6 +306,35 @@ export const ReportSchema = z.looseObject({
 export const memberId = z.string().regex(/^[a-z][a-z0-9-]*$/, "must be lower case letters, digits and hyphens, starting with a letter, like alice or li-wei")
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "must be a date (2026-12-20)")
 
+/** The local agent programs an AI reviewer runs in. */
+export const AI_AGENTS = ["claude", "codex", "copilot", "antigravity", "grok"] as const
+/** The built-in roles an AI reviewer can play. `referee` reviews the paper as a whole. */
+export const AI_PERSONAS = ["referee", "skeptic", "methods", "statistics", "evidence", "clarity"] as const
+/** A model name or an effort level, passed to the agent program as it is. */
+const agentSetting = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._:/-]*$/, "must be one word of letters, digits and . _ : / -, like opus, gpt-6.2-sol or high")
+
+/**
+ * An AI reviewer: a named profile that battle-tests the team's papers (`paperflow paper ai-review run --reviewer <id>`).
+ * It is not a member: it never appears in an actor field. Several reviewers may use the same program with other models, efforts or briefs.
+ */
+export const AiReviewerSchema = z
+  .looseObject({
+    id: memberId,
+    name: z.string().min(1).optional(),
+    agent: z.enum(AI_AGENTS),
+    /** The model, as the agent program names it (`--model`); absent for the program's default. */
+    model: agentSetting.optional(),
+    /** The reasoning effort, as the agent program names it (`low` ... `max`); absent for the program's default. */
+    effort: agentSetting.optional(),
+    /** A built-in role. */
+    persona: z.enum(AI_PERSONAS).optional(),
+    /** Instructions of the team's own, instead of or after the role. */
+    brief: z.string().min(1).optional(),
+    /** Most comments per review. */
+    max: z.number().int().min(1).max(20).default(5),
+  })
+  .refine((r) => r.persona !== undefined || r.brief !== undefined, { message: "an AI reviewer needs a persona, a brief or both", path: ["persona"] })
+
 /** The people who work on one or more studies. Every member has the period in which they belong to the team. */
 export const TeamSchema = z.looseObject({
   schema_version: version,
@@ -324,6 +353,8 @@ export const TeamSchema = z.looseObject({
       }),
     )
     .default([]),
+  /** The AI reviewers the team may call on its papers. Each is called only by its ID. */
+  ai_reviewers: z.array(AiReviewerSchema).default([]),
 })
 
 /** The stages work can be assigned for: every stage of `paperflow status` except `done`. */
@@ -361,6 +392,7 @@ export type ProductRegistry = z.infer<typeof ProductRegistrySchema>["products"][
 export type Product = z.infer<typeof ProductSchema>
 export type Report = z.infer<typeof ReportSchema>
 export type Team = z.infer<typeof TeamSchema>
+export type AiReviewer = z.infer<typeof AiReviewerSchema>
 export type Member = Team["members"][number]
 export type Plan = z.infer<typeof PlanSchema>
 export type Assignment = Plan["assignments"][number]

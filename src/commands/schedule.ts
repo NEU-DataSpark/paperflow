@@ -31,11 +31,12 @@ const notStudy = (io: Io, dir: string): ExitCode => {
   return EXIT.FAILED
 }
 
-/** The team as the commands print it: where the file is and who is in it, sorted by ID. */
+/** The team as the commands print it: where the file is, who is in it and its AI reviewers, sorted by ID. */
 function teamView(study: Study) {
   if (!study.team) return null
   const members = [...study.team.data.members].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
-  return { file: study.team.file, ...(study.team.data.name !== undefined ? { name: study.team.data.name } : {}), members }
+  const ai_reviewers = [...study.team.data.ai_reviewers].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+  return { file: study.team.file, ...(study.team.data.name !== undefined ? { name: study.team.data.name } : {}), members, ai_reviewers }
 }
 
 /** Set when the team file exists but cannot be read, so that a broken file is not shown as "no team". */
@@ -64,6 +65,13 @@ export function teamCommand(dir: string, options: ScheduleOptions, io: Io): Exit
   }
   io.out(`Team${team.name ? ` ${team.name}` : ""} (${team.file}): ${team.members.length} member${team.members.length === 1 ? "" : "s"}\n`)
   for (const m of team.members) io.out(`  ${m.id}  ${m.name}${m.role ? `  ${m.role}` : ""}  ${m.from} to ${m.to ?? "now"}\n`)
+  if (team.ai_reviewers.length > 0) {
+    io.out(`AI reviewers: ${team.ai_reviewers.length}\n`)
+    for (const r of team.ai_reviewers)
+      io.out(
+        `  ${r.id}  ${[r.agent, r.model, r.effort].filter((x) => x !== undefined).join(" ")}  ${r.persona ?? "own brief"}${r.persona && r.brief ? " + brief" : ""}${r.name ? `  ${r.name}` : ""}\n`,
+      )
+  }
   return EXIT.OK
 }
 

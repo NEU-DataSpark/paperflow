@@ -136,6 +136,9 @@ export const OutlineSchema = z.looseObject({
 
 export const DISPOSITIONS = ["pending", "addressed", "partly", "declined"] as const
 
+/** Who raised a comment: a person, or an AI reviewer run with `paperflow paper ai-review` (a battle test before the real review). */
+export const REVIEWERS = ["human", "ai"] as const
+
 /** reviews/V-001.yaml: one reviewer comment. Only the gist and the response are stored, never the full text or the reviewer's identity. */
 export const ReviewSchema = z
   .looseObject({
@@ -143,8 +146,15 @@ export const ReviewSchema = z
     schema_version: version,
     /** The snapshot the comment is about. */
     on: snapshotVersion,
-    /** An anonymous label such as `R1`. */
+    /** An anonymous label such as `R1`, or the ID of the AI reviewer in the team file (`codex-referee`). */
     label: z.string().min(1),
+    /** `ai` for a comment from an AI reviewer. Absent means a person. */
+    reviewer: z.enum(REVIEWERS).default("human"),
+    /** The program that played the AI reviewer, such as `claude` or `codex`, or `manual` when its answer was pasted in. Only for `reviewer: ai`. */
+    agent: z.string().min(1).optional(),
+    /** The model and the reasoning effort the AI reviewer ran with, when its profile names them. Only for `reviewer: ai`. */
+    model: z.string().min(1).optional(),
+    effort: z.string().min(1).optional(),
     gist: z.string().min(1),
     /** What the comment concerns: study objects (`assoc:P-001`) or paper sections (`PS-2`). */
     concerns: z.array(z.string().refine((s) => parseRef(s) !== undefined || paperSectionId.safeParse(s).success, "must be alias:ID or PS-N")).default([]),
@@ -156,6 +166,8 @@ export const ReviewSchema = z
     resolved_in: snapshotVersion.optional(),
   })
   .superRefine((r, ctx) => {
+    for (const key of ["agent", "model", "effort"] as const)
+      if (r[key] !== undefined && r.reviewer !== "ai") ctx.addIssue({ code: "custom", message: `${key} is only for a comment from an AI reviewer (reviewer: ai)`, path: [key] })
     if (r.disposition !== "pending" && !r.response?.trim())
       ctx.addIssue({ code: "custom", message: `a ${r.disposition} comment needs a response${r.disposition === "declined" ? " that gives the reason" : ""}`, path: ["response"] })
   })

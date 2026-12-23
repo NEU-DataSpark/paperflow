@@ -77,6 +77,19 @@ snapshots/v1.yaml          hashes of every object the paper used, and of every s
 - Anything added because of a comment (a hypothesis, a product) should carry `origin: V-00N` in its own record, so that a reader can see that it was done after the results and the review were known and treat it as exploratory. This is an instruction in the `revise-paper` Skill; the CLI does not check it.
 - Only the gist and the response are stored, never the full text of a review, and never the identity of a reviewer. Reviews are usually confidential.
 
+## AI reviewers (battle test)
+
+Before the paper goes out, the Author can let AI reviewers attack the latest snapshot (`battle-test-paper` Skill). The CLI only writes the prompt and records the answer; it never decides a comment.
+
+- The AI reviewers are declared in the team, under `ai_reviewers` in `TEAM.yaml`. Each is a profile with an ID of its own: the agent program (`claude`, `codex`, `copilot`, `antigravity`, `grok`), optionally a model and a thinking effort, a persona (`referee`, `skeptic`, `methods`, `statistics`, `evidence`, `clarity`), a brief or both, and the most comments it may give. One program may play several reviewers. `paperflow paper ai-review list` shows them.
+- A reviewer runs only when the Author names it with `--reviewer <id>`. `paperflow paper ai-review prompt --reviewer <id>` writes that reviewer's deterministic prompt: its role, the rules, the answer format (one JSON object), the paper's sections in outline order, the records of every study object the paper uses and the reviewer's own earlier comments. The Author runs it in any agent or chat and records the answer with `paperflow paper ai-review import --reviewer <id>`.
+- `paperflow paper ai-review run --reviewer <id>` (repeatable) runs each named reviewer's agent program with its model and effort, one after another, in the program's non-interactive, read-only mode, in the paper root: Claude Code, Codex CLI, GitHub Copilot CLI, Antigravity (`agy`) or Grok Build. A reviewer that fails does not stop the others. The prompt and the raw answer are kept in `.paperflow/ai-review/`, which is not committed.
+- Reviewers are independent: a prompt never shows another AI reviewer's comments or a person's, so two reviewers raising the same point is a signal.
+- Both refuse when there is no snapshot or the paper changed since the latest one, so every comment points at the text the reviewers read (`on`).
+- Each comment becomes `reviews/V-00N.yaml` with `reviewer: ai`, `label: <reviewer id>`, `agent`, and `model` and `effort` when the reviewer's own agent answered, `pending`. Concerns that name nothing are dropped and a gist that reviewer already recorded is skipped.
+- A round is idempotent: each reviewer reviews a snapshot once. A reviewer with comments on the latest snapshot is skipped, and an answer from it is not recorded, unless the Author passes `--again`, which tells the agent it is a further pass over its comments already there. A new snapshot is reviewed afresh, and the prompt shows the reviewer's earlier comments with their responses and changes and asks whether an answered one is really fixed. From there it is an ordinary comment: `W-REVIEW-PENDING` blocks the export until the Author answers it, and `paper status` counts AI comments apart.
+- An AI reviewer is not a member and not a person, so recording which program played it does not break the rule above about reviewers' identities.
+
 ## The export index
 
 The index is a manifest of locations, not of content. It lists, in a fixed order:

@@ -8,7 +8,7 @@ scope.yaml                 main_claim; selected: [{ref, role: result|limitation}
 materials.yaml             items: [{ref, role: claim|evidence|background|method|limits|dropped, note}]
 outline.yaml               sections: PS-1, PS-2.1 (not padded); each takes content from `from` or `text`
 text.md                    the paper's own prose, one `## ps-1` heading per section with its own text
-reviews/V-001.yaml         one reviewer comment
+reviews/V-001.yaml         one reviewer comment (a person's, or an AI reviewer's)
 snapshots/v1.yaml          hashes of the study objects and section texts at a version
 .paperflow/registry.json   git-ignored cache
 ```
@@ -59,7 +59,11 @@ Kinds: `abstract`, `introduction`, `related_work`, `methods`, `results`, `discus
 id: V-001
 schema_version: "1.0"
 on: v1                       # the snapshot the comment is about
-label: R1                    # anonymous
+label: R1                    # anonymous; for an AI reviewer, its ID in the team (ai_reviewers)
+reviewer: human              # human (the default when absent) | ai: written by `paperflow paper ai-review`
+# agent: claude              # only with reviewer: ai, the program that played the reviewer (manual when the answer was pasted in)
+# model: opus                # only with reviewer: ai, the reviewer's model and effort when its own agent answered
+# effort: high
 gist: "The control sample is small."
 concerns: [assoc:P-001, PS-2]
 disposition: addressed       # pending | addressed | partly | declined

@@ -6,7 +6,7 @@ import { EXIT, type ExitCode } from "../exit-codes.ts"
 import type { Io } from "../io.ts"
 import { activeSections, isResolved, loadPaper, ownText, recordHash, resolveRef } from "../paper.ts"
 import { ALIAS_PATTERN } from "../paper-ref.ts"
-import { DISPOSITIONS, SECTION_KINDS, reportSectionRef } from "../paper-schema.ts"
+import { DISPOSITIONS, REVIEWERS, SECTION_KINDS, reportSectionRef } from "../paper-schema.ts"
 import { buildIndex, takeSnapshot } from "../paper-export.ts"
 import { changedSections, hasErrors, validatePaper } from "../paper-validate.ts"
 import { formatIssue } from "./validate.ts"
@@ -99,6 +99,8 @@ export function paperStatusCommand(dir: string, o: PaperOptions, io: Io): ExitCo
     written: s.from !== undefined || (ownText(p, s) ?? "").trim() !== "",
   }))
   const dispositions = Object.fromEntries(DISPOSITIONS.map((d) => [d, p.reviews.filter((r) => r.data.disposition === d).length]))
+  const ai = p.reviews.filter((r) => r.data.reviewer === "ai")
+  const aiReviews = { total: ai.length, ...Object.fromEntries(DISPOSITIONS.map((d) => [d, ai.filter((r) => r.data.disposition === d).length])) } as Record<string, number>
   const latest = p.snapshots.at(-1)?.data.version ?? null
   const status = {
     paper: p.config?.data.name ?? null,
@@ -110,6 +112,7 @@ export function paperStatusCommand(dir: string, o: PaperOptions, io: Io): ExitCo
     unsorted: v.issues.filter((i) => i.code === "W-UNSORTED").map((i) => i.id),
     sections,
     reviews: dispositions,
+    aiReviews,
     snapshot: latest,
     changedSinceSnapshot: latest ? changedSections(p) : null,
     errors: v.issues.filter((i) => i.severity === "error").length,
@@ -121,7 +124,7 @@ export function paperStatusCommand(dir: string, o: PaperOptions, io: Io): ExitCo
     io.out(`scope: ${selected.length} selected, ${excluded.length} excluded, ${status.unaccounted.length} not accounted for\n`)
     io.out(`materials: ${status.inventory} in the inventory, ${status.unsorted.length} without a role\n`)
     io.out(`outline: ${sections.length} sections, ${sections.filter((s) => !s.written).length} not written\n`)
-    io.out(`reviews: ${DISPOSITIONS.map((d) => `${dispositions[d]} ${d}`).join(", ")}\n`)
+    io.out(`reviews: ${DISPOSITIONS.map((d) => `${dispositions[d]} ${d}`).join(", ")}${ai.length > 0 ? ` (${ai.length} from AI reviewers, ${aiReviews.pending} of them pending)` : ""}\n`)
     io.out(`snapshot: ${latest ?? "none"}${status.changedSinceSnapshot && status.changedSinceSnapshot.length > 0 ? `, changed since: ${status.changedSinceSnapshot.join(", ")}` : ""}\n`)
   }
   return EXIT.OK
@@ -165,7 +168,7 @@ export function paperExportCommand(dir: string, o: PaperOptions, io: Io): ExitCo
 
 // ----------------------------------------------------------------- new
 
-const listIds = (dir: string, pattern: RegExp): number[] =>
+export const listIds = (dir: string, pattern: RegExp): number[] =>
   existsSync(dir)
     ? readdirSync(dir)
         .map((n) => pattern.exec(n)?.[1])
@@ -179,10 +182,15 @@ export function paperNewCommand(kind: string, dir: string, o: PaperOptions, io: 
 
   if (kind === "review") {
     for (const need of ["on", "label", "gist"] as const) if (typeof o[need] !== "string" || String(o[need]).trim() === "") return usage(io, `a review comment needs --${need}`)
+    const reviewer = String(o.reviewer ?? "human")
+    if (!(REVIEWERS as readonly string[]).includes(reviewer)) return usage(io, `--reviewer is one of ${REVIEWERS.join(", ")}`)
+    if (o.agent !== undefined && reviewer !== "ai") return usage(io, "--agent is only for a comment from an AI reviewer (--reviewer ai)")
     const next = Math.max(0, ...listIds(join(root, "reviews"), /^V-(\d+)\.yaml$/)) + 1
     const id = `V-${String(next).padStart(3, "0")}`
     const concerns = ([] as string[]).concat((o.concern as string[] | undefined) ?? [])
-    writeFileSync(join(root, "reviews", `${id}.yaml`), stringify({ id, schema_version: "1.0", on: o.on, label: o.label, gist: o.gist, concerns, disposition: "pending" }, { lineWidth: 0 }))
+    const who = reviewer === "ai" ? { reviewer, ...(o.agent ? { agent: String(o.agent) } : {}) } : {}
+    mkdirSync(join(root, "reviews"), { recursive: true })
+    writeFileSync(join(root, "reviews", `${id}.yaml`), stringify({ id, schema_version: "1.0", on: o.on, label: o.label, ...who, gist: o.gist, concerns, disposition: "pending" }, { lineWidth: 0 }))
     if (o.json) json(io, { id, file: `reviews/${id}.yaml` })
     else io.out(`${id}: reviews/${id}.yaml\n`)
     return EXIT.OK

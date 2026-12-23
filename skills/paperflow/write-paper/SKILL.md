@@ -30,7 +30,7 @@ Paperflow ships these public Skills in `skills/third-party/` ([references/third-
 - Venue rules and LaTeX templates for the typesetting tool (step 9): [venue-templates](../../third-party/venue-templates/SKILL.md), or the templates of `ml-paper-writing` and `systems-paper-writing`.
 - Figures: a static chart drawn from product cells with [matplotlib](../../third-party/matplotlib/SKILL.md), [seaborn](../../third-party/seaborn/SKILL.md) or [academic-plotting](../../third-party/academic-plotting/SKILL.md), recorded as a `chart` output with its hash ([analyze-data](../analyze-data/SKILL.md)); a method or system diagram as Mermaid text with [markdown-mermaid-writing](../../third-party/markdown-mermaid-writing/SKILL.md).
 - A last pass over the prose: [humanizer](../../third-party/humanizer/SKILL.md). It may change wording only: keep every `{{cell:...}}`, `{{cite:...}}` and `{{literal:...}}` marker, every limit and the meaning of every claim.
-- Before submitting, a self-review with [peer-review](../../third-party/peer-review/SKILL.md) finds unsupported claims while they can still be fixed in the study.
+- Before submitting, a self-review with [peer-review](../../third-party/peer-review/SKILL.md) finds unsupported claims while they can still be fixed in the study. To record it, let AI reviewers battle-test the snapshot with [battle-test-paper](../battle-test-paper/SKILL.md) (`paperflow paper ai-review`): their comments become review records that are answered like a human reviewer's.
 
 ## Do not
 

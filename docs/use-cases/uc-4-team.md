@@ -29,6 +29,7 @@ members:
 - Every member has a period: `from` (first day, required) and `to` (last day; absent while the member is still in the team).
 - There are no reserved actors: `llm` or any other model name is not a member and is rejected (`E-ACTOR`).
 - Only names, roles and periods belong here: no e-mail addresses, accounts or other personal data.
+- `ai_reviewers` (optional) declares the AI reviewers a paper may call for a battle test (UC-3): each has an ID of its own, an agent program, optionally a model and a thinking effort, a persona and/or a brief. They are not members: an AI reviewer is never an actor, and its ID may not repeat a member's (`E-TEAM`).
 
 Every study has a team: without `TEAM.yaml` in its root or `team:` in `STUDY.yaml`, `validate` reports `E-NO-TEAM`, and `new`, `freeze` and `assign` refuse to record an actor. `paperflow init --member alice --member-name "Alice Zhang"` writes `TEAM.yaml` with the first member.
 

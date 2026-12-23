@@ -9,13 +9,14 @@ import { verifyCommand, type VerifyOptions } from "./commands/verify.ts"
 import { getCommand, impactCommand, linksCommand, lsCommand, statusCommand, traceCommand, type QueryOptions } from "./commands/query.ts"
 import { paperExportCommand, paperInitCommand, paperNewCommand, paperSnapshotCommand, paperStatusCommand, paperValidateCommand, type PaperOptions } from "./commands/paper.ts"
 import { validateCommand } from "./commands/validate.ts"
+import { aiReviewImportCommand, aiReviewListCommand, aiReviewPromptCommand, aiReviewRunCommand, realAgentEnv, type AgentEnv, type AiReviewOptions } from "./commands/ai-review.ts"
 import { realViewerEnv, viewerCommand, viewerRemoveCommand, viewerStatusCommand, viewerUpdateCommand, type ViewerEnv, type ViewerOptions } from "./commands/viewer.ts"
 import { EXIT, type ExitCode } from "./exit-codes.ts"
 import { stdIo, type Io } from "./io.ts"
 
 export type { Io } from "./io.ts"
 
-function buildProgram(io: Io, finish: (code: ExitCode) => void, viewerEnv: ViewerEnv): Command {
+function buildProgram(io: Io, finish: (code: ExitCode) => void, viewerEnv: ViewerEnv, agentEnv: AgentEnv): Command {
   const program = new Command()
   program
     .name("paperflow")
@@ -236,15 +237,57 @@ function buildProgram(io: Io, finish: (code: ExitCode) => void, viewerEnv: Viewe
     .option("--label <label>", "review: an anonymous label such as R1")
     .option("--gist <text>", "review: one line on what the comment says")
     .option("--concern <ref>", "review: an object or section the comment concerns; repeat for several", collect)
+    .option("--reviewer <who>", "review: human or ai (a comment from an AI reviewer)", "human")
+    .option("--agent <name>", "review: the program that played the AI reviewer, like claude (only with --reviewer ai)")
     .option("--json", "print the result as JSON")
     .action((kind: string, dir: string, o: PaperOptions) => finish(paperNewCommand(kind, dir, o, io)))
+
+  // The AI reviewer (battle test): AI reviewers defined in the team file review the latest snapshot, each alone, and each comment becomes a pending review record.
+  const aiReview = paper.command("ai-review").description("Let the AI reviewers of the team file battle-test the latest snapshot: list them, write one's prompt, or run them, and record the comments")
+  aiReview
+    .command("list")
+    .description("List the AI reviewers the paper's teams define (ai_reviewers in TEAM.yaml) and whether each reviewed the latest snapshot")
+    .argument("[paper-dir]", "root of the paper", ".")
+    .option("--json", "print the result as JSON")
+    .action((dir: string, o: AiReviewOptions) => finish(aiReviewListCommand(dir, o, io)))
+  aiReview
+    .command("prompt")
+    .description("Mode 1: print one reviewer's prompt, to run in an agent or chat yourself and bring back with import")
+    .argument("[paper-dir]", "root of the paper", ".")
+    .option("--reviewer <id>", "the AI reviewer, by its ID in the team file", collect)
+    .option("--out <file>", "write the prompt to a file instead of standard output")
+    .option("--again", "write it even when the reviewer already reviewed this snapshot")
+    .option("--json", "print the result as JSON")
+    .action((dir: string, o: AiReviewOptions) => finish(aiReviewPromptCommand(dir, o, io)))
+  aiReview
+    .command("run")
+    .description("Mode 2: run each named reviewer's agent read-only with its own prompt, one after the other, and record its comments")
+    .argument("[paper-dir]", "root of the paper", ".")
+    .option("--reviewer <id>", "an AI reviewer to run, by its ID in the team file; repeat for several", collect)
+    .option("--again", "run reviewers that already reviewed this snapshot once more (each reviews a snapshot once otherwise)")
+    .option("--bin <path>", "the program to run instead of the reviewer's usual one (one --reviewer only)")
+    .option("--timeout <minutes>", "stop an agent after this many minutes", "30")
+    .option("--dry-run", "print the command each reviewer would run and record nothing")
+    .option("--json", "print the result as JSON")
+    .action((dir: string, o: AiReviewOptions) => finish(aiReviewRunCommand(dir, o, io, agentEnv)))
+  aiReview
+    .command("import")
+    .description("Record the JSON answer of one reviewer's prompt that was run by hand (mode 1)")
+    .argument("<answer-file>", "the answer, or - to read it from standard input")
+    .argument("[paper-dir]", "root of the paper", ".")
+    .option("--reviewer <id>", "the AI reviewer whose prompt was answered", collect)
+    .option("--agent <name>", "the program that answered, like claude", "manual")
+    .option("--again", "record it even when the reviewer already reviewed this snapshot")
+    .option("--dry-run", "show what would be recorded and write nothing")
+    .option("--json", "print the result as JSON")
+    .action((file: string, dir: string, o: AiReviewOptions) => finish(aiReviewImportCommand(file, dir, o, io)))
 
   return program
 }
 
-export function run(argv: readonly string[], io: Io = stdIo, viewerEnv: ViewerEnv = realViewerEnv): ExitCode {
+export function run(argv: readonly string[], io: Io = stdIo, viewerEnv: ViewerEnv = realViewerEnv, agentEnv: AgentEnv = realAgentEnv): ExitCode {
   let code: ExitCode = EXIT.OK
-  const program = buildProgram(io, (c) => (code = c), viewerEnv)
+  const program = buildProgram(io, (c) => (code = c), viewerEnv, agentEnv)
   if (argv.length === 0) {
     io.out(program.helpInformation())
     return EXIT.OK

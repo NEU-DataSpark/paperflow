@@ -22,6 +22,7 @@ const SUB_SKILLS = [
   "migrate",
   "write-paper",
   "revise-paper",
+  "battle-test-paper",
 ]
 
 const front = (file: string) => {

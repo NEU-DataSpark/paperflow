@@ -5,7 +5,7 @@ description: Record reviewer comments on a paperflow paper and revise the paper 
 
 # Revise a paper
 
-A comment is a small record, so that the reason for a change and the change stay connected. **Store only the gist and the response, never the full text of a review and never who wrote it.** Reviews are usually confidential; the label is anonymous (`R1`, `R2`).
+A comment is a small record, so that the reason for a change and the change stay connected. Comments from AI reviewers ([battle-test-paper](../battle-test-paper/SKILL.md), `reviewer: ai`) are decided in the same way. **Store only the gist and the response, never the full text of a review and never who wrote it.** Reviews are usually confidential; the label is anonymous (`R1`, `R2`).
 
 ## Steps
 

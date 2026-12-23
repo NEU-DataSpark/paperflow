@@ -189,7 +189,7 @@ export function validatePaper(dir: string): PaperValidation {
         if (!sectionIds.has(text)) log.add("E-REF", d.id, r.file, `${text} is not a section of the outline`)
       } else need(text, d.id, r.file)
     }
-    if (d.disposition === "pending") log.add("W-REVIEW-PENDING", d.id, r.file, `comment ${d.id} (${d.label}) has no response yet`)
+    if (d.disposition === "pending") log.add("W-REVIEW-PENDING", d.id, r.file, `comment ${d.id} (${d.label}${d.reviewer === "ai" ? ", AI reviewer" : ""}) has no response yet`)
   }
 
   // --------------------------------------------------------------- snapshots
