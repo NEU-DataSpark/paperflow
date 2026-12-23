@@ -11,9 +11,9 @@ import { SUPPORTED_MAJOR } from "./schema.ts"
 
 export { SUPPORTED_MAJOR }
 
-const version = z.string().regex(/^\d+\.\d+$/, 'must look like "1.0"')
-const date = z.string().regex(/^\d{4}-\d{2}-\d{2}(T[0-9:.+\-Z]+)?$/, "must be a date (2026-12-20) or an RFC 3339 timestamp")
-const sha = z.string().regex(/^[0-9a-f]{64}$/, "must be a lowercase SHA-256")
+export const version = z.string().regex(/^\d+\.\d+$/, 'must look like "1.0"')
+export const date = z.string().regex(/^\d{4}-\d{2}-\d{2}(T[0-9:.+\-Z]+)?$/, "must be a date (2026-12-20) or an RFC 3339 timestamp")
+export const sha = z.string().regex(/^[0-9a-f]{64}$/, "must be a lowercase SHA-256")
 
 /** `PS-1`, `PS-2.1`: paper sections are numbered without padding, like report sections `R-1`, `R-3.2`. */
 export const paperSectionId = z.string().regex(/^PS-\d+(\.\d+)*$/, "must look like PS-1 or PS-2.1")
@@ -174,7 +174,7 @@ export const ReviewSchema = z
   })
 
 /** A full Git object name: SHA-1 or SHA-256. */
-const commit = z.string().regex(/^([0-9a-f]{40}|[0-9a-f]{64})$/, "must be a full Git commit name")
+export const commit = z.string().regex(/^([0-9a-f]{40}|[0-9a-f]{64})$/, "must be a full Git commit name")
 
 /** snapshots/v1.yaml: the paper as it was when it was submitted. Lists are sorted, so the file is deterministic. */
 export const SnapshotSchema = z.looseObject({

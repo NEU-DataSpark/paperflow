@@ -2,18 +2,20 @@ import { mkdirSync, writeFileSync } from "node:fs"
 import { dirname, join, posix } from "node:path"
 import { stringify } from "yaml"
 
-import { cannotCommit, commitFile, head, pushWithTag, repoOf, tagCommit, tagHead, uncommitted, upstream } from "./git.ts"
 import { activeSections, isResolved, openRevision, usedRefs, paperSectionHash, pathFromPaper, recordHash, resolveRef, sectionRefs, type PaperRoot, type Resolved } from "./paper.ts"
 import { parseRef } from "./paper-ref.ts"
 import type { Snapshot } from "./paper-schema.ts"
 import { comparisonOf, currentState, snapshotTag, type ChangeClass } from "./paper-revision.ts"
 import { changedSections, EXPORT_BLOCKERS, hasErrors, validatePaper } from "./paper-validate.ts"
 import type { Issue } from "./issues.ts"
+import { listFiles, prepareRelease, publishRelease, trailerRefusal, type SnapshotOptions } from "./release.ts"
+import { indexedProduct, type IndexedProduct } from "./root.ts"
 import { textBlocks } from "./text.ts"
 
 const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
 
-export { usedRefs }
+export { usedRefs, type SnapshotOptions }
+export type { IndexedFile, IndexedProduct } from "./root.ts"
 
 export interface Outcome<T> {
   ok: boolean
@@ -24,17 +26,6 @@ export interface Outcome<T> {
 }
 
 const nextVersion = (paper: PaperRoot) => `v${(paper.snapshots.at(-1) ? Number(paper.snapshots.at(-1)!.data.version.slice(1)) : 0) + 1}`
-
-export interface SnapshotOptions {
-  /** Take the snapshot over uncommitted changes, and mark it dirty. Nothing else is lifted. */
-  force?: boolean
-  /** Push the branch and the new tag to the remote the current branch tracks. */
-  push?: boolean
-  /** Trailer lines (`Key: value`, like a co-author) appended to the snapshot commit message, for teams whose commits must carry them. */
-  trailers?: string[]
-}
-
-const TRAILER = /^[A-Za-z][A-Za-z0-9-]*: \S.*$/
 
 export interface SnapshotResult {
   version: string
@@ -51,16 +42,14 @@ export interface SnapshotResult {
   pushed?: string
 }
 
-const listFiles = (files: string[]) => (files.length > 8 ? `${files.slice(0, 8).join(", ")} and ${files.length - 8} more` : files.join(", "))
-
 /**
  * Writes `snapshots/vN.yaml`: the hash of every object the paper used and of every section's text, and the commit of each study.
  * Refuses while the paper has errors, while a change since the latest snapshot is in no item, while the open revision has unfinished items,
  * and over uncommitted changes unless forced. In a Git repository it then commits that one file and tags the commit `paper/<name>/vN`.
  */
 export function takeSnapshot(dir: string, options: SnapshotOptions = {}): Outcome<SnapshotResult> {
-  const badTrailer = (options.trailers ?? []).find((t) => !TRAILER.test(t))
-  if (badTrailer !== undefined) return { ok: false, reasons: [`'${badTrailer}' is not a trailer line; write it as Key: value, like 'Co-Authored-By: Name <mail>'`], issues: [] }
+  const badTrailer = trailerRefusal(options)
+  if (badTrailer !== undefined) return { ok: false, reasons: [badTrailer], issues: [] }
   const v = validatePaper(dir)
   if (hasErrors(v.issues)) return { ok: false, reasons: ["the paper has errors; fix them before taking a snapshot"], issues: v.issues }
   const paper = v.paper
@@ -78,47 +67,8 @@ export function takeSnapshot(dir: string, options: SnapshotOptions = {}): Outcom
   if (open && unfinished.length > 0)
     reasons.push(`${open.file} has unfinished items: ${unfinished.map((i) => `${i.id} (${i.status})`).join(", ")}; finish them, drop them and say why in the reason, or move them to the next revision`)
 
-  // Git: where each study is, and what is not committed.
   const warn = (code: string, id: string, message: string) => issues.push({ code, severity: "warning", id, file: "PAPER.yaml", message })
-  const paperRepo = repoOf(paper.root)
-  if (!paperRepo) warn("W-NO-GIT", "", "the paper is not in a Git repository: the snapshot is written but not committed or tagged")
-  const dirtyFiles = new Set<string>()
-  const paperFiles = paperRepo ? uncommitted(paperRepo, paper.root) : []
-  for (const f of paperFiles) dirtyFiles.add(f)
-  const studies: SnapshotResult["studies"] = {}
-  for (const [alias, study] of paper.studies) {
-    const root = study.validation?.study.root
-    const repo = root ? repoOf(root) : undefined
-    if (!root || !repo) {
-      warn("W-NO-GIT", alias, `study ${alias} is not in a Git repository, so no commit is recorded for it`)
-      continue
-    }
-    const commit = head(repo)
-    if (!commit) {
-      reasons.push(`the repository of study ${alias} has no commit yet; commit the study first`)
-      continue
-    }
-    // The paper may live inside the study; its own files are not the study's changes.
-    const inPaper = paperRepo?.top === repo.top ? paperRepo.prefix : undefined
-    const files = uncommitted(repo, root).filter((f) => inPaper === undefined || inPaper === "" || !f.startsWith(inPaper))
-    for (const f of files) dirtyFiles.add(f)
-    studies[alias] = { commit, ...(files.length > 0 ? { dirty: true } : {}) }
-  }
-  if (dirtyFiles.size > 0 && !options.force)
-    reasons.push(`there are uncommitted changes: ${listFiles([...dirtyFiles].sort(cmp))}; commit them first, or take the snapshot anyway with --force (it is then marked dirty)`)
-
-  const tag = snapshotTag(paper, version)
-  let target: { remote: string; merge: string } | undefined
-  if (paperRepo) {
-    if (tagCommit(paperRepo, tag)) reasons.push(`the tag ${tag} already exists`)
-    const why = cannotCommit(paperRepo)
-    if (why) reasons.push(why)
-    if (options.push) {
-      const up = upstream(paperRepo)
-      if ("error" in up) reasons.push(`cannot push: ${up.error}`)
-      else target = up
-    }
-  } else if (options.push) reasons.push("--push needs the paper to be in a Git repository")
+  const release = prepareRelease({ reader: paper, noun: "paper", tag: snapshotTag(paper, version), options, warn, reasons })
   if (reasons.length > 0) return { ok: false, reasons, issues }
 
   const objects = usedRefs(paper).map((ref) => ({ ref, sha256: recordHash(resolveRef(paper, ref) as Resolved)! }))
@@ -126,12 +76,12 @@ export function takeSnapshot(dir: string, options: SnapshotOptions = {}): Outcom
     .map((s) => ({ id: s.id, sha256: paperSectionHash(paper, s) }))
     .filter((s): s is { id: string; sha256: string } => s.sha256 !== undefined)
     .sort((a, b) => cmp(a.id, b.id))
-  const dirty = paperFiles.length > 0
+  const { studies, dirty } = release
   const snapshot: Snapshot = {
     schema_version: "1.1",
     version,
     ...(paper.snapshots.at(-1) ? { based_on: paper.snapshots.at(-1)!.data.version } : {}),
-    ...(Object.keys(studies).length > 0 ? { studies: Object.fromEntries(Object.entries(studies).sort(([a], [b]) => cmp(a, b))) } : {}),
+    ...(Object.keys(studies).length > 0 ? { studies } : {}),
     ...(dirty ? { dirty: true } : {}),
     objects,
     sections,
@@ -140,37 +90,13 @@ export function takeSnapshot(dir: string, options: SnapshotOptions = {}): Outcom
   mkdirSync(dirname(join(paper.root, file)), { recursive: true })
   writeFileSync(join(paper.root, file), stringify(snapshot, { lineWidth: 0 }))
   const result: SnapshotResult = { version, file, objects: objects.length, sections: sections.length, studies, dirty: dirty || Object.values(studies).some((s) => s.dirty) }
-  if (!paperRepo) return { ok: true, reasons: [], issues, result }
-
   const name = paper.config?.data.name ?? "paper"
-  const committedFile = commitFile(paperRepo, `${paperRepo.prefix}${file}`, `paper(${name}): snapshot ${version}${options.trailers?.length ? `\n\n${options.trailers.join("\n")}` : ""}`)
-  if (!committedFile.ok) return { ok: false, reasons: [`wrote ${file} but could not commit it: ${committedFile.err}`], issues, result }
-  result.commit = head(paperRepo)
-  const tagged = tagHead(paperRepo, tag, `${name} ${version}`)
-  if (!tagged.ok) return { ok: false, reasons: [`committed ${file} but could not tag it ${tag}: ${tagged.err}`], issues, result }
-  result.tag = tag
-  if (target) {
-    const pushed = pushWithTag(paperRepo, target, tag)
-    if (!pushed.ok) return { ok: false, reasons: [`committed and tagged ${version}, but the push to ${target.remote} failed: ${pushed.err}`], issues, result }
-    result.pushed = target.remote
-  }
+  const stopped = publishRelease(release, file, `paper(${name}): snapshot ${version}`, `${name} ${version}`, version, options, result)
+  if (stopped !== undefined) return { ok: false, reasons: [stopped], issues, result }
   return { ok: true, reasons: [], issues, result }
 }
 
 // ------------------------------------------------------------------ the index
-
-export interface IndexedFile {
-  role: string
-  path: string
-  sha256: string
-}
-
-export interface IndexedProduct {
-  ref: string
-  as?: string
-  record: string
-  files: IndexedFile[]
-}
 
 export interface PaperIndex {
   paper: { name: string; title?: string; language?: string; venue?: string; snapshot: string }
@@ -200,19 +126,6 @@ export interface PaperIndex {
     datasets: { ref: string; record: string; manifest: string }[]
     rules: { ref: string; record: string }[]
     verdicts: { ref: string; status: string; record: string }[]
-  }
-}
-
-function productEntry(paper: PaperRoot, resolved: Resolved, as?: string): IndexedProduct {
-  const study = resolved.study.validation.study
-  const envelope = study.products.find((p) => p.id === resolved.ref.id)?.envelope
-  return {
-    ref: `${resolved.ref.alias}:${resolved.ref.id}`,
-    ...(as ? { as } : {}),
-    record: pathFromPaper(paper, resolved.study, resolved.registered.file),
-    files: (envelope?.data.outputs ?? [])
-      .map((o) => ({ role: o.role, path: pathFromPaper(paper, resolved.study, posix.join(envelope!.dir, o.path)), sha256: o.sha256 }))
-      .sort((a, b) => cmp(a.path, b.path)),
   }
 }
 
@@ -262,7 +175,7 @@ export function buildIndex(dir: string): Outcome<PaperIndex> {
       for (const ref of [...new Set(refs)].sort(cmp)) {
         const resolved = resolveRef(paper, ref)
         if (!isResolved(resolved)) continue
-        if (resolved.ref.kind === "product") products.push(productEntry(paper, resolved, asOf.get(resolved.ref.id)))
+        if (resolved.ref.kind === "product") products.push(indexedProduct(paper, resolved, asOf.get(resolved.ref.id)))
         if (resolved.ref.kind === "source") sources.push({ ref, record: pathFromPaper(paper, resolved.study, resolved.registered.file) })
       }
       return { id: s.id, title: s.title, kind: s.kind, answers: [...s.answers].sort(cmp), content, ...(s.overrides ? { overrides: s.overrides } : {}), products, sources }

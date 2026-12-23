@@ -1,13 +1,8 @@
-import { existsSync, readFileSync } from "node:fs"
-import { join } from "node:path"
-
-import { readTable, type CsvTable } from "./csv.ts"
+import { checkBlock, checkProse, needRef, productProblems, tableReader } from "./checks.ts"
 import type { Issue } from "./issues.ts"
-import { activeSections, inventory, isResolved, loadPaper, ownText, paperSectionHash, recordHash, resolveRef, sectionRefs, type PaperRoot, type Resolved } from "./paper.ts"
-import { parseCellRef, parseRef } from "./paper-ref.ts"
+import { activeSections, inventory, isResolved, loadPaper, ownText, paperSectionHash, recordHash, resolveRef, sectionRefs, type PaperRoot } from "./paper.ts"
 import { paperSectionId } from "./paper-schema.ts"
 import { checkRevisions } from "./paper-revision.ts"
-import { CELL_RE, CITE_RE, findBareNumber } from "./text.ts"
 import { hasErrors } from "./validate.ts"
 
 export interface PaperValidation {
@@ -22,8 +17,6 @@ export const EXPORT_BLOCKERS = ["W-CHANGE-UNLISTED", "W-PAPER-STALE", "W-PRODUCT
 
 export { hasErrors }
 
-const keyOf = (row: Record<string, string>, key: readonly string[]) => key.map((k) => row[k] ?? "").join("|")
-
 /** Checks a paper and the references it makes into its studies. The studies are read, never changed. */
 export function validatePaper(dir: string): PaperValidation {
   const paper = loadPaper(dir)
@@ -31,13 +24,7 @@ export function validatePaper(dir: string): PaperValidation {
   const sections = paper.outline?.data.sections ?? []
   const sectionIds = new Set(sections.map((s) => s.id))
 
-  /** Resolves a reference and reports it once when it does not resolve. */
-  const need = (text: string, id: string, file: string): Resolved | undefined => {
-    const resolved = resolveRef(paper, text)
-    if (isResolved(resolved)) return resolved
-    if (resolved.error) log.add("E-REF", id, file, resolved.error)
-    return undefined
-  }
+  const need = (text: string, id: string, file: string) => needRef(paper, text, id, file)
 
   // ------------------------------------------------------------------- scope
   const scope = paper.scope
@@ -82,18 +69,7 @@ export function validatePaper(dir: string): PaperValidation {
   const seen = new Set<string>()
   const used = new Set<string>()
   const answered = new Set<string>()
-  const tables = new Map<string, CsvTable | undefined>()
-  const tableOf = (r: Resolved): CsvTable | undefined => {
-    const key = `${r.ref.alias}:${r.ref.id}`
-    if (!tables.has(key)) {
-      const study = r.study.validation.study
-      const envelope = study.products.find((p) => p.id === r.ref.id)?.envelope
-      const output = envelope?.data.outputs.find((o) => o.role === "data")
-      const path = envelope && output ? join(study.root, envelope.dir, output.path) : undefined
-      tables.set(key, path && existsSync(path) ? readTable(readFileSync(path, "utf8")) : undefined)
-    }
-    return tables.get(key)
-  }
+  const table = tableReader()
 
   for (const s of sections) {
     if (seen.has(s.id)) log.add("E-ID-DUP", s.id, outlineFile, `section ${s.id} appears more than once`)
@@ -101,12 +77,7 @@ export function validatePaper(dir: string): PaperValidation {
     if (s.status === "retired") continue
 
     for (const text of [...s.answers, ...s.uses, ...(s.from ? [s.from] : []), ...(s.overrides ? [s.overrides] : [])]) need(text, s.id, outlineFile)
-    for (const block of s.blocks) {
-      const product = need(block.product, s.id, outlineFile)
-      if (!product || block.chart === undefined) continue
-      const envelope = product.study.validation.study.products.find((p) => p.id === product.ref.id)?.envelope
-      if (envelope && !(envelope.data.charts ?? []).some((c) => c.id === block.chart)) log.add("E-CHART", s.id, outlineFile, `${block.product} declares no chart ${block.chart}`)
-    }
+    for (const block of s.blocks) checkBlock(paper, block, s.id, outlineFile)
     for (const text of s.answers) answered.add(text)
     // A section that takes a report section answers what that report section answers.
     if (s.from) {
@@ -119,40 +90,7 @@ export function validatePaper(dir: string): PaperValidation {
       const body = ownText(paper, s)
       if (body === undefined) {
         log.add("E-REF", s.id, outlineFile, `the text ${s.text} was not found`)
-      } else {
-        const number = findBareNumber(body)
-        if (number !== undefined)
-          log.add(
-            "E-NUMBER",
-            s.id,
-            s.text.split("#")[0]!,
-            `bare number ${number} in text; write it as a {{cell:...}} reference or as {{literal: ...}}, or put a name that contains digits in a code span`,
-          )
-        for (const m of body.matchAll(CITE_RE)) {
-          const source = need(m[1]!, s.id, s.text.split("#")[0]!)
-          if (source && source.registered.kind !== "source") log.add("E-REF", s.id, s.text.split("#")[0]!, `${m[1]} is not a source`)
-          if (source?.registered.kind === "source") {
-            const verified = source.study.validation.study.sources.find((x) => x.id === source.ref.id)?.data.verified?.status
-            if (verified !== "verified") log.add("W-UNVERIFIED", m[1]!, s.text.split("#")[0]!, `${m[1]} is cited in ${s.id} but its source is not verified`)
-          }
-        }
-        for (const m of body.matchAll(CELL_RE)) {
-          const file = s.text.split("#")[0]!
-          const cell = parseCellRef(`${m[1]}#${m[2]}@${m[3]}`)
-          if (!cell) {
-            log.add("E-REF", s.id, file, `{{cell:${m[1]}#${m[2]}@${m[3]}}} is not a reference of the form alias:P-001#key@column`)
-            continue
-          }
-          const product = need(`${cell.alias}:${cell.product}`, s.id, file)
-          if (!product) continue
-          const study = product.study.validation.study
-          const envelope = study.products.find((p) => p.id === cell.product)?.envelope
-          const table = tableOf(product)
-          if (!envelope || !table) log.add("E-KEY", s.id, file, `${cell.alias}:${cell.product} has no data table`)
-          else if (!table.rows.find((r) => keyOf(r, envelope.data.key ?? []) === cell.key)) log.add("E-KEY", s.id, file, `${cell.alias}:${cell.product} has no row with key ${cell.key}`)
-          else if (!table.header.includes(cell.column)) log.add("E-KEY", s.id, file, `${cell.alias}:${cell.product} has no column ${cell.column}`)
-        }
-      }
+      } else checkProse({ reader: paper, table, id: s.id, file: s.text.split("#")[0]! }, body)
     }
 
     if (s.overrides && s.overrides_sha256) {
@@ -173,17 +111,7 @@ export function validatePaper(dir: string): PaperValidation {
   }
 
   // Products the paper shows must be sound; one that is stale, partial or failed is a finding the Author has to settle.
-  for (const text of [...used].sort()) {
-    const ref = parseRef(text)
-    if (ref?.kind !== "product") continue
-    const resolved = resolveRef(paper, text)
-    if (!isResolved(resolved)) continue
-    const validation = resolved.study.validation
-    const envelope = validation.study.products.find((p) => p.id === ref.id)?.envelope
-    const stale = validation.stale.find((s) => s.id === ref.id)
-    const problem = !envelope ? "has not been built" : envelope.data.status !== "ok" ? `is ${envelope.data.status}` : stale ? `is stale: ${stale.reason}` : undefined
-    if (problem) log.add("W-PRODUCT-NOT-OK", text, outlineFile, `${text} ${problem}; the paper uses it`)
-  }
+  for (const problem of productProblems(paper, used)) log.add("W-PRODUCT-NOT-OK", problem.ref, outlineFile, `${problem.ref} ${problem.message}; the paper uses it`)
 
   // ----------------------------------------------------------------- reviews
   /** A study object or a section of the outline, as comments and revision items name them. */

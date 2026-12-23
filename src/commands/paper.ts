@@ -13,8 +13,8 @@ import { buildIndex, takeSnapshot } from "../paper-export.ts"
 import { changedSections, hasErrors, validatePaper } from "../paper-validate.ts"
 import { formatIssue } from "./validate.ts"
 
-const json = (io: Io, value: unknown) => io.out(`${JSON.stringify(value, null, 2)}\n`)
-const usage = (io: Io, message: string): ExitCode => {
+export const json = (io: Io, value: unknown) => io.out(`${JSON.stringify(value, null, 2)}\n`)
+export const usage = (io: Io, message: string): ExitCode => {
   io.err(`paperflow: ${message}\n`)
   return EXIT.USAGE
 }
@@ -27,7 +27,7 @@ export interface PaperOptions {
 // ---------------------------------------------------------------- init
 
 /** `alias=path` pairs from repeated `--study` options. */
-function parseStudies(values: unknown): Record<string, string> | string {
+export function parseStudies(values: unknown): Record<string, string> | string {
   const list = Array.isArray(values) ? (values as string[]) : values === undefined ? [] : [String(values)]
   const studies: Record<string, string> = {}
   for (const item of list) {
@@ -224,7 +224,7 @@ export const listIds = (dir: string, pattern: RegExp): number[] =>
 
 // ------------------------------------------------------------ revisions
 
-const asList = (value: unknown): string[] => ([] as string[]).concat((value as string[] | string | undefined) ?? [])
+export const asList = (value: unknown): string[] => ([] as string[]).concat((value as string[] | string | undefined) ?? [])
 
 /** `paperflow paper new revision`: opens `revisions/vN.yaml`, the work from the latest snapshot to the next. */
 function newRevision(root: string, o: PaperOptions, io: Io): ExitCode {
