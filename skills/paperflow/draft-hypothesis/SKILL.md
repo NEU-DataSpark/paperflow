@@ -1,6 +1,6 @@
 ---
 name: draft-hypothesis
-description: Draft a hypothesis in a paperflow study and its decision rule, link its basis sources and expected products, and freeze the rule (which also freezes the split into questions) before any data is collected. Use when the user states a question or claim to test, asks to register, pre-register, revise or freeze a hypothesis or its criteria, or when validate reports E-RULE-FROZEN, E-RULE-TEST, W-Q-NO-TEST, E-QUOTE, E-BY-MISSING, W-RULE-LATE, W-NO-COUNTER or W-ORPHAN-H.
+description: Draft a hypothesis in a paperflow study and its decision rule, link its basis sources and expected products, write tests that read interval bounds (`*_low`, `*_high`) where the measure is uncertain, check with the bundled statistical-power Skill that the planned sample can decide the rule, and freeze the rule (which also freezes the split into questions) before any data is collected. Use when the user states a question or claim to test, asks to register, pre-register, revise or freeze a hypothesis or its criteria, or when validate reports E-RULE-FROZEN, E-RULE-TEST, W-Q-NO-TEST, E-QUOTE, E-BY-MISSING, W-RULE-LATE, W-NO-COUNTER or W-ORPHAN-H.
 ---
 
 # Draft a hypothesis and freeze its rule
@@ -30,6 +30,20 @@ A hypothesis is a claim that the data can contradict. Its decision rule says in 
    ```
 
    `questions` lists every active question of the hypothesis; each test belongs to one of them (`question`) and reads a product that answers it. A hypothesis with several questions has tests on each, and `support_if` and `refute_if` combine them. `where` selects the row by its key columns; `field` is a column of the product; `op` is one of `not_null`, `>`, `>=`, `<`, `<=`, `==`, `!=`, `in`, `between`. Thresholds that come from a source belong in the test `value` with the source in `basis` (`provides_threshold`). Write sample-size requirements in the rule's tests or in `statement`; paperflow does not evaluate them. Each test refers to a product and column that exist in the declared lineage, and to a question that product answers (`E-RULE-TEST`).
+
+   **Test the interval, not only the estimate.** When the measure is uncertain (a sample of recordings, runs, seeds or participants), plan with [analyze-data](../analyze-data/SKILL.md) a product that records the estimate with `*_low` and `*_high`, and let the tests read the bounds: support only when the whole interval is on the supporting side, refute only when the whole interval is on the other side. An interval that crosses the threshold then meets neither condition, and the verdict says the data cannot decide (`inconclusive`, see [judge-hypothesis](../judge-hypothesis/SKILL.md)) instead of letting noise pick a side:
+
+   ```yaml
+   tests:
+     - {id: T1, question: Q-001, product: P-001, where: {speed: "1.5"}, field: wer_rel_increase_high, op: "<=", value: 0.10}   # the whole interval is within the limit
+     - {id: T2, question: Q-001, product: P-001, where: {speed: "1.5"}, field: wer_rel_increase_low, op: ">", value: 0.10}     # the whole interval is beyond it
+   support_if: {all: [T1]}
+   refute_if: {any: [T2]}
+   ```
+
+   Fix how the interval is computed (method, confidence level, resamples, seed, the unit that is resampled) **before the data**, in a rule file (`rules/<name>.yaml` `params` and `definitions`, see [design-product](../design-product/SKILL.md#2-rule)) that the product links: the rule hash then covers the method, and changing it makes the products stale. A measure without replication (one deterministic run, one timing) can still be tested on its value; say in `statement` that no interval exists and why.
+
+   **Ask whether the sample can decide the rule.** Before freezing, estimate with the bundled [statistical-power](../../third-party/statistical-power/SKILL.md) Skill how wide the interval will be for the planned sample, or how many units are needed for it to clear the threshold. If the planned sample cannot decide, tell the person: collect more, widen the threshold with a reason, or accept that the likely verdict is `inconclusive`. Write the planned sample into `statement`.
 6. Set `lifecycle: registered` and `registered_at: <today>`, then **freeze**: `paperflow freeze H-00N --by <member>`, the member who approved the rule. It writes `frozen_sha256`, `frozen_by` and `frozen_version` (the version that was frozen; do not edit it by hand).
 7. `paperflow validate --json`; fix errors. `W-ORPHAN-H` stays until the expected product is built.
 
