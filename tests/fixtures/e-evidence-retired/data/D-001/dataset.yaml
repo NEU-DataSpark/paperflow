@@ -1,0 +1,9 @@
+id: D-001
+schema_version: "1.0"
+title: "tiny"
+status: active
+method: {protocol: method.md, cites: [{source: S-001, role: context}]}
+collected_at: 2026-12-20
+raw: {storage: git, readonly: true}
+manifest: manifest.json
+tables: []

@@ -35,6 +35,9 @@ e-rule-frozen-changed:
 e-verdict-invalid:
   errors: [E-VERDICT, E-REF]
   note: "status `proven` is not in the vocabulary (E-VERDICT); evidence P-099 does not exist (E-REF, since `verdict.evidence` is a link to products)"
+e-evidence-retired:
+  errors: [E-EVIDENCE-RETIRED]
+  note: "the supported verdict cites P-001, which is retired; the hypothesis must be judged again"
 inconclusive-partial-product:
   errors: []
   note: "the verdict is `inconclusive` and cites a partial product, which is allowed and does not warn"

@@ -481,6 +481,10 @@ function checkVerdict(study: Study, log: IssueLog, h: Loaded<Hypothesis>, staleI
   for (const id of verdict.evidence) {
     const product = products.get(id)
     if (!product) continue // a missing or non-product ID is reported as E-REF or E-REF-KIND
+    if (isRetired("product", product) && !isRetired("hypothesis", h)) {
+      log.add("E-EVIDENCE-RETIRED", h.id, h.file, `the verdict cites ${id}, which is retired: judge the hypothesis again on products that are not retired and update \`judged_at\``)
+      continue
+    }
     if (RELIES_ON_PRODUCTS.has(verdict.status) && product.envelope && (product.envelope.data.status !== "ok" || staleIds.has(id))) {
       log.add("W-EVIDENCE-PARTIAL", h.id, h.file, `a ${verdict.status} verdict cites ${id}, which is ${product.envelope.data.status !== "ok" ? product.envelope.data.status : "stale"}`)
     }

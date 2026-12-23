@@ -1,0 +1,63 @@
+{
+  "id": "P-001",
+  "schema_version": "1.0",
+  "kind": "table",
+  "title": "t",
+  "question": "q?",
+  "answers": [
+    "Q-001"
+  ],
+  "tests": [
+    "H-001"
+  ],
+  "inputs": [
+    {
+      "ref": "D-001",
+      "sha256": "d4e3598fa82e34513221a1294fd08d75fe5547531cdb11a70548d1694bb2254e"
+    }
+  ],
+  "rules": [
+    {
+      "name": "r",
+      "version": 1,
+      "sha256": "212aeb675dd439473197f97795a85af8b1d0055a06abeafd10e34ae8b36c7a93"
+    }
+  ],
+  "code": {
+    "commit": null,
+    "sha256": "c9616cb59d02c9ee41e1bd3f02c60ee7ca83b44ecf5719ced43f1a14e0391ed9"
+  },
+  "params": {},
+  "outputs": [
+    {
+      "role": "data",
+      "path": "data.csv",
+      "sha256": "01a90a081d6971b86840c3fcaa8df879ab940529e676216b603a9d5ea5db45c7"
+    }
+  ],
+  "key": [
+    "k"
+  ],
+  "columns": [
+    {
+      "name": "k",
+      "role": "key",
+      "type": "string"
+    },
+    {
+      "name": "v",
+      "role": "measure",
+      "type": "float"
+    }
+  ],
+  "limits": [
+    {
+      "text": "toy data",
+      "severity": "info"
+    }
+  ],
+  "status": "ok",
+  "status_note": "",
+  "built_at": "2026-12-20T00:00:00Z",
+  "links": []
+}

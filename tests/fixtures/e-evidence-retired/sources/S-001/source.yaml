@@ -1,0 +1,8 @@
+id: S-001
+schema_version: "1.0"
+type: dataset
+status: active
+csl: {type: dataset, title: "A dataset"}
+url: "https://example.org/data"
+accessed: 2026-12-20
+verified: {status: unverified, by: alice, date: 2026-12-20}

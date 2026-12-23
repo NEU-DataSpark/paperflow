@@ -267,6 +267,15 @@ describe("retire", () => {
     expect(json(["retire", "D-001", dir, "--superseded-by", "D-002"]).changed).toBe(false)
   })
 
+  it("names the verdicts to judge again when a product they cite is retired", () => {
+    const dir = copyOf("valid-minimal")
+    const result = json(["retire", "P-001", dir])
+    expect(result).toMatchObject({ retired: true, judgeAgain: ["H-001"] })
+    expect(result.stillUsedBy).toContain("H-001")
+    expect(json(["retire", "D-001", copyOf("valid-minimal")]).judgeAgain).toEqual([])
+    expect(exec(["retire", "P-001", copyOf("valid-minimal")]).out).toContain("judge again: H-001 (their verdicts cite P-001)")
+  })
+
   it("rejects a successor of another kind and an unknown object", () => {
     const dir = copyOf("valid-minimal")
     expect(exec(["retire", "D-001", dir, "--superseded-by", "H-001"]).exit).toBe(EXIT.USAGE)

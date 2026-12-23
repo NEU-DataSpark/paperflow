@@ -519,17 +519,17 @@ export function retireCommand(id: string, dir: string, options: EditOptions, io:
   })
 
   // Objects that still refer to the retired one are listed so the owner can decide what to do with them.
-  const stillUsedBy = [
-    ...new Set(
-      validateStudy(study.root)
-        .edges.filter((e) => e.to === id)
-        .map((e) => e.from),
-    ),
+  const after = validateStudy(study.root)
+  const stillUsedBy = [...new Set(after.edges.filter((e) => e.to === id).map((e) => e.from))].sort()
+  // A verdict that cites a retired product no longer stands (E-EVIDENCE-RETIRED): its hypothesis must be judged again.
+  const judgeAgain = [
+    ...new Set(after.issues.filter((i) => i.code === "E-EVIDENCE-RETIRED" && after.edges.some((e) => e.rel === "evidence" && e.from === i.id && e.to === id)).map((i) => i.id)),
   ].sort()
-  if (options.json) json(io, { id, retired: true, changed: changed !== false, superseded_by: successor ?? null, stillUsedBy })
+  if (options.json) json(io, { id, retired: true, changed: changed !== false, superseded_by: successor ?? null, stillUsedBy, judgeAgain })
   else {
     io.out(changed === false ? `${id} is already retired\n` : `retired ${id}${successor ? ` (superseded by ${successor})` : ""}\n`)
     if (stillUsedBy.length > 0) io.out(`still used by: ${stillUsedBy.join(", ")}\n`)
+    if (judgeAgain.length > 0) io.out(`judge again: ${judgeAgain.join(", ")} (their verdicts cite ${id})\n`)
   }
   return EXIT.OK
 }

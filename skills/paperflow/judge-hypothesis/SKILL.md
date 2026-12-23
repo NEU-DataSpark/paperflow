@@ -52,4 +52,4 @@ Record in `judged_by` the member who judged: the person, or the person you judge
 
 ## Validate
 
-`paperflow validate --json`. `E-VERDICT` means a missing field or an unknown status. An evidence ID that does not exist is `E-REF`, and one that is not a product is `E-REF-KIND`. `W-EVIDENCE-PARTIAL` means a supported or refuted verdict cites a product that is not `ok` or is stale: fix the product or lower the verdict. After a rebuild, products a verdict cites may change; judge again and update `judged_at`.
+`paperflow validate --json`. `E-VERDICT` means a missing field or an unknown status. An evidence ID that does not exist is `E-REF`, and one that is not a product is `E-REF-KIND`. `W-EVIDENCE-PARTIAL` means a supported or refuted verdict cites a product that is not `ok` or is stale: fix the product or lower the verdict. After a rebuild, products a verdict cites may change; judge again and update `judged_at`. `E-EVIDENCE-RETIRED` means the verdict cites a product that was retired since: the judgment no longer stands, so judge again on products that are not retired.

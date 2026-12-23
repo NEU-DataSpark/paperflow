@@ -58,6 +58,12 @@ describe("status stages", () => {
     expect(after("hypotheses/H-001.yaml", (t) => t.replace("status: supported", "status: untested")).hypotheses[0]?.stage).toBe("verdict")
   })
 
+  it("goes back to the verdict when the verdict cites a retired product", () => {
+    const view = after("products/products.yaml", (t) => t.replace("{id: P-001,", "{id: P-001, status: retired,"))
+    expect(view.next).toBe("verdict")
+    expect(view.hypotheses[0]).toMatchObject({ stage: "verdict", skill: "judge-hypothesis", reason: "the verdict cites P-001, which is retired: judge it again" })
+  })
+
   it("stops at the report when no section answers the hypothesis", () => {
     const view = after("presentation/report.yaml", (t) => t.replace("answers: [H-001]", "answers: []"))
     expect(view.next).toBe("report")

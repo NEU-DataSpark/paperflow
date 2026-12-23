@@ -1,10 +1,10 @@
-import { cpSync, existsSync, mkdtempSync, readFileSync } from "node:fs"
+import { cpSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { describe, expect, it } from "vite-plus/test"
 
 import { EXIT } from "../src/exit-codes.ts"
-import { exec, FIXTURES_DIR } from "./helpers.ts"
+import { exec, FIXTURES_DIR, issuesOf } from "./helpers.ts"
 
 const copyOf = (name: string) => {
   const dir = mkdtempSync(join(tmpdir(), "paperflow-test-"))
@@ -67,5 +67,24 @@ describe("registry", () => {
     const dir = copyOf("valid-minimal")
     exec(["validate", dir, "--no-registry"])
     expect(existsSync(join(dir, ".paperflow"))).toBe(false)
+  })
+})
+
+describe("verdict evidence", () => {
+  const edit = (dir: string, file: string, from: string, to: string) => writeFileSync(join(dir, file), readFileSync(join(dir, file), "utf8").replace(from, to))
+
+  it("requires a new judgment when the verdict cites a retired product", () => {
+    const dir = copyOf("valid-minimal")
+    edit(dir, "products/products.yaml", "{id: P-001,", "{id: P-001, status: retired,")
+    const issues = issuesOf(dir).filter((i) => i.code === "E-EVIDENCE-RETIRED")
+    expect(issues).toEqual([expect.objectContaining({ severity: "error", id: "H-001", file: "hypotheses/H-001.yaml" })])
+    expect(issues[0]?.message).toContain("judge the hypothesis again")
+  })
+
+  it("leaves the verdict of a retired hypothesis alone", () => {
+    const dir = copyOf("valid-minimal")
+    edit(dir, "products/products.yaml", "{id: P-001,", "{id: P-001, status: retired,")
+    edit(dir, "hypotheses/H-001.yaml", "lifecycle: registered", "lifecycle: retired")
+    expect(issuesOf(dir).map((i) => i.code)).not.toContain("E-EVIDENCE-RETIRED")
   })
 })

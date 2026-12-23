@@ -1,0 +1,2 @@
+products:
+  - {id: P-001, status: retired, kind: table, inputs: [D-001], rules: [r@1], answers: [Q-001], tests: [H-001]}

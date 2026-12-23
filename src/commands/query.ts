@@ -112,6 +112,7 @@ export function impactCommand(id: string, dir: string, options: QueryOptions, io
 
 /** Codes `status` shows beside the verdicts: the objects that need attention. */
 const ATTENTION = [
+  "E-EVIDENCE-RETIRED",
   "W-STALE",
   "W-ORPHAN-P",
   "W-ORPHAN-D",

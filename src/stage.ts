@@ -1,3 +1,4 @@
+import { isRetired, linkTargets } from "./metamodel.ts"
 import type { Study } from "./study.ts"
 
 /**
@@ -75,6 +76,11 @@ export function stageView(study: Study, staleProducts: ReadonlySet<string>): Sta
 
       const verdict = h.data.verdict?.status
       if (!verdict || verdict === "untested") return at("verdict", "no verdict is recorded")
+      const retired = linkTargets("hypothesis", "evidence", h).filter((id) => {
+        const product = study.products.find((p) => p.id === id)
+        return product !== undefined && isRetired("product", product)
+      })
+      if (retired.length > 0) return at("verdict", `the verdict cites ${retired.join(", ")}, which ${retired.length === 1 ? "is" : "are"} retired: judge it again`)
 
       const answering = sections.filter((s) => s.section.answers.includes(h.id))
       if (answering.length === 0) return at("report", "no report section answers it")
