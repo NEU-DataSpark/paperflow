@@ -6,6 +6,7 @@ import { verdictDisagreement } from "./decision-rule.ts"
 import { collectEdges, splitRuleRef, type Edge } from "./edges.ts"
 import { isRetired, linkTargets } from "./metamodel.ts"
 import { dirSha256, frozenRuleHash, ruleContentHash, sha256 } from "./hash.ts"
+import { frozenHistory, rewritten, unfrozen } from "./rule-history.ts"
 import type { Issue, IssueLog } from "./issues.ts"
 import { assessmentProblems, hasInnovation, innovationGaps, requiresInnovation } from "./innovation.ts"
 import { CHART_INTENTS, CHART_TYPES, PRODUCT_KINDS, type Hypothesis, type Product } from "./schema.ts"
@@ -406,10 +407,17 @@ function checkCharts(study: Study, log: IssueLog, envelope: Loaded<Product>): vo
 
 function checkHypotheses(study: Study, log: IssueLog, stale: readonly StaleProduct[]): void {
   const staleIds = new Set(stale.map((s) => s.id))
+  // As with the innovation gate, only a study from schema_version 1.1 on is held to this here: an older one may carry rules rewritten before
+  // the history was read. `freeze` refuses such a rewrite in every study.
+  const history = requiresInnovation(study) ? frozenHistory(study.root) : undefined
 
   for (const h of study.hypotheses) {
     const d = h.data
     const rule = d.decision_rule
+    const states = history?.get(h.file) ?? []
+
+    const lost = rule?.frozen_sha256 === undefined ? unfrozen(states) : undefined
+    if (lost) log.add("E-RULE-FROZEN", h.id, h.file, lost)
 
     if (rule) {
       if (rule.frozen_sha256 === undefined) {
@@ -420,6 +428,8 @@ function checkHypotheses(study: Study, log: IssueLog, stale: readonly StaleProdu
         else if (rule.frozen_version !== undefined && rule.frozen_version !== rule.version)
           log.add("E-RULE-FROZEN", h.id, h.file, `\`frozen_version\` is ${rule.frozen_version} but the frozen rule is version ${rule.version}; do not edit \`frozen_version\` by hand`)
         if (d.changes.length === 0) log.add("E-RULE-FROZEN", h.id, h.file, "a frozen decision rule needs at least one `changes` entry")
+        const earlier = frozenRuleHash(rule) === rule.frozen_sha256 ? rewritten(states, rule, d.changes) : undefined
+        if (earlier) log.add("E-RULE-FROZEN", h.id, h.file, earlier)
         if (!rule.frozen_by) log.add("E-BY-MISSING", h.id, h.file, "`decision_rule.frozen_by` is missing: record the member ID of whoever froze the rule")
       }
       checkRuleTests(study, log, h)

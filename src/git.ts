@@ -77,6 +77,19 @@ export function filesAt(repo: Repo, commit: string, dir: string): string[] {
   return r.ok ? r.out.split("\0").filter((p) => p !== "") : []
 }
 
+/** Each file under a folder in each commit that wrote it, newest first. Paths are from the repository top. */
+export function revisions(repo: Repo, dir: string): { commit: string; path: string }[] {
+  const r = git(repo.top, ["-c", "core.quotepath=false", "log", "--format=commit %H", "--name-only", "--full-history", "--diff-merges=first-parent", "--no-renames", "--diff-filter=AM", "--", dir])
+  if (!r.ok) return []
+  const out: { commit: string; path: string }[] = []
+  let commit = ""
+  for (const line of r.out.split("\n")) {
+    if (line.startsWith("commit ")) commit = line.slice("commit ".length)
+    else if (line !== "") out.push({ commit, path: line })
+  }
+  return out
+}
+
 /** Whether a file (path from the repository top) is in the commit HEAD points at. */
 export const committed = (repo: Repo, path: string): boolean => git(repo.top, ["cat-file", "-e", `HEAD:${path}`]).ok
 

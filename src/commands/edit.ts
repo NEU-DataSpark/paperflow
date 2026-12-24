@@ -5,6 +5,7 @@ import { isMap, parseDocument, stringify } from "yaml"
 import { EXIT, type ExitCode } from "../exit-codes.ts"
 import { addToList, editYaml, insertAfter, listAt, locate, removeFromList, type Location, type Path } from "../edit.ts"
 import { frozenRuleHash, sha256 } from "../hash.ts"
+import { frozenHistory, rewritten } from "../rule-history.ts"
 import { nextId } from "../ids.ts"
 import { hasInnovation, requiresInnovation } from "../innovation.ts"
 import { isRetired, retiredField } from "../metamodel.ts"
@@ -83,6 +84,7 @@ export function waiveCommand(id: string, dir: string, options: EditOptions, io: 
  * Freezes the decision rule of a hypothesis: writes `frozen_sha256`, `frozen_by` and `frozen_version`.
  * A rule that already has a hash is only frozen again when its content changed together with a higher `version` and a `changes` entry for that version;
  * then `frozen_at` is set to the time of the new freeze. With unchanged content, `frozen_by` is never overwritten.
+ * The same holds against the committed versions of the file, so that deleting the freeze fields does not open the rule again.
  *
  * Freezing is where research starts, so the hypothesis needs an established innovation: for the first freeze of any study, and for every freeze of a study
  * that requires innovations. `--without-innovation <reason>` forces past it and records `innovation_waiver` in the hypothesis.
@@ -157,6 +159,10 @@ export function freezeCommand(id: string, dir: string, options: EditOptions, io:
     }
 
     if (!changed) return false
+    // The file alone cannot show that the freeze fields were deleted: the committed versions can.
+    const entries = (doc.get("changes") as { toJSON: () => { version?: number }[] } | null)?.toJSON() ?? []
+    const earlier = rewritten(frozenHistory(study.root).get(h.file) ?? [], plain(), entries)
+    if (earlier) return refuse(`${id}: ${earlier}`)
     const hash = frozenRuleHash(plain())
     insertAfter(doc, rule, "frozen_at", "frozen_sha256", hash)
     insertAfter(doc, rule, "frozen_sha256", "frozen_by", by)
