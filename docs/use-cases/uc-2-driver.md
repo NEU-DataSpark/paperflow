@@ -66,6 +66,7 @@ The product meets this use case when each statement is true.
 - [ ] No step in the flow needs the CLI to build a product or give a verdict, and the CLI never does either.
 - [ ] A verdict that disagrees with its frozen decision rule on the product values is reported as a warning, and the recorded verdict is left as it is.
 - [ ] A decision rule cannot be changed after freezing without leaving a visible trace (a higher `version`, a `changes` entry, a new freeze), and a late freeze is visible as `W-RULE-LATE`.
+- [ ] Deleting the freeze fields does not open a committed rule again: other tests, conditions or an earlier `frozen_at` still need a higher `version` and a `changes` entry.
 - [ ] Every change that invalidates earlier work (a rule, a dataset, a source) is reported by `impact` before it is made and by `status` (stale) after.
 - [ ] A verdict always names its actor, and one member may hold all three steps (verify, freeze, judge) without an error or a warning.
 - [ ] A number cannot enter the report without a product behind it.

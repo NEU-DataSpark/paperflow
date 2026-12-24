@@ -52,6 +52,8 @@ A hypothesis is a claim that the data can contradict. Its decision rule says in 
 
 Never edit a frozen rule silently (`E-RULE-FROZEN`). To change it (this includes adding, dropping or replacing a question): bump `decision_rule.version` above `frozen_version`, add a `changes` entry with `version: <the new version>`, `what` and `why`, and run `paperflow freeze H-00N --by <who>` again. `freeze` **refuses** (exit `1`) when the content changed but `version` is not higher than `frozen_version`, or when `changes` has no entry for the new version. On success it sets `frozen_at` itself to the time of the new freeze (an RFC 3339 timestamp), so do not edit `frozen_at`. If the data already exists, `W-RULE-LATE` will say the rule was frozen after collection; do not backdate it, and mention it in the verdict reasons.
 
+Commit right after each freeze. The committed versions of the hypothesis file are held against the rule: when the `tests`, `support_if`, `refute_if` or `frozen_at` differ from a committed freeze, the rule needs a higher `version` than that one and a `changes` entry for it, also when the freeze fields were deleted and the hash was written again. `freeze` refuses otherwise, and in a study from `schema_version` 1.1 on `validate` reports `E-RULE-FROZEN`, also for a rule that was frozen and no longer is. A freeze that was never committed leaves no trace.
+
 `freeze` never changes `frozen_by` of an unchanged rule: if the rule is already frozen by someone else, it refuses. The one who froze the rule is part of the record.
 
 ## Retiring

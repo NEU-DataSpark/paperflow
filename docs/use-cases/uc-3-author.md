@@ -126,7 +126,8 @@ Paths are relative to the paper's root and every file has its hash, so the tool 
 The product meets this use case when each statement is true.
 
 - [ ] A paper can be built from one study or from several, and every reference to a study's object carries an alias that `PAPER.yaml` defines.
-- [ ] A paper can select hypotheses with any verdict. Every active hypothesis of a referenced study is selected or excluded with a reason, and an `untested` one never appears as a result.
+- [ ] A paper can select hypotheses with any verdict. Every hypothesis of a referenced study is selected or excluded with a reason, a retired one too when it was frozen or judged, and an `untested` one never appears as a result.
+- [ ] Excluding a hypothesis that was not supported stays reported with its reason, and selecting it only as a limitation still asks a section to answer it.
 - [ ] No number reaches a paper without a product cell behind it, including in text that overrides a referenced section.
 - [ ] Referencing a report section is the default, overriding is never blocked, and a change to a replaced section after the override is reported.
 - [ ] A section with its own text can show a product as a chart, a table or a drawing after its text, and an override keeps the figures of the section it replaces.
