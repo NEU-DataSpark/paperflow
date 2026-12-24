@@ -2,10 +2,12 @@ import { existsSync, readFileSync } from "node:fs"
 import { join, posix } from "node:path"
 
 import { readTable, type CsvTable } from "./csv.ts"
+import { verdictDisagreement } from "./decision-rule.ts"
 import { collectEdges, splitRuleRef, type Edge } from "./edges.ts"
 import { isRetired, linkTargets } from "./metamodel.ts"
 import { dirSha256, frozenRuleHash, ruleContentHash, sha256 } from "./hash.ts"
 import type { Issue, IssueLog } from "./issues.ts"
+import { assessmentProblems, hasInnovation, innovationGaps, requiresInnovation } from "./innovation.ts"
 import { CHART_INTENTS, CHART_TYPES, PRODUCT_KINDS, type Hypothesis, type Product } from "./schema.ts"
 import { loadStudy, registeredObjects, type Loaded, type ProductObject, type Registered, type Study } from "./study.ts"
 import { checkAssigned, checkPlan, checkTeam } from "./team.ts"
@@ -116,6 +118,7 @@ export function validateStudy(dir: string): Validation {
 
   checkReferences(study, log, reg, edges)
   checkSources(study, log, edges)
+  checkInnovations(study, log)
   checkQuestions(study, log)
   checkDatasets(study, log)
   const stale = checkProducts(study, log, edges)
@@ -137,7 +140,7 @@ function checkReferences(study: Study, log: IssueLog, reg: Map<string, Registere
 }
 
 function checkSources(study: Study, log: IssueLog, edges: readonly Edge[]): void {
-  const usedAsEvidence = new Set(edges.filter((e) => e.rel === "basis" || e.rel === "cite").map((e) => e.to))
+  const usedAsEvidence = new Set(edges.filter((e) => e.rel === "basis" || e.rel === "cite" || e.rel === "prior-work").map((e) => e.to))
   const used = new Set(edges.filter((e) => e.expects === "source").map((e) => e.to))
 
   for (const source of study.sources) {
@@ -221,6 +224,24 @@ function derivesFromItself(study: Study, id: string): boolean {
 
 /** The questions a product answers, from its declared lineage and its envelope. */
 const answeredBy = (product: ProductObject): string[] => linkTargets("product", "answers", product)
+
+/** Research starts from something that has not been done: each hypothesis needs an established innovation, or a recorded waiver. */
+function checkInnovations(study: Study, log: IssueLog): void {
+  for (const i of study.innovations) {
+    for (const problem of assessmentProblems(i.data)) log.add("E-INNOVATION", i.id, i.file, problem)
+    if (isRetired("innovation", i)) continue
+    const gaps = innovationGaps(i.data)
+    if (gaps.length > 0) log.add("W-INNOVATION-OPEN", i.id, i.file, `the innovation is not established: ${gaps.join("; ")}`)
+  }
+  for (const h of study.hypotheses) {
+    if (isRetired("hypothesis", h) || hasInnovation(study, h.id)) continue
+    const waiver = h.data.innovation_waiver
+    if (waiver) log.add("W-INNOVATION-WAIVED", h.id, h.file, `researched without an established innovation (waived by ${waiver.by} on ${waiver.date}): ${waiver.reason}`)
+    else if (h.data.decision_rule?.frozen_sha256 === undefined)
+      log.add("W-NO-INNOVATION", h.id, h.file, "the hypothesis has no established innovation; establish one before freezing the decision rule")
+    else if (requiresInnovation(study)) log.add("E-NO-INNOVATION", h.id, h.file, "the decision rule is frozen but the hypothesis has no established innovation and no `innovation_waiver`")
+  }
+}
 
 /** Questions are what a hypothesis is split into, so each hypothesis needs some, and each question needs its own data and a product that answers it. */
 function checkQuestions(study: Study, log: IssueLog): void {
@@ -476,6 +497,7 @@ function checkVerdict(study: Study, log: IssueLog, h: Loaded<Hypothesis>, staleI
   if (verdict.reasons.trim() === "") bad("the verdict has no `reasons`")
   if (!verdict.judged_by) bad("the verdict has no `judged_by` (the member ID of whoever judged)")
   if (known && NEEDS_EVIDENCE.has(verdict.status) && verdict.evidence.length === 0) bad(`a ${verdict.status} verdict must cite evidence`)
+  checkAgainstRule(study, log, h)
 
   const products = new Map(study.products.map((p) => [p.id, p]))
   for (const id of verdict.evidence) {
@@ -489,6 +511,17 @@ function checkVerdict(study: Study, log: IssueLog, h: Loaded<Hypothesis>, staleI
       log.add("W-EVIDENCE-PARTIAL", h.id, h.file, `a ${verdict.status} verdict cites ${id}, which is ${product.envelope.data.status !== "ok" ? product.envelope.data.status : "stale"}`)
     }
   }
+}
+
+/** Warns when the recorded verdict and the decision rule disagree. A product that is not `ok` gives no value. */
+function checkAgainstRule(study: Study, log: IssueLog, h: Loaded<Hypothesis>): void {
+  const { decision_rule: rule, verdict } = h.data
+  if (!rule || !verdict || isRetired("hypothesis", h)) return
+  const problem = verdictDisagreement(rule, verdict.status, (id) => {
+    const envelope = study.products.find((p) => p.id === id)?.envelope
+    return envelope?.data.status === "ok" ? dataTable(study, envelope) : undefined
+  })
+  if (problem) log.add("W-VERDICT-RULE", h.id, h.file, problem)
 }
 
 function checkReport(study: Study, log: IssueLog): void {

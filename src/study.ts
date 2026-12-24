@@ -10,6 +10,7 @@ import { forEachObject } from "./metamodel.ts"
 import {
   DatasetSchema,
   HypothesisSchema,
+  InnovationSchema,
   ManifestSchema,
   PlanSchema,
   ProductRegistrySchema,
@@ -23,6 +24,7 @@ import {
   TeamSchema,
   type Dataset,
   type Hypothesis,
+  type Innovation,
   type Manifest,
   type Plan,
   type Product,
@@ -76,6 +78,7 @@ export interface Study {
   config?: Loaded<StudyConfig>
   sources: Loaded<Source>[]
   hypotheses: Loaded<Hypothesis>[]
+  innovations: Loaded<Innovation>[]
   questions: Loaded<Question>[]
   datasets: DatasetObject[]
   rules: Loaded<Rule>[]
@@ -130,7 +133,7 @@ function readObject<T>(study: Study, rel: string, schema: ZodType<T>, id = ""): 
 /** Reads a study directory. Never throws for a malformed study: it records the problem in `issues` and carries on with what it can read. */
 export function loadStudy(dir: string): Study {
   const root = resolve(dir)
-  const study: Study = { root, sources: [], hypotheses: [], questions: [], datasets: [], rules: [], products: [], sections: [], issues: new IssueLog() }
+  const study: Study = { root, sources: [], hypotheses: [], innovations: [], questions: [], datasets: [], rules: [], products: [], sections: [], issues: new IssueLog() }
 
   if (!isDir(root)) {
     study.issues.add("E-SCHEMA", "", ".", `'${dir}' is not a directory`)
@@ -177,6 +180,16 @@ export function loadStudy(dir: string): Study {
     if (!object) continue
     object.id = object.data.id
     if (claim(object.id, rel)) study.hypotheses.push(object)
+  }
+
+  for (const name of listDir(join(root, "innovations"))) {
+    if (!name.endsWith(".yaml")) continue
+    const rel = `innovations/${name}`
+    const object = readObject(study, rel, InnovationSchema, name.replace(/\.yaml$/, ""))
+    if (!object) continue
+    object.id = object.data.id
+    if (object.id !== name.replace(/\.yaml$/, "")) study.issues.add("E-SCHEMA", object.id, rel, `the file is named ${name} but the ID is ${object.id}`)
+    if (claim(object.id, rel)) study.innovations.push(object)
   }
 
   for (const name of listDir(join(root, "questions"))) {

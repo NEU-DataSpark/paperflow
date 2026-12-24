@@ -3,11 +3,12 @@
 The root of the study holds `STUDY.yaml`. `paperflow init` creates the skeleton; `paperflow new <kind>` allocates the next ID and writes a template that already passes `validate`.
 
 ```
-STUDY.yaml                       name, title, schema_version, language, purpose; team: <path to a shared TEAM.yaml> (default TEAM.yaml)
+STUDY.yaml                       name, title, schema_version (1.1 requires an innovation per hypothesis), language, purpose; team: <path to a shared TEAM.yaml> (default TEAM.yaml)
 TEAM.yaml                        the team, when it is kept in the study rather than shared (every study has one)
 PLAN.yaml                        optional: who is assigned each stage of each hypothesis, and when (written by paperflow assign)
 sources/S-001/source.yaml        a reference; optional stored copy next to it
 hypotheses/H-001.yaml            a hypothesis, its decision rule, its verdict
+innovations/I-001.yaml           what is new about a hypothesis, and the search of existing work behind it
 questions/Q-001.yaml             one question a hypothesis is split into, and the data it needs
 data/D-001/dataset.yaml          a dataset; method.md, runs.csv, manifest.json, raw/, derived/
 rules/<name>.yaml                a versioned definition set (how things are counted or compared)
@@ -18,7 +19,7 @@ presentation/text.md             report prose, one `## r-1` heading per section
 .paperflow/registry.json         cache written by `validate`; git-ignored
 ```
 
-IDs: `S-001`, `H-001`, `Q-001`, `D-001`, `P-001` (three or more digits), report sections `R-1`, `R-2`, `R-3.2` (not padded), rules by name.
+IDs: `S-001`, `H-001`, `I-001`, `Q-001`, `D-001`, `P-001` (three or more digits), report sections `R-1`, `R-2`, `R-3.2` (not padded), rules by name.
 
 ## Source (`sources/S-001/source.yaml`)
 
@@ -73,6 +74,29 @@ verdict: {status: supported, judged_by: bob, judged_at: 2026-12-20, evidence: [P
 ```
 
 Roles in `basis`: `motivates`, `defines_method`, `provides_threshold`, `baseline`, `counterexample`, `context`. Test operators: `not_null`, `>`, `>=`, `<`, `<=`, `==`, `!=`, `in`, `between`.
+
+`innovation_waiver: {by: alice, date: 2026-12-20, reason: "..."}` records that the research goes ahead without an established innovation (`paperflow freeze --without-innovation`). It is always reported.
+
+## Innovation (`innovations/I-001.yaml`)
+
+```yaml
+id: I-001
+schema_version: "1.0"
+drafted_by: alice
+drafted_at: 2026-12-20
+title: "Accuracy over a range of speeds"      # short, shown in diagrams
+statement: "what is new"
+hypothesis: H-001                            # the hypothesis it belongs to (exactly one)
+type: advance                                # advance (goes beyond prior work) | new (no prior work addresses it)
+status: active                               # active | retired (retired innovations may carry superseded_by)
+search:                                      # where existing work was looked for, fruitless searches included
+  - {where: "OpenAlex", query: "...", date: 2026-12-20, by: alice, result: "..."}
+prior_work:                                  # the closest work; an advance needs at least one
+  - {source: S-001, done: "what it did", difference: "what this does beyond it"}
+assessment: {result: not_done, by: alice, date: 2026-12-20, reasons: "..."}   # not_done | done | unclear
+```
+
+It is established when it is active, has a `statement`, at least one `search` with its `by`, a `done` and a `difference` for every `prior_work`, and a complete `assessment` of `not_done`. See [survey-innovation](../survey-innovation/SKILL.md).
 
 ## Question (`questions/Q-001.yaml`)
 
@@ -152,7 +176,7 @@ A section: `id`, `title`, `opening` (one-sentence answer), `answers: [H-001]`, `
 
 ## Team (`TEAM.yaml`) and plan (`PLAN.yaml`)
 
-Every study has a team (`E-NO-TEAM` without one); `paperflow init --member <id>` writes `TEAM.yaml` with its first member. Every actor field (`drafted_by`, `verified.by`, `frozen_by`, `judged_by`, `collected_by`, `built_by`, `written_by`) and every assignee must be a member ID (`E-ACTOR`). There are no reserved actors: work done by an agent is recorded under the member who did it with the agent. The day of each act should fall in the member's period (`W-ACTOR-PERIOD`). A team shared by several studies lives outside them and each `STUDY.yaml` names it: `team: ../team/TEAM.yaml`.
+Every study has a team (`E-NO-TEAM` without one); `paperflow init --member <id>` writes `TEAM.yaml` with its first member. Every actor field (`drafted_by`, `search.by`, `assessment.by`, `innovation_waiver.by`, `verified.by`, `frozen_by`, `judged_by`, `collected_by`, `built_by`, `written_by`) and every assignee must be a member ID (`E-ACTOR`). There are no reserved actors: work done by an agent is recorded under the member who did it with the agent. The day of each act should fall in the member's period (`W-ACTOR-PERIOD`). A team shared by several studies lives outside them and each `STUDY.yaml` names it: `team: ../team/TEAM.yaml`.
 
 ```yaml
 schema_version: "1.0"
@@ -177,8 +201,8 @@ An AI reviewer is a profile: one program may play several reviewers with differe
 
 ```yaml
 schema_version: "1.0"
-assignments:      # one per hypothesis and stage; stage: questions | rule | data | products | verdict | report
+assignments:      # one per hypothesis and stage; stage: innovation | questions | rule | data | products | verdict | report
   - {hypothesis: H-001, stage: rule, assignee: alice, start: 2027-01-04, due: 2027-01-08, started: 2027-01-05, note: "..."}
 ```
 
-Who finished a stage, and when, is not written in the plan: `paperflow schedule` reads it from the records of that stage (`drafted_by`/`drafted_at` of the questions, `frozen_by`/`frozen_at`, `collected_by`/`collected_at`, `built_by`/`built_at`, `judged_by`/`judged_at`, `written_by`/`written_at`). Whether a stage is overdue depends on today and is shown only by Paperflow Viewer.
+Who finished a stage, and when, is not written in the plan: `paperflow schedule` reads it from the records of that stage (`drafted_by` and `assessment.by` of the innovations, `drafted_by`/`drafted_at` of the questions, `frozen_by`/`frozen_at`, `collected_by`/`collected_at`, `built_by`/`built_at`, `judged_by`/`judged_at`, `written_by`/`written_at`). Whether a stage is overdue depends on today and is shown only by Paperflow Viewer.

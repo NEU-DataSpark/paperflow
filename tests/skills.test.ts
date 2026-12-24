@@ -12,6 +12,7 @@ const SKILLS = resolve(import.meta.dirname, "../skills/paperflow")
 const SUB_SKILLS = [
   "guide-study",
   "register-source",
+  "survey-innovation",
   "draft-hypothesis",
   "draft-questions",
   "design-product",
@@ -108,6 +109,17 @@ function buildCommuteStudy(root = mkdtempSync(join(tmpdir(), "paperflow-skills-"
 
     // draft-hypothesis: the rule is frozen before the data exists
     pf("new", "hypothesis", dir, "--title", "Multiplication of integers is commutative", "--by", "alice")
+    // survey-innovation: look for existing work and record what is new, before the rule is frozen
+    pf("new", "innovation", dir, "--title", "A check on sampled pairs", "--hypothesis", "H-001", "--type", "advance", "--by", "alice")
+    pf("link", "I-001", "S-001", dir, "--done", "States that multiplication is commutative.", "--difference", "Checks the statement on sampled pairs, with a rule fixed in advance.")
+    edit(
+      "innovations/I-001.yaml",
+      (t) =>
+        t
+          .replace('statement: ""', "statement: A recorded check of the statement on sampled pairs.")
+          .replace("search: []", 'search: [{where: "the notes", query: "commutative pairs", date: 2026-12-20, by: alice, result: "no recorded check"}]') +
+        "assessment: {result: not_done, by: alice, date: 2026-12-20, reasons: The search found no recorded check of this kind.}\n",
+    )
     pf(
       "new",
       "question",

@@ -11,7 +11,7 @@ export type NumberedKind = keyof typeof PREFIX
 function highest(study: Study, prefix: string): number {
   const names = [...registeredObjects(study).keys()]
   for (const dir of ["sources", "data", "products"]) if (existsSync(join(study.root, dir))) names.push(...readdirSync(join(study.root, dir)))
-  for (const dir of ["hypotheses", "questions"]) if (existsSync(join(study.root, dir))) names.push(...readdirSync(join(study.root, dir)).map((n) => n.replace(/\.yaml$/, "")))
+  for (const dir of ["hypotheses", "innovations", "questions"]) if (existsSync(join(study.root, dir))) names.push(...readdirSync(join(study.root, dir)).map((n) => n.replace(/\.yaml$/, "")))
   let max = 0
   // Report sections count only their top-level number: R-3.2 belongs to section 3.
   const pattern = new RegExp(`^${prefix}-(\\d+)(?:\\.\\d+)*$`)

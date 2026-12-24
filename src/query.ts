@@ -7,7 +7,7 @@ import type { Kind, Study } from "./study.ts"
 
 const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
 
-export const KIND_ORDER: Kind[] = ["source", "hypothesis", "question", "dataset", "rule", "product", "section"]
+export const KIND_ORDER: Kind[] = ["source", "hypothesis", "innovation", "question", "dataset", "rule", "product", "section"]
 
 /** One object of the study as the query commands show it. */
 export interface Entry {
@@ -24,6 +24,7 @@ export function listEntries(study: Study): Entry[] {
   const entries: Entry[] = [
     ...study.sources.map((s) => ({ id: s.id, kind: "source" as const, title: typeof s.data.csl?.title === "string" ? s.data.csl.title : "", file: s.file, data: s.data })),
     ...study.hypotheses.map((h) => ({ id: h.id, kind: "hypothesis" as const, title: h.data.title, file: h.file, data: h.data })),
+    ...study.innovations.map((i) => ({ id: i.id, kind: "innovation" as const, title: i.data.title, file: i.file, data: i.data })),
     ...study.questions.map((q) => ({ id: q.id, kind: "question" as const, title: q.data.title, file: q.file, data: q.data })),
     ...study.datasets.map((d) => ({ id: d.id, kind: "dataset" as const, title: d.data.title, file: d.file, data: d.data })),
     ...study.rules.map((r) => ({ id: r.id, kind: "rule" as const, title: `version ${r.data.version}`, file: r.file, data: r.data })),
@@ -57,6 +58,7 @@ function dependencies(edges: readonly Edge[]): { from: string; to: string }[] {
     switch (e.rel) {
       case "tests": // a product tests a hypothesis: the hypothesis relies on the product
       case "question-of": // a question belongs to a hypothesis: the hypothesis relies on the question
+      case "innovation-of": // the hypothesis is researched for what the innovation says is new
       case "report_slot": // a hypothesis names its section: the section answers it
         pairs.push({ from: e.to, to: e.from })
         break

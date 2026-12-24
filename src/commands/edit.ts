@@ -6,9 +6,10 @@ import { EXIT, type ExitCode } from "../exit-codes.ts"
 import { addToList, editYaml, insertAfter, listAt, locate, removeFromList, type Location, type Path } from "../edit.ts"
 import { frozenRuleHash, sha256 } from "../hash.ts"
 import { nextId } from "../ids.ts"
+import { hasInnovation, requiresInnovation } from "../innovation.ts"
 import { retiredField } from "../metamodel.ts"
 import type { Io } from "../io.ts"
-import { BASIS_ROLES, memberId } from "../schema.ts"
+import { BASIS_ROLES, INNOVATION_TYPES, memberId } from "../schema.ts"
 import { loadStudy, registeredObjects, type Study } from "../study.ts"
 import { localDate, localTimestamp } from "../time.ts"
 import { actorRefusal } from "../team.ts"
@@ -43,6 +44,9 @@ const usage = (io: Io, message: string): ExitCode => {
  * Freezes the decision rule of a hypothesis: writes `frozen_sha256`, `frozen_by` and `frozen_version`.
  * A rule that already has a hash is only frozen again when its content changed together with a higher `version` and a `changes` entry for that version;
  * then `frozen_at` is set to the time of the new freeze. With unchanged content, `frozen_by` is never overwritten.
+ *
+ * Freezing is where research starts, so the hypothesis needs an established innovation: for the first freeze of any study, and for every freeze of a study
+ * that requires innovations. `--without-innovation <reason>` forces past it and records `innovation_waiver` in the hypothesis.
  */
 export function freezeCommand(id: string, dir: string, options: EditOptions, io: Io): ExitCode {
   const by = String(options.by ?? "").trim()
@@ -54,6 +58,9 @@ export function freezeCommand(id: string, dir: string, options: EditOptions, io:
   const h = study.hypotheses.find((x) => x.id === id)
   if (!h) return usage(io, `there is no hypothesis '${id}' in this study`)
   if (!h.data.decision_rule) return usage(io, `${id} has no decision_rule to freeze`)
+  const reason = options.withoutInnovation === undefined ? undefined : String(options.withoutInnovation).trim()
+  if (reason === "") return usage(io, "--without-innovation needs the reason why this research goes ahead without an innovation")
+  if (reason !== undefined && hasInnovation(study, id)) return usage(io, `${id} has an established innovation, so there is nothing to waive; leave --without-innovation out`)
 
   let refusal: string | undefined
   const refuse = (message: string): false => {
@@ -98,6 +105,17 @@ export function freezeCommand(id: string, dir: string, options: EditOptions, io:
         changed = true
       }
     } else changed = true
+
+    const waive = reason !== undefined && !doc.has("innovation_waiver")
+    const needed = recorded === undefined || (changed && requiresInnovation(study))
+    if (needed && reason === undefined && !doc.has("innovation_waiver") && !hasInnovation(study, id))
+      return refuse(
+        `${id} has no established innovation: look for existing work, record what is new with \`paperflow new innovation --hypothesis ${id}\` and have it assessed (survey-innovation Skill), or force past it with --without-innovation "<reason>"`,
+      )
+    if (waive) {
+      doc.set("innovation_waiver", doc.createNode({ by, date: today(), reason }))
+      changed = true
+    }
 
     if (!changed) return false
     const hash = frozenRuleHash(plain())
@@ -148,12 +166,13 @@ export function initCommand(dir: string, options: EditOptions, io: Io): ExitCode
   if (member === undefined && options.memberName !== undefined) return usage(io, "--member-name needs --member")
 
   const files: Record<string, string> = {
-    "STUDY.yaml": stringify({ name, ...(title ? { title } : {}), schema_version: "1.0", language, ...(options.purpose ? { purpose: String(options.purpose) } : {}) }, { lineWidth: 0 }),
+    "STUDY.yaml": stringify({ name, ...(title ? { title } : {}), schema_version: "1.1", language, ...(options.purpose ? { purpose: String(options.purpose) } : {}) }, { lineWidth: 0 }),
     "products/products.yaml": "# Declared lineage only. Paperflow does not build products.\nproducts: []\n",
     "presentation/report.yaml": stringify({ title: title ?? name, language, sections: [] }, { lineWidth: 0 }),
     "presentation/text.md": "",
     "sources/.gitkeep": "",
     "hypotheses/.gitkeep": "",
+    "innovations/.gitkeep": "",
     "data/.gitkeep": "",
     "rules/.gitkeep": "",
     ".gitignore": ".paperflow/\n",
@@ -175,7 +194,7 @@ export function initCommand(dir: string, options: EditOptions, io: Io): ExitCode
 // ------------------------------------------------------------------- new
 
 const CSL_TYPES: Record<string, string> = { paper: "article-journal", web: "webpage", dataset: "dataset", document: "document", standard: "standard", other: "document" }
-const NEW_KINDS = ["source", "hypothesis", "question", "dataset", "rule", "product", "section"] as const
+const NEW_KINDS = ["source", "hypothesis", "innovation", "question", "dataset", "rule", "product", "section"] as const
 const PRODUCT_KINDS = ["stat", "table", "chart", "matrix", "text"]
 
 function writeNew(study: Study, file: string, content: string): void {
@@ -199,7 +218,7 @@ export function newCommand(kind: string, dir: string, options: EditOptions, io: 
   }
   // A hypothesis or a question records who drafted it, and that is always a member of the team.
   const by = options.by === undefined ? "" : String(options.by).trim()
-  if (kind === "hypothesis" || kind === "question") {
+  if (kind === "hypothesis" || kind === "innovation" || kind === "question") {
     if (!need("--by <member>", by)) return EXIT.USAGE
     const notMember = actorRefusal(study, by)
     if (notMember) return usage(io, notMember)
@@ -245,6 +264,19 @@ export function newCommand(kind: string, dir: string, options: EditOptions, io: 
           changes: [],
         }),
       )
+      Object.assign(created, { id, files: [file] })
+      break
+    }
+    case "innovation": {
+      if (!need("--title", title)) return EXIT.USAGE
+      const hypothesis = options.hypothesis === undefined ? undefined : String(options.hypothesis)
+      if (!need("--hypothesis", hypothesis)) return EXIT.USAGE
+      if (!study.hypotheses.some((h) => h.id === hypothesis)) return usage(io, `there is no hypothesis '${hypothesis}' in this study`)
+      const type = String(options.type ?? "")
+      if (!(INNOVATION_TYPES as readonly string[]).includes(type)) return usage(io, `'new innovation' needs --type: ${INNOVATION_TYPES.join(", ")}`)
+      const id = nextId(study, "innovation")
+      const file = `innovations/${id}.yaml`
+      writeNew(study, file, yaml({ id, schema_version: "1.0", drafted_by: by, drafted_at: today(), title, statement: "", hypothesis, type, status: "active", search: [], prior_work: [] }))
       Object.assign(created, { id, files: [file] })
       break
     }
@@ -339,7 +371,7 @@ export function newCommand(kind: string, dir: string, options: EditOptions, io: 
 /** How one kind of reference is stored: the field path in the object that declares it, and its shape. */
 interface LinkRule {
   path: Path
-  style: "id" | "scalar" | "basis" | "cite" | "rule"
+  style: "id" | "scalar" | "basis" | "cite" | "rule" | "prior"
 }
 
 /** The reference `from` -> `to` is declared in `from` (the first object). Only this one field is edited; the inverse declaration is left alone. */
@@ -348,6 +380,8 @@ const LINKS: Record<string, LinkRule> = {
   "hypothesis>question": { path: ["decision_rule", "questions"], style: "id" },
   "hypothesis>product": { path: ["expects"], style: "id" },
   "hypothesis>section": { path: ["report_slot"], style: "scalar" },
+  "innovation>hypothesis": { path: ["hypothesis"], style: "scalar" },
+  "innovation>source": { path: ["prior_work"], style: "prior" },
   "question>hypothesis": { path: ["hypothesis"], style: "scalar" },
   "question>dataset": { path: ["data_needs"], style: "id" },
   "dataset>dataset": { path: ["derived_from"], style: "id" },
@@ -430,6 +464,11 @@ export function linkCommand(from: string, to: string, dir: string, options: Edit
       case "cite": {
         if ((entries as { source?: string; role?: string }[]).some((e) => e.source === to && (role === undefined || e.role === role))) return false
         addToList(doc, path, { source: to, ...(role ? { role } : {}), ...(options.locator ? { locator: String(options.locator) } : {}) })
+        return "added"
+      }
+      case "prior": {
+        if ((entries as { source?: string }[]).some((e) => e.source === to)) return false
+        addToList(doc, path, { source: to, done: String(options.done ?? ""), difference: String(options.difference ?? "") })
         return "added"
       }
       case "rule": {

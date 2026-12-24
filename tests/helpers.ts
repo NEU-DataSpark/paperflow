@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process"
-import { cpSync, existsSync, mkdtempSync } from "node:fs"
+import { cpSync, existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import type { TestContext } from "vite-plus/test"
@@ -67,6 +67,25 @@ export function copyFixture(name: string): string {
   const dir = mkdtempSync(join(tmpdir(), "paperflow-test-"))
   cpSync(join(FIXTURES_DIR, name), dir, { recursive: true })
   return dir
+}
+
+/** Writes an established innovation of H-001 into a copy of a fixture, so its decision rule can be frozen. */
+export function addInnovation(dir: string): void {
+  mkdirSync(join(dir, "innovations"), { recursive: true })
+  writeFileSync(
+    join(dir, "innovations/I-001.yaml"),
+    [
+      "id: I-001",
+      'schema_version: "1.0"',
+      "title: A new check",
+      "statement: Nobody has checked the sign of x on this sample.",
+      "hypothesis: H-001",
+      "type: new",
+      'search: [{where: "a library catalogue", query: "sign of x", date: 2026-12-19, by: alice, result: "nothing"}]',
+      "assessment: {result: not_done, by: alice, date: 2026-12-19, reasons: The search found no such check.}",
+      "",
+    ].join("\n"),
+  )
 }
 
 /** The issues `validate` reports for a study, read from its `--json` output. */

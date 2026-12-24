@@ -5,7 +5,7 @@ import { describe, expect, it } from "vite-plus/test"
 
 import { EXIT } from "../src/exit-codes.ts"
 import { PLAN_STAGES } from "../src/schema.ts"
-import { DEMO_DIR, exec, FIXTURES_DIR, skipDemo, type Issue } from "./helpers.ts"
+import { addInnovation, DEMO_DIR, exec, FIXTURES_DIR, skipDemo, type Issue } from "./helpers.ts"
 
 const copyOf = (name: string) => {
   const dir = mkdtempSync(join(tmpdir(), "paperflow-edit-"))
@@ -219,6 +219,7 @@ describe("freeze", () => {
 
   it("registers a draft and places the hash after frozen_at", () => {
     const dir = copyOf("valid-minimal")
+    addInnovation(dir)
     const file = join(dir, "hypotheses/H-001.yaml")
     writeFileSync(
       file,

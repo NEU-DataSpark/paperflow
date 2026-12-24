@@ -26,6 +26,7 @@ export function renderReadme(model: Model): string {
       [
         ["Source", String(model.sources.length)],
         ["Hypothesis", String(model.hypotheses.length)],
+        ...(model.innovations.length === 0 ? [] : [["Innovation", String(model.innovations.length)]]),
         ["Question", String(model.questions.length)],
         ["Dataset", String(model.datasets.length)],
         ["Rule", String(model.rules.length)],
@@ -40,6 +41,15 @@ export function renderReadme(model: Model): string {
       ["ID", "Title", "Recorded verdict", "Basis", "Questions", "Products"],
       model.hypotheses.map((h) => [h.id, h.title, h.verdict ?? "-", list([...new Set(h.basis.map((b) => b.source))]), list(h.questions), list(h.products)]),
     ),
+    ...(model.innovations.length === 0
+      ? []
+      : [
+          "## Innovations",
+          table(
+            ["ID", "Hypothesis", "Type", "What is new", "Prior work", "Assessed as"],
+            model.innovations.map((i) => [i.id, i.hypothesis, i.type, i.statement || i.title, list(i.priorWork), i.assessment ?? "-"]),
+          ),
+        ]),
     "## Questions",
     table(
       ["ID", "Hypothesis", "Question", "Data", "Answered by"],

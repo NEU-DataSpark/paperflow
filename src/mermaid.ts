@@ -28,6 +28,7 @@ export function renderMermaid(model: Model): string {
   const groups: Group[] = [
     { key: "S", title: "Sources", nodes: model.sources.map((s) => ({ node: nodeId(s.id), text: label(s.id, s.title) })) },
     { key: "H", title: "Hypotheses", nodes: model.hypotheses.map((h) => ({ node: nodeId(h.id), text: label(h.id, h.title) })) },
+    { key: "I", title: "Innovations", nodes: model.innovations.map((i) => ({ node: nodeId(i.id), text: label(i.id, i.title) })) },
     { key: "Q", title: "Questions", nodes: model.questions.map((q) => ({ node: nodeId(q.id), text: label(q.id, q.title) })) },
     { key: "D", title: "Datasets", nodes: model.datasets.map((d) => ({ node: nodeId(d.id), text: label(d.id, d.title) })) },
     { key: "rule", title: "Rules", nodes: model.rules.map((r) => ({ node: ruleNodeId(r.name), text: `rule ${escapeLabel(r.name)}` })) },
@@ -49,6 +50,10 @@ export function renderMermaid(model: Model): string {
   for (const h of model.hypotheses) {
     for (const p of h.products) add(nodeId(h.id), nodeId(p), "expects")
     for (const b of h.basis) add(nodeId(h.id), nodeId(b.source), `basis:${b.role}`)
+  }
+  for (const i of model.innovations) {
+    add(nodeId(i.id), nodeId(i.hypothesis), "new in")
+    for (const s of i.priorWork) add(nodeId(i.id), nodeId(s), "prior work")
   }
   for (const q of model.questions) {
     add(nodeId(q.id), nodeId(q.hypothesis), "part of")

@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test"
 import { parse } from "yaml"
 
 import { EXIT } from "../src/exit-codes.ts"
-import { copyFixture, exec, issuesOf } from "./helpers.ts"
+import { addInnovation, copyFixture, exec, issuesOf } from "./helpers.ts"
 
 const FILE = "hypotheses/H-001.yaml"
 const read = (dir: string) => readFileSync(join(dir, FILE), "utf8")
@@ -28,6 +28,7 @@ afterEach(() => vi.useRealTimers())
 describe("freeze: closing the re-freeze loophole", () => {
   it("records the frozen version on the first freeze", () => {
     const dir = copyFixture("valid-minimal")
+    addInnovation(dir)
     write(
       dir,
       read(dir)

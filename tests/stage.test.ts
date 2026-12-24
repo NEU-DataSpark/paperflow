@@ -2,7 +2,7 @@ import { readdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { describe, expect, it } from "vite-plus/test"
 
-import { copyFixture, DEMO_DIR, exec, skipDemo } from "./helpers.ts"
+import { addInnovation, copyFixture, DEMO_DIR, exec, skipDemo } from "./helpers.ts"
 
 interface Stages {
   next: string
@@ -31,7 +31,11 @@ describe("status stages", () => {
   })
 
   it("stops at the rule when it is not frozen", () => {
-    const view = after("hypotheses/H-001.yaml", (t) => t.replace(/ {2}frozen_sha256: .*\n/, ""))
+    const dir = copyFixture("valid-minimal")
+    addInnovation(dir)
+    const file = join(dir, "hypotheses/H-001.yaml")
+    writeFileSync(file, readFileSync(file, "utf8").replace(/ {2}frozen_sha256: .*\n/, ""))
+    const view = stages(dir)
     expect(view.next).toBe("rule")
     expect(view.hypotheses[0]).toMatchObject({ stage: "rule", skill: "draft-hypothesis" })
   })

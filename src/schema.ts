@@ -10,6 +10,7 @@ export const SUPPORTED_MAJOR = "1"
 const idOf = (prefix: string) => z.string().regex(new RegExp(`^${prefix}-\\d{3,}$`), `must look like ${prefix}-001`)
 export const sourceId = idOf(PREFIX.source)
 export const hypothesisId = idOf(PREFIX.hypothesis)
+export const innovationId = idOf(PREFIX.innovation)
 export const questionId = idOf(PREFIX.question)
 export const datasetId = idOf(PREFIX.dataset)
 export const productId = idOf(PREFIX.product)
@@ -90,6 +91,8 @@ export const HypothesisSchema = z.looseObject({
     .default([]),
   expects: z.array(z.string()).default([]),
   report_slot: z.string().optional(),
+  /** The research was started without an established innovation on purpose. Written by `freeze --without-innovation`; it is always reported. */
+  innovation_waiver: z.looseObject({ by: z.string().min(1), date: date, reason: z.string().min(1) }).optional(),
   decision_rule: z
     .looseObject({
       version: z.number().int().min(1),
@@ -127,6 +130,32 @@ export const HypothesisSchema = z.looseObject({
       reasons: z.string().default(""),
     })
     .optional(),
+})
+
+/** `advance` goes beyond named prior work; `new` opens something no prior work addresses. */
+export const INNOVATION_TYPES = ["advance", "new"] as const
+/** The judgment whether the innovation has already been done. Only `not_done` lets it be established. */
+export const NOVELTY_RESULTS = ["not_done", "done", "unclear"] as const
+
+/** What is new in the research of a hypothesis, established by looking for existing work before the research starts. */
+export const InnovationSchema = z.looseObject({
+  id: innovationId,
+  schema_version: version,
+  title: z.string().min(1),
+  /** What is new, in full. */
+  statement: z.string().default(""),
+  /** The hypothesis this innovation belongs to. */
+  hypothesis: z.string(),
+  type: z.enum(INNOVATION_TYPES),
+  drafted_by: z.string().optional(),
+  drafted_at: date.optional(),
+  status: z.enum(["active", "retired"]).default("active"),
+  superseded_by: z.string().optional(),
+  /** Where and how existing work was looked for, including searches that found nothing. */
+  search: z.array(z.looseObject({ where: z.string().min(1), query: z.string().min(1), date: date, by: z.string().optional(), result: z.string().optional() })).default([]),
+  /** The closest existing work: what it did, and what it leaves open that this does. */
+  prior_work: z.array(z.looseObject({ source: z.string(), done: z.string().default(""), difference: z.string().default("") })).default([]),
+  assessment: z.looseObject({ result: z.string(), by: z.string().optional(), date: date.optional(), reasons: z.string().default("") }).optional(),
 })
 
 /** One question a hypothesis is split into: something that can be studied and answered on its own, with its own data. */
@@ -360,7 +389,7 @@ export const TeamSchema = z.looseObject({
 })
 
 /** The stages work can be assigned for: every stage of `paperflow status` except `done`. */
-export const PLAN_STAGES = ["questions", "rule", "data", "products", "verdict", "report"] as const
+export const PLAN_STAGES = ["innovation", "questions", "rule", "data", "products", "verdict", "report"] as const
 
 /** Who is assigned which stage of which hypothesis, and when it is planned. Kept apart from the hypotheses, so planning never changes a research record. */
 export const PlanSchema = z.looseObject({
@@ -386,6 +415,7 @@ export const PlanSchema = z.looseObject({
 export type StudyConfig = z.infer<typeof StudySchema>
 export type Source = z.infer<typeof SourceSchema>
 export type Hypothesis = z.infer<typeof HypothesisSchema>
+export type Innovation = z.infer<typeof InnovationSchema>
 export type Question = z.infer<typeof QuestionSchema>
 export type Dataset = z.infer<typeof DatasetSchema>
 export type Manifest = z.infer<typeof ManifestSchema>

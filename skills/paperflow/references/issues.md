@@ -6,6 +6,8 @@
 
 | Code | Cause | Fix |
 | --- | --- | --- |
+| `E-NO-INNOVATION` | A study of `schema_version` 1.1 or later has a frozen rule whose hypothesis has no established innovation and no `innovation_waiver` | Establish one ([survey-innovation](../survey-innovation/SKILL.md)), or let the person force past it: `paperflow freeze H-00N --by <member> --without-innovation "<reason>"` |
+| `E-INNOVATION` | An `assessment` has an unknown `result` or lacks `by`, `date` or `reasons` | Complete it with what the person judged |
 | `E-SCHEMA` | A file does not match the shape of its object (missing or mistyped field, bad ID format) | Fix the field named in the message. Compare with `references/study-layout.md` |
 | `E-ID-DUP` | Two objects have the same ID | Keep one, retire or renumber the other with `paperflow new` (never reuse an ID) |
 | `E-REF` | A reference points to an object that does not exist, or a text block anchor is missing | Fix the ID, create the object, or `paperflow unlink` the reference |
@@ -39,11 +41,15 @@
 
 | Code | Meaning | Usual action |
 | --- | --- | --- |
+| `W-NO-INNOVATION` | A hypothesis whose rule is not frozen yet has no established innovation; `freeze` will refuse | [survey-innovation](../survey-innovation/SKILL.md) |
+| `W-INNOVATION-OPEN` | An active innovation is not established; the message says what is missing, or that it is assessed `done` or `unclear` | Finish the search and the comparison and ask the person to judge; if it is done, change the idea or retire the record |
+| `W-INNOVATION-WAIVED` | The research was forced past a missing innovation | State it, with the reason, wherever the result is presented |
 | `W-STALE` | A product was built from a different dataset, rule version, rule `params` or `definitions`, or input list than now. Also reported once for an envelope whose rule hash was written with the old whole-file hash scheme | Rebuild the product if the data or rule changed, then run `paperflow seal P-00J`. For the old-scheme message only `paperflow seal P-00J` is needed. Adding `cites` or `changes` to a rule never causes this |
 | `W-UNVERIFIED` | A source used as `basis` or `{{cite}}` is not verified | Read it and verify it (`register-source`), or tell the user it is unverified |
 | `W-SRC-LINK-ONLY` | A web source has no stored copy, so its quotes cannot be checked | Store a snapshot if the license allows; otherwise accept and say so |
 | `W-NO-COUNTER` | `basis` has no `counterexample` or `baseline` source | Add one that could contradict the hypothesis, or accept |
 | `W-RULE-LATE` | The rule was frozen (or frozen again, `frozen_at`) after the data was collected | State it plainly in the verdict `reasons`; do not backdate `frozen_at` |
+| `W-VERDICT-RULE` | A `supported`, `refuted`, `mixed` or `not_supported` verdict does not agree with `support_if` and `refute_if` on the product values, or a test cannot be read (no table, a product that is not `ok`, or not exactly one row for `where`). The verdict is not changed | Show the person the tests in the message. Fix a test that selects nothing, judge again, or change the rule with a new version. `inconclusive` and `untested` are never compared |
 | `W-NO-VERDICT` | A frozen rule but no verdict yet | Judge when evidence exists |
 | `W-EVIDENCE-PARTIAL` | A supported or refuted verdict cites a product that is not `ok` or is stale | Rebuild the product, or downgrade the verdict to `inconclusive` |
 | `W-ORPHAN-S`, `-D`, `-P`, `-H` | A source, dataset, product or hypothesis nothing uses (for a dataset: no question needs it and no dataset is derived from it; for `-H`: no built expected product) | Link it, or retire it |

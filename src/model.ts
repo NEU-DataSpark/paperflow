@@ -24,6 +24,18 @@ export interface HypothesisNode {
   products: string[]
 }
 
+export interface InnovationNode {
+  id: string
+  title: string
+  hypothesis: string
+  /** `advance` or `new`. */
+  type: string
+  statement: string
+  /** The recorded judgment whether it has been done, or undefined when none is recorded. */
+  assessment?: string
+  priorWork: string[]
+}
+
 export interface QuestionNode {
   id: string
   title: string
@@ -83,6 +95,7 @@ export interface Model {
   purpose?: string
   sources: SourceNode[]
   hypotheses: HypothesisNode[]
+  innovations: InnovationNode[]
   questions: QuestionNode[]
   datasets: DatasetNode[]
   rules: RuleNode[]
@@ -179,6 +192,17 @@ export function buildModel(fullStudy: Study): Model {
       }))
       .sort((a, b) => cmp(a.id, b.id)),
     hypotheses,
+    innovations: study.innovations
+      .map((i) => ({
+        id: i.id,
+        title: i.data.title,
+        hypothesis: i.data.hypothesis,
+        type: i.data.type,
+        statement: i.data.statement,
+        assessment: i.data.assessment?.result,
+        priorWork: uniqueSorted(i.data.prior_work.map((p) => p.source)),
+      }))
+      .sort((a, b) => cmp(a.id, b.id)),
     questions,
     datasets,
     rules,

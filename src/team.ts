@@ -2,6 +2,7 @@ import type { IssueLog } from "./issues.ts"
 import { DEFAULT_TEAM_FILE, PLAN_FILE, type Study } from "./study.ts"
 import type { Member } from "./schema.ts"
 import { stageView } from "./stage.ts"
+import { requiresInnovation } from "./innovation.ts"
 
 /** One place where a study records who did something, and the day it was done when the record has one. */
 export interface ActorRecord {
@@ -28,6 +29,12 @@ export function actorRecords(study: Study): ActorRecord[] {
     add(h.id, h.file, "drafted_by", h.data.drafted_by, h.data.drafted_at)
     add(h.id, h.file, "decision_rule.frozen_by", h.data.decision_rule?.frozen_by, h.data.decision_rule?.frozen_at)
     add(h.id, h.file, "verdict.judged_by", h.data.verdict?.judged_by, h.data.verdict?.judged_at)
+    add(h.id, h.file, "innovation_waiver.by", h.data.innovation_waiver?.by, h.data.innovation_waiver?.date)
+  }
+  for (const i of study.innovations) {
+    add(i.id, i.file, "drafted_by", i.data.drafted_by, i.data.drafted_at)
+    for (const s of i.data.search) add(i.id, i.file, "search.by", s.by, s.date)
+    add(i.id, i.file, "assessment.by", i.data.assessment?.by, i.data.assessment?.date)
   }
   for (const q of study.questions) add(q.id, q.file, "drafted_by", q.data.drafted_by, q.data.drafted_at)
   for (const d of study.datasets) add(d.id, d.file, "collected_by", d.data.collected_by, d.data.collected_at)
@@ -126,7 +133,8 @@ export function checkPlan(study: Study, log: IssueLog): void {
 export function checkAssigned(study: Study, log: IssueLog, staleProducts: ReadonlySet<string>): void {
   if (study.teamFile === undefined) return
   for (const h of stageView(study, staleProducts).hypotheses) {
-    if (h.stage === "done" || h.assignee) continue
+    // A study that does not require innovations is only warned about a missing one, so that stage needs no owner there.
+    if (h.stage === "done" || h.assignee || (h.stage === "innovation" && !requiresInnovation(study))) continue
     log.add("E-UNASSIGNED", h.id, PLAN_FILE, `the current stage of ${h.id} (${h.stage}) is assigned to nobody; run paperflow assign ${h.id} ${h.stage} --to <member>`)
   }
 }

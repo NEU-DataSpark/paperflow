@@ -42,6 +42,7 @@ export function locate(study: Study, doc: (file: string) => Document, id: string
   return (
     plain("source", study.sources.find((x) => x.id === id)?.file) ??
     plain("hypothesis", study.hypotheses.find((x) => x.id === id)?.file) ??
+    plain("innovation", study.innovations.find((x) => x.id === id)?.file) ??
     plain("question", study.questions.find((x) => x.id === id)?.file) ??
     plain("dataset", study.datasets.find((x) => x.id === id)?.file) ??
     plain("rule", study.rules.find((x) => x.id === id)?.file) ??

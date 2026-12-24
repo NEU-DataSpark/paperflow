@@ -1,3 +1,4 @@
+import { awaitsInnovation, innovationsOf } from "./innovation.ts"
 import { isRetired, linkTargets } from "./metamodel.ts"
 import type { Study } from "./study.ts"
 
@@ -5,7 +6,7 @@ import type { Study } from "./study.ts"
  * Where a hypothesis stands in the research cycle. The stage is the earliest step that is not finished, read from the records only:
  * it judges nothing about the research, it only says which Skill the work continues with.
  */
-export type Stage = "questions" | "rule" | "data" | "products" | "verdict" | "report" | "done"
+export type Stage = "innovation" | "questions" | "rule" | "data" | "products" | "verdict" | "report" | "done"
 
 export interface HypothesisStage {
   id: string
@@ -27,6 +28,7 @@ export interface StageView {
 }
 
 const SKILL: Record<Stage, string> = {
+  innovation: "survey-innovation",
   questions: "draft-questions",
   rule: "draft-hypothesis",
   data: "design-product",
@@ -39,7 +41,7 @@ const SKILL: Record<Stage, string> = {
 /** A section is written once it has an opening sentence and at least one block (a product or a text). */
 const isWritten = (s: Study["sections"][number]): boolean => (s.section.opening ?? "").trim() !== "" && s.section.blocks.length > 0
 
-const ORDER: Stage[] = ["questions", "rule", "data", "products", "verdict", "report", "done"]
+const ORDER: Stage[] = ["innovation", "questions", "rule", "data", "products", "verdict", "report", "done"]
 
 /** Computes the stage of every active hypothesis. `staleProducts` are the IDs of the products that no longer match their data or rules. */
 export function stageView(study: Study, staleProducts: ReadonlySet<string>): StageView {
@@ -56,6 +58,7 @@ export function stageView(study: Study, staleProducts: ReadonlySet<string>): Sta
       }
       const rule = h.data.decision_rule
       const questions = study.questions.filter((q) => q.data.hypothesis === h.id && q.data.status !== "retired")
+      if (awaitsInnovation(study, h)) return at("innovation", innovationsOf(study, h.id).length === 0 ? "no innovation is recorded" : "no innovation is established")
       if (questions.length === 0) return at("questions", "the hypothesis is not split into questions")
       if (!rule?.frozen_sha256) return at("rule", "the decision rule is not frozen")
       const unlisted = questions.filter((q) => !rule.questions.includes(q.id)).map((q) => q.id)

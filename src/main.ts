@@ -67,7 +67,7 @@ function buildProgram(io: Io, finish: (code: ExitCode) => void, viewerEnv: Viewe
       .description("Show who is assigned each stage of each hypothesis, when it is planned, and who finished it when")
       .option("--by <member>", "only the stages assigned to or recorded for this member"),
   ).action((dir: string, o: ScheduleOptions) => finish(scheduleCommand(dir, o, io)))
-  root(program.command("ls").description("List the objects of a study").option("--kind <kind>", "only this kind: source, hypothesis, dataset, rule, product or section")).action(
+  root(program.command("ls").description("List the objects of a study").option("--kind <kind>", "only this kind: source, hypothesis, innovation, question, dataset, rule, product or section")).action(
     (dir: string, o: QueryOptions) => finish(lsCommand(dir, o, io)),
   )
   root(program.command("get").description("Show the metadata of one object").argument("<id>", "object ID")).action((id: string, dir: string, o: QueryOptions) => finish(getCommand(id, dir, o, io)))
@@ -124,17 +124,17 @@ function buildProgram(io: Io, finish: (code: ExitCode) => void, viewerEnv: Viewe
   program
     .command("new")
     .description("Allocate an ID and write a template for a new object")
-    .argument("<kind>", "source, hypothesis, question, dataset, rule, product or section")
+    .argument("<kind>", "source, hypothesis, innovation, question, dataset, rule, product or section")
     .argument("[study-dir]", "root of the study", ".")
-    .option("--title <title>", "title (source, hypothesis, question, dataset, section)")
-    .option("--hypothesis <id>", "the hypothesis a question belongs to")
+    .option("--title <title>", "title (source, hypothesis, innovation, question, dataset, section)")
+    .option("--hypothesis <id>", "the hypothesis an innovation or question belongs to")
     .option("--question <text>", "the question in full (default: the title)")
     .option("--approach <text>", "how a question will be studied")
-    .option("--type <type>", "source type: paper, web, dataset, document, standard or other")
+    .option("--type <type>", "source type: paper, web, dataset, document, standard or other; innovation type: advance or new")
     .option("--url <url>", "address of a web source")
     .option("--name <name>", "name of a rule")
     .option("--kind <kind>", "kind of a product: stat, table, chart, matrix or text", "table")
-    .option("--by <member>", "member ID of whoever drafted a hypothesis or question (required for those)")
+    .option("--by <member>", "member ID of whoever drafted a hypothesis, innovation or question (required for those)")
     .option("--json", "print the result as JSON")
     .action((kind: string, dir: string, o: EditOptions) => finish(newCommand(kind, dir, o, io)))
 
@@ -149,6 +149,8 @@ function buildProgram(io: Io, finish: (code: ExitCode) => void, viewerEnv: Viewe
       .option("--locator <text>", "where in the source")
       .option("--claim <text>", "what the source says (basis)")
       .option("--quote <text>", "verbatim excerpt of the source (basis)")
+      .option("--done <text>", "what the source did (prior work of an innovation)")
+      .option("--difference <text>", "what the innovation does beyond it (prior work of an innovation)")
       .option("--json", "print the result as JSON")
       .action((from: string, to: string, dir: string, o: EditOptions) => finish((name === "link" ? linkCommand : unlinkCommand)(from, to, dir, o, io)))
   }
@@ -166,7 +168,7 @@ function buildProgram(io: Io, finish: (code: ExitCode) => void, viewerEnv: Viewe
     .command("assign")
     .description("Assign a stage of a hypothesis to a member and plan it, in PLAN.yaml")
     .argument("<hypothesis>", "hypothesis ID")
-    .argument("<stage>", "questions, rule, data, products, verdict or report")
+    .argument("<stage>", "innovation, questions, rule, data, products, verdict or report")
     .argument("[study-dir]", "root of the study", ".")
     .option("--to <member>", "member ID of the assignee (required for a new assignment)")
     .option("--start <date>", "planned first day, like 2027-01-04")
@@ -182,6 +184,7 @@ function buildProgram(io: Io, finish: (code: ExitCode) => void, viewerEnv: Viewe
     .argument("<id>", "hypothesis ID")
     .argument("[study-dir]", "root of the study", ".")
     .requiredOption("--by <member>", "member ID of whoever froze the rule")
+    .option("--without-innovation <reason>", "force past a missing innovation and record why")
     .option("--json", "print the result as JSON")
     .action((id: string, dir: string, o: EditOptions) => finish(freezeCommand(id, dir, o, io)))
 

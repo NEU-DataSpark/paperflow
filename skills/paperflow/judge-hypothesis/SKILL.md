@@ -1,11 +1,11 @@
 ---
 name: judge-hypothesis
-description: Judge a hypothesis in a paperflow study and record the verdict (untested, inconclusive, supported, refuted, mixed, not_supported) with its evidence and reasons, by reading the pre-registered decision rule against the product values, and treating an interval that crosses a threshold as inconclusive. Use when evidence for a hypothesis is ready or has changed, the user asks whether a hypothesis is supported, or when validate reports E-VERDICT, W-NO-VERDICT or W-EVIDENCE-PARTIAL.
+description: Judge a hypothesis in a paperflow study and record the verdict (untested, inconclusive, supported, refuted, mixed, not_supported) with its evidence and reasons, by reading the pre-registered decision rule against the product values, and treating an interval that crosses a threshold as inconclusive. Use when evidence for a hypothesis is ready or has changed, the user asks whether a hypothesis is supported, or when validate reports E-VERDICT, W-NO-VERDICT, W-VERDICT-RULE or W-EVIDENCE-PARTIAL.
 ---
 
 # Judge a hypothesis
 
-Paperflow never computes a verdict. **You judge it** by comparing the product values with the decision rule that was frozen in advance, and you record the result and your reasons. The tool then checks that the record is complete and that the evidence exists.
+Paperflow never records or changes a verdict. **You judge it** by comparing the product values with the decision rule that was frozen in advance, and you record the result and your reasons. The tool then checks that the record is complete and that the evidence exists.
 
 ## Before judging
 
@@ -52,4 +52,4 @@ Record in `judged_by` the member who judged: the person, or the person you judge
 
 ## Validate
 
-`paperflow validate --json`. `E-VERDICT` means a missing field or an unknown status. An evidence ID that does not exist is `E-REF`, and one that is not a product is `E-REF-KIND`. `W-EVIDENCE-PARTIAL` means a supported or refuted verdict cites a product that is not `ok` or is stale: fix the product or lower the verdict. After a rebuild, products a verdict cites may change; judge again and update `judged_at`. `E-EVIDENCE-RETIRED` means the verdict cites a product that was retired since: the judgment no longer stands, so judge again on products that are not retired.
+`paperflow validate --json`. `W-VERDICT-RULE` means the recorded status and the frozen rule disagree on the product values, or a test cannot be read: show the person the tests named, and never edit the rule or the data to silence it. `E-VERDICT` means a missing field or an unknown status. An evidence ID that does not exist is `E-REF`, and one that is not a product is `E-REF-KIND`. `W-EVIDENCE-PARTIAL` means a supported or refuted verdict cites a product that is not `ok` or is stale: fix the product or lower the verdict. After a rebuild, products a verdict cites may change; judge again and update `judged_at`. `E-EVIDENCE-RETIRED` means the verdict cites a product that was retired since: the judgment no longer stands, so judge again on products that are not retired.

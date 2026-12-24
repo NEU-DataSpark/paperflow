@@ -9,7 +9,7 @@ Everything here only reads. Use it at the start of a session on an existing stud
 
 ## Status
 
-`paperflow status [--json]` prints the recorded verdicts, the stage of each hypothesis (`rule`, `data`, `products`, `verdict`, `report`, `done`, with the Skill that handles it), the stale products and the warnings that need attention (stale, orphaned, unused, unverified, link-only, no verdict, partial evidence, late rule). It computes no verdict. Summarise it for the user in this order: errors first (`paperflow validate`), then stale products, then hypotheses without a verdict, then evidence quality (unverified, link-only, partial), then orphans. Offer the next action for each, using the skill that handles it. When the study has a plan (`PLAN.yaml`), each stage line also shows its assignee and due day.
+`paperflow status [--json]` prints the recorded verdicts, the stage of each hypothesis (`innovation`, `questions`, `rule`, `data`, `products`, `verdict`, `report`, `done`, with the Skill that handles it), the stale products and the warnings that need attention (stale, orphaned, unused, unverified, link-only, no verdict, partial evidence, late rule). It computes no verdict. Summarise it for the user in this order: errors first (`paperflow validate`), then stale products, then hypotheses without a verdict, then evidence quality (unverified, link-only, partial), then orphans. Offer the next action for each, using the skill that handles it. When the study has a plan (`PLAN.yaml`), each stage line also shows its assignee and due day.
 
 ## Team and schedule
 

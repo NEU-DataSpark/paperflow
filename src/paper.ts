@@ -146,7 +146,9 @@ export function inventory(paper: PaperRoot): string[] {
       reachable.set(edge.from, [...(reachable.get(edge.from) ?? []), edge.to])
     }
     const answering = study.study.sections.filter((s) => s.section.answers.includes(start.ref.id)).map((s) => s.id)
-    const queue = [start.ref.id, ...answering]
+    // An innovation refers to its hypothesis, not the other way round, so it is added like an answering section.
+    const innovations = study.study.innovations.filter((i) => i.data.hypothesis === start.ref.id && i.data.status !== "retired").map((i) => i.id)
+    const queue = [start.ref.id, ...answering, ...innovations]
     const seen = new Set<string>()
     while (queue.length > 0) {
       const id = queue.pop()!

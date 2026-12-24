@@ -1,3 +1,4 @@
+import { innovationsOf } from "./innovation.ts"
 import { PLAN_STAGES, type Assignment, type PlanStage } from "./schema.ts"
 import { stageView } from "./stage.ts"
 import type { Study } from "./study.ts"
@@ -38,6 +39,14 @@ function records(study: Study, hypothesis: string, stage: PlanStage): { by?: str
   if (!h) return []
   const questions = study.questions.filter((q) => q.data.hypothesis === hypothesis && q.data.status !== "retired")
   switch (stage) {
+    case "innovation": {
+      const waiver = h.data.innovation_waiver
+      const found = innovationsOf(study, hypothesis).flatMap((i) => [
+        { by: i.data.drafted_by, at: i.data.drafted_at },
+        { by: i.data.assessment?.by, at: i.data.assessment?.date },
+      ])
+      return waiver ? [...found, { by: waiver.by, at: waiver.date }] : found
+    }
     case "questions":
       return questions.map((q) => ({ by: q.data.drafted_by, at: q.data.drafted_at }))
     case "rule":
@@ -65,6 +74,8 @@ export function scheduleRows(study: Study, staleProducts: ReadonlySet<string>): 
       const state = index < current ? "finished" : index === current ? "current" : "waiting"
       const a = assignmentFor(study, h.id, stage)
       const recorded = records(study, h.id, stage)
+      // Research that started before innovations were recorded has no such stage to show.
+      if (stage === "innovation" && state === "finished" && !a && recorded.length === 0) return
       const finishedBy = [...new Set(recorded.map((r) => r.by?.trim() ?? "").filter((b) => b !== ""))].sort(cmp)
       const days = recorded.map((r) => day(r.at)).filter((d): d is string => d !== undefined)
       const row: ScheduleRow = {
