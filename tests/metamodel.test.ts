@@ -9,8 +9,8 @@ import { IssueLog } from "../src/issues.ts"
 import { registeredObjects, type Study } from "../src/study.ts"
 
 /** A study in memory. Only the fields the metamodel reads are filled in. */
-function study(parts: Partial<Record<"sources" | "hypotheses" | "questions" | "datasets" | "rules" | "products" | "sections", unknown[]>>): Study {
-  return { root: "/study", sources: [], hypotheses: [], questions: [], datasets: [], rules: [], products: [], sections: [], issues: new IssueLog(), ...parts } as unknown as Study
+function study(parts: Partial<Record<"sources" | "hypotheses" | "innovations" | "questions" | "datasets" | "rules" | "products" | "sections", unknown[]>>): Study {
+  return { root: "/study", sources: [], hypotheses: [], innovations: [], questions: [], datasets: [], rules: [], products: [], sections: [], issues: new IssueLog(), ...parts } as unknown as Study
 }
 
 const loaded = (id: string, file: string, data: Record<string, unknown>) => ({ id, file, dir: "", sha256: "", data })
@@ -152,6 +152,7 @@ describe("withoutRetired", () => {
     expect(Object.fromEntries(Object.entries(gone).map(([kind, ids]) => [kind, [...ids]]))).toEqual({
       source: ["S-002"],
       hypothesis: ["H-002"],
+      innovation: [],
       question: [],
       dataset: ["D-002"],
       rule: ["old"],

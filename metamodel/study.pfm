@@ -29,6 +29,14 @@ kind hypothesis {
   link evidence to product: data.verdict.evidence[]
 }
 
+kind innovation {
+  prefix "I"
+  collection innovations
+  retired when data.status is "retired"
+  link innovation-of to hypothesis: data.hypothesis
+  link prior-work to source: data.prior_work[].source
+}
+
 kind question {
   prefix "Q"
   collection questions

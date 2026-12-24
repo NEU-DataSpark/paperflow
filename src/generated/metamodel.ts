@@ -5,7 +5,7 @@ import type { Kind } from "./metamodel-shared.ts"
 
 export { KINDS, PREFIX, type Kind } from "./metamodel-shared.ts"
 
-export type Collection = "sources" | "hypotheses" | "questions" | "datasets" | "rules" | "products" | "sections"
+export type Collection = "sources" | "hypotheses" | "innovations" | "questions" | "datasets" | "rules" | "products" | "sections"
 
 /** One object of a collection of `Study`. */
 export type ObjectOf<C extends Collection> = Study[C][number]
@@ -35,7 +35,7 @@ export interface KindSpec<C extends Collection> {
   links: readonly LinkSpec<ObjectOf<C>>[]
 }
 
-export const METAMODEL: { source: KindSpec<"sources">; hypothesis: KindSpec<"hypotheses">; question: KindSpec<"questions">; dataset: KindSpec<"datasets">; rule: KindSpec<"rules">; product: KindSpec<"products">; section: KindSpec<"sections"> } = {
+export const METAMODEL: { source: KindSpec<"sources">; hypothesis: KindSpec<"hypotheses">; innovation: KindSpec<"innovations">; question: KindSpec<"questions">; dataset: KindSpec<"datasets">; rule: KindSpec<"rules">; product: KindSpec<"products">; section: KindSpec<"sections"> } = {
   source: {
     collection: "sources",
     file: (o) => o.file,
@@ -55,6 +55,16 @@ export const METAMODEL: { source: KindSpec<"sources">; hypothesis: KindSpec<"hyp
       { rel: "rule-question", target: "question", versioned: false, paths: [["data", "decision_rule", "tests[]", "question"], ["data", "decision_rule", "questions[]"]], read: (o) => [...(o.data?.decision_rule?.tests ?? []).flatMap((x0) => [x0.question]), ...(o.data?.decision_rule?.questions ?? [])] },
       { rel: "report_slot", target: "section", versioned: false, paths: [["data", "report_slot"]], read: (o) => [o.data?.report_slot] },
       { rel: "evidence", target: "product", versioned: false, paths: [["data", "verdict", "evidence[]"]], read: (o) => (o.data?.verdict?.evidence ?? []) },
+    ],
+  },
+  innovation: {
+    collection: "innovations",
+    file: (o) => o.file,
+    retired: (o) => o.data?.status === "retired",
+    retiredField: "status",
+    links: [
+      { rel: "innovation-of", target: "hypothesis", versioned: false, paths: [["data", "hypothesis"]], read: (o) => [o.data?.hypothesis] },
+      { rel: "prior-work", target: "source", versioned: false, paths: [["data", "prior_work[]", "source"]], read: (o) => (o.data?.prior_work ?? []).flatMap((x0) => [x0.source]) },
     ],
   },
   question: {
