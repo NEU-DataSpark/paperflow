@@ -30,22 +30,27 @@ export function validatePaper(dir: string): PaperValidation {
   const scope = paper.scope
   const accounted = new Set<string>()
   const selectedResults: string[] = []
+  // Selected as a limitation although the verdict did not support it: the text still has to say so.
+  const selectedMisses: string[] = []
   if (scope) {
     for (const entry of [...scope.data.selected.map((s) => ({ ...s, how: "selected" })), ...scope.data.excluded.map((e) => ({ ...e, how: "excluded" }))]) {
       const resolved = need(entry.ref, entry.ref, scope.file)
       if (accounted.has(entry.ref)) log.add("E-SCOPE-CONFLICT", entry.ref, scope.file, `${entry.ref} is listed more than once in the scope (selected or excluded)`)
       accounted.add(entry.ref)
       if (!resolved) continue
+      const status = resolved.study.validation.study.hypotheses.find((h) => h.id === resolved.ref.id)?.data.verdict?.status
+      const unsupported = status !== undefined && status !== "untested" && status !== "supported"
       if (entry.how === "selected" && "role" in entry && entry.role === "result") {
         selectedResults.push(entry.ref)
-        const study = resolved.study.validation.study
-        const status = study.hypotheses.find((h) => h.id === resolved.ref.id)?.data.verdict?.status
         if (status === undefined || status === "untested") log.add("E-UNTESTED-RESULT", entry.ref, scope.file, `${entry.ref} has no verdict yet, so it can only be a limitation, not a result`)
-      }
+      } else if (unsupported && entry.how === "selected") selectedMisses.push(entry.ref)
+      else if (unsupported && "reason" in entry)
+        log.add("W-EXCLUDED-RESULT", entry.ref, scope.file, `${entry.ref} was judged ${status} and is left out of the paper; the reason given is: ${entry.reason}`)
     }
     for (const [alias, study] of paper.studies) {
       for (const h of study.validation?.study.hypotheses ?? []) {
-        if (h.data.lifecycle === "retired") continue
+        // Retiring takes an idea off the table, not a result: a hypothesis that was frozen or judged stays accounted for.
+        if (h.data.lifecycle === "retired" && h.data.decision_rule?.frozen_sha256 === undefined && !h.data.verdict) continue
         const ref = `${alias}:${h.id}`
         if (!accounted.has(ref)) log.add("W-UNACCOUNTED", ref, scope.file, `${ref} is neither selected nor excluded; a paper must say what it leaves out and why`)
       }
@@ -108,6 +113,10 @@ export function validatePaper(dir: string): PaperValidation {
 
   for (const ref of selectedResults) {
     if (!answered.has(ref)) log.add("W-HYPOTHESIS-OMITTED", ref, outlineFile, `${ref} is selected as a result but no section answers it`)
+  }
+
+  for (const ref of selectedMisses) {
+    if (!answered.has(ref)) log.add("W-HYPOTHESIS-OMITTED", ref, outlineFile, `${ref} was not supported and no section answers it`)
   }
 
   // Products the paper shows must be sound; one that is stale, partial or failed is a finding the Author has to settle.

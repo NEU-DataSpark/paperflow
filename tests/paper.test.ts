@@ -142,6 +142,32 @@ describe("scope", () => {
     expect(b.codes()).not.toContain("W-UNACCOUNTED")
   })
 
+  it("keeps a retired hypothesis in the accounting when it was frozen or judged", () => {
+    const b = build()
+    b.edit("scope.yaml", (t) => t.replace(/selected:[\s\S]*?excluded: \[\]/, "selected: []\nexcluded: []"))
+    b.editStudy("hypotheses/H-001.yaml", (t) => t.replace("lifecycle: registered", "lifecycle: retired"))
+    expect(b.issues().filter((i) => i.code === "W-UNACCOUNTED")).toHaveLength(1)
+    b.editStudy("hypotheses/H-001.yaml", (t) => t.replace(/ {2}frozen_(sha256|by|version): .*\n/g, "").replace(/verdict:[\s\S]*$/, ""))
+    expect(b.codes()).not.toContain("W-UNACCOUNTED")
+  })
+
+  it("shows the reason when a result that was not supported is excluded", () => {
+    const b = build()
+    b.edit("scope.yaml", (t) => t.replace(/selected:[\s\S]*?excluded: \[\]/, "selected: []\nexcluded:\n  - {ref: 's:H-001', reason: 'not needed'}"))
+    expect(b.codes()).not.toContain("W-EXCLUDED-RESULT")
+    b.editStudy("hypotheses/H-001.yaml", (t) => t.replace("status: supported", "status: refuted"))
+    expect(b.issues().filter((i) => i.code === "W-EXCLUDED-RESULT")).toEqual([expect.objectContaining({ id: "s:H-001", message: expect.stringContaining("not needed") })])
+  })
+
+  it("warns about a result that was not supported, selected as a limitation and answered by no section", () => {
+    const b = build({ section: "own" })
+    b.edit("scope.yaml", (t) => t.replace("role: result", "role: limitation"))
+    b.edit("outline.yaml", (t) => t.replace(/answers:\s*(\[[^\]]*\]|\n\s*- .*)/, "answers: []"))
+    expect(b.codes()).not.toContain("W-HYPOTHESIS-OMITTED")
+    b.editStudy("hypotheses/H-001.yaml", (t) => t.replace("status: supported", "status: refuted"))
+    expect(b.codes()).toContain("W-HYPOTHESIS-OMITTED")
+  })
+
   it("does not accept an untested hypothesis as a result", () => {
     const b = build()
     b.editStudy("hypotheses/H-001.yaml", (t) => t.replace("status: supported", "status: untested"))

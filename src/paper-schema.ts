@@ -52,7 +52,7 @@ export const PaperSchema = z.looseObject({
 
 export const SELECTION_ROLES = ["result", "limitation"] as const
 
-/** scope.yaml: what the paper is about. Every active hypothesis of a referenced study is either selected or excluded with a reason. */
+/** scope.yaml: what the paper is about. Every hypothesis of a referenced study is selected or excluded with a reason, a retired one too when it was frozen or judged. */
 export const ScopeSchema = z.looseObject({
   schema_version: version,
   main_claim: z.string().min(1),
