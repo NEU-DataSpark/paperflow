@@ -26,8 +26,9 @@ A proposal describes a change that is not implemented yet. When it is implemente
 
 ## Ground rules shared by both use cases
 
-- **Paperflow checks, it does not decide.** The CLI validates structure, hashes and references, manages links and generates overviews. It never builds a product and never computes or judges a verdict. A verdict is a record written by a named actor: the ID of a member of the study's team, never a model.
+- **Paperflow checks, it does not decide.** The CLI validates structure, hashes and references, manages links and generates overviews. It never builds a product and never records or changes a verdict; it only warns when a recorded verdict disagrees with the frozen rule. A verdict is a record written by a named actor: the ID of a member of the study's team, never a model.
 - **Every claim leads back.** A number in the report is a reference to a product cell, a product names its data and rules, a hypothesis names its sources. `paperflow trace` walks that chain.
+- **Research starts from something that has not been done.** Before a rule is frozen, existing work is searched and what is new is recorded as an innovation, `I-001`, that a person judged not done. It can be forced past, and the waiver stays visible.
 - **A hypothesis is split into questions with the people involved.** What a claim needs to be tested (which separate studies, with which data) is a decision the Driver takes together with the agent, so it is recorded as visible objects, `Q-001`, `Q-002`, ..., between the hypothesis and the data. Each question has its own approach and data; a product may combine the results of several questions.
 - **The rule comes before the data.** A hypothesis carries a decision rule that is frozen before the data exists; it lists the questions and has tests on each of them, so freezing it freezes the split. Frozen late, or changed, it shows up as a warning.
 - **Warnings are part of the result.** A study with zero errors and some warnings is a normal state. Each warning is either fixed or accepted and stated.

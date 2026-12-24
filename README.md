@@ -6,7 +6,7 @@ The CLI manages the folder structure, the common definitions and queries, and th
 
 ## Skills
 
-`skills/paperflow/` holds the Skills that guide an LLM and the person it works with through the whole research cycle with the CLI: `guide-study` finds the current stage and says what to do next (it asks for a hypothesis when there is none, and offers the next one when a loop is done); the other Skills cover how to register a source, draft a hypothesis, split it into questions, write and freeze its decision rule, design a product, write a report section, judge a hypothesis, read the status, and migrate an existing project; after the study, `write-paper` builds a paper from one or more studies, `revise-paper` handles review comments and `write-poster` makes a poster. Start from `skills/paperflow/SKILL.md`. No other tool is needed for hashes: `paperflow manifest` and `paperflow seal` write them.
+`skills/paperflow/` holds the Skills that guide an LLM and the person it works with through the whole research cycle with the CLI: `guide-study` finds the current stage and says what to do next (it asks for a hypothesis when there is none, and offers the next one when a loop is done); the other Skills cover how to register a source, draft a hypothesis, survey existing work and establish what is new, split it into questions, write and freeze its decision rule, design a product, write a report section, judge a hypothesis, read the status, and migrate an existing project; after the study, `write-paper` builds a paper from one or more studies, `revise-paper` handles review comments and `write-poster` makes a poster. Start from `skills/paperflow/SKILL.md`. No other tool is needed for hashes: `paperflow manifest` and `paperflow seal` write them.
 
 `skills/third-party/` ships verbatim copies of public Skills for statistics, figures, citations and paper writing (K-Dense Scientific Agent Skills, Orchestra Research AI Research Skills and humanizer), each under its own license (see `NOTICE`). `skills/third-party/UPSTREAM.yaml` records the repository, commit and SHA-256 of every copied file: change a commit or the list there and run `pnpm skills:sync`; `pnpm skills:check` and the tests fail when a copy differs. `skills/paperflow/references/third-party.md` says which Skill serves which step.
 
@@ -20,7 +20,7 @@ Every command takes an optional study folder (default `.`) and `--json`. Exit co
 | --- | --- |
 | `init`, `new`, `link`, `unlink`, `retire` | Create a study (`init --member <id>` also writes `TEAM.yaml` with its first member: every study has a team, and every actor is a member ID), allocate IDs and templates, edit references, retire an object |
 | `validate`, `verify`, `status` | Check structure and hashes, check recorded hashes only, show verdicts, the stage of each hypothesis and what needs attention |
-| `freeze <H-001> --by <who>` | Freeze a decision rule. A frozen rule changes only with a higher `version` and a `changes` entry for it; unchanged content never gets another `frozen_by` |
+| `freeze <H-001> --by <who>` | Freeze a decision rule. It needs an established innovation (`--without-innovation "<reason>"` forces past it and records why). A frozen rule changes only with a higher `version` and a `changes` entry for it; unchanged content never gets another `frozen_by` |
 | `manifest <D-001>` | Write the dataset manifest (file hashes and `dir_sha256`) |
 | `seal <P-001>` or `seal <S-001>` | Fill in the hashes of a product envelope (inputs, rules, outputs) or of a source copy |
 | `ls`, `get`, `refs`, `used-by`, `trace`, `impact` | Look up objects and what depends on them |
@@ -30,7 +30,7 @@ Every command takes an optional study folder (default `.`) and `--json`. Exit co
 | `viewer [study-dir]` | Show the study in [Paperflow Viewer](https://github.com/paperflow-org/paperflow-viewer): run the published image in a throwaway Docker or Podman container (see below) |
 | `viewer update`, `viewer remove`, `viewer status` | Pull the viewer image now, delete it, show whether it is pulled and when it was last pulled |
 
-The CLI never builds products and never judges a verdict. `manifest` and `seal` only read files and fill in hash fields.
+The CLI never builds products and never records or changes a verdict; `validate` warns when a recorded verdict disagrees with its decision rule. `manifest` and `seal` only read files and fill in hash fields.
 
 ### Paper
 
