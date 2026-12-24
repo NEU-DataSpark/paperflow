@@ -1,7 +1,7 @@
 # What `paperflow validate` must report for each fixture. valid-minimal must have no errors.
 # `errors` must match exactly. Warnings listed must appear. W-NO-COUNTER appears in every fixture because their `basis` is empty, and is not listed.
 # Codes are the ones in skills/paperflow/references/issues.md; only the listed codes may appear.
-# The CLI does not compute verdicts. Every hypothesis carries a recorded `verdict`; the CLI checks only its form and evidence.
+# The CLI does not give verdicts. Every hypothesis carries a recorded `verdict`; the CLI checks its form and evidence, and warns when it disagrees with the decision rule.
 valid-minimal:
   errors: []
   warnings: []   # apart from W-NO-COUNTER
