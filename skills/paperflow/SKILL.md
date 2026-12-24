@@ -18,6 +18,7 @@ Run `paperflow <command> [study-dir]`. If it is not on `PATH`, run `node <paperf
 | New object with a fresh ID | `paperflow new source\|hypothesis\|innovation\|question\|dataset\|rule\|product\|section ...` |
 | Add or remove a reference | `paperflow link <from> <to> [--role ...]`, `paperflow unlink <from> <to>` |
 | Freeze a decision rule (or freeze it again after a declared change); needs an established innovation | `paperflow freeze H-001 --by <member>` |
+| Research without an established innovation, on the person's decision | `paperflow waive H-001 --by <member> --reason "<reason>"` |
 | Write a dataset manifest (file hashes and `dir_sha256`) | `paperflow manifest D-001` |
 | Fill in the hashes of a product envelope or a source copy | `paperflow seal P-001`, `paperflow seal S-001` |
 | Retire an object | `paperflow retire <id> [--superseded-by <id>]` |
@@ -31,7 +32,7 @@ Run `paperflow <command> [study-dir]`. If it is not on `PATH`, run `node <paperf
 | Work on a poster (a separate root per poster, `POSTER.yaml`) | `paperflow poster init\|validate\|status\|snapshot\|export` (see [write-poster](write-poster/SKILL.md)) |
 | Read the study in a browser (Docker or Podman, throwaway container deleted on exit, image kept) | `paperflow viewer [study-dir]`; manage the image with `paperflow viewer update\|remove\|status` (see [read-status](read-status/SKILL.md#viewer)) |
 
-`new`, `link`, `unlink`, `retire` and `freeze` edit only the field they own and keep comments and layout. `manifest` and `seal` only read files and fill in hash fields: they produce no content, and no other tool is needed for hashes. Prefer them to hand-editing references. Edit the other fields (titles, statements, rules, definitions) by hand.
+`new`, `link`, `unlink`, `retire`, `waive` and `freeze` edit only the field they own and keep comments and layout. `manifest` and `seal` only read files and fill in hash fields: they produce no content, and no other tool is needed for hashes. Prefer them to hand-editing references. Edit the other fields (titles, statements, rules, definitions) by hand.
 
 ## The loop you always run
 

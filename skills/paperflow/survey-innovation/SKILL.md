@@ -39,7 +39,7 @@ Tell the person plainly, with the source. Then they choose:
 
 - sharpen or change the hypothesis so that it goes beyond that work, and establish an innovation for it;
 - retire the hypothesis (`paperflow retire H-00N`);
-- **force past the gate** when the research is worth doing anyway, such as a replication or a check in another setting: `paperflow freeze H-00N --by <member> --without-innovation "<reason>"`. It writes `innovation_waiver` into the hypothesis, and `W-INNOVATION-WAIVED` stays on the study. This is the person's decision only: never add the option because `freeze` refused.
+- **force past the gate** when the research is worth doing anyway, such as a replication or a check in another setting: `paperflow waive H-00N --by <member> --reason "<reason>"`, with or without a decision rule (`paperflow freeze H-00N --by <member> --without-innovation "<reason>"` does the same while freezing). It writes `innovation_waiver` into the hypothesis, and `W-INNOVATION-WAIVED` stays on the study. This is the person's decision only: never run it because `freeze` refused.
 
 Keep the `done` record: it shows the work was looked at.
 

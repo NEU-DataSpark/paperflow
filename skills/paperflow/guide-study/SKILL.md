@@ -50,7 +50,7 @@ A new hypothesis that reuses a rule, a dataset or a source can make earlier work
 
 ## Stop and ask, always, before
 
-- judging an innovation as not done, or forcing past a missing one (`--without-innovation`);
+- judging an innovation as not done, or forcing past a missing one (`waive`, `--without-innovation`);
 - recording the split of a hypothesis into questions, or changing it;
 - freezing a decision rule, or freezing it again after a change;
 - recording a verdict, and always for `mixed`;

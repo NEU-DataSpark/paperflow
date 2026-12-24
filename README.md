@@ -20,6 +20,7 @@ Every command takes an optional study folder (default `.`) and `--json`. Exit co
 | --- | --- |
 | `init`, `new`, `link`, `unlink`, `retire` | Create a study (`init --member <id>` also writes `TEAM.yaml` with its first member: every study has a team, and every actor is a member ID), allocate IDs and templates, edit references, retire an object |
 | `validate`, `verify`, `status` | Check structure and hashes, check recorded hashes only, show verdicts, the stage of each hypothesis and what needs attention |
+| `waive <H-001> --by <who> --reason <text>` | Record that a hypothesis is researched without an established innovation, such as a replication; needs no decision rule and never overwrites a recorded waiver |
 | `freeze <H-001> --by <who>` | Freeze a decision rule. It needs an established innovation (`--without-innovation "<reason>"` forces past it and records why). A frozen rule changes only with a higher `version` and a `changes` entry for it; unchanged content never gets another `frozen_by` |
 | `manifest <D-001>` | Write the dataset manifest (file hashes and `dir_sha256`) |
 | `seal <P-001>` or `seal <S-001>` | Fill in the hashes of a product envelope (inputs, rules, outputs) or of a source copy |

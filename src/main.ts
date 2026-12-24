@@ -3,7 +3,7 @@ import { Command, CommanderError } from "commander"
 import pkg from "../package.json" with { type: "json" }
 import { assignCommand, scheduleCommand, teamCommand, type ScheduleOptions } from "./commands/schedule.ts"
 import { graphCommand, readmeCommand, type GraphOptions, type ReadmeCommandOptions } from "./commands/graph.ts"
-import { freezeCommand, initCommand, linkCommand, newCommand, retireCommand, unlinkCommand, type EditOptions } from "./commands/edit.ts"
+import { freezeCommand, initCommand, linkCommand, newCommand, retireCommand, unlinkCommand, waiveCommand, type EditOptions } from "./commands/edit.ts"
 import { manifestCommand, sealCommand, type SealOptions } from "./commands/seal.ts"
 import { verifyCommand, type VerifyOptions } from "./commands/verify.ts"
 import { getCommand, impactCommand, linksCommand, lsCommand, statusCommand, traceCommand, type QueryOptions } from "./commands/query.ts"
@@ -187,6 +187,16 @@ function buildProgram(io: Io, finish: (code: ExitCode) => void, viewerEnv: Viewe
     .option("--without-innovation <reason>", "force past a missing innovation and record why")
     .option("--json", "print the result as JSON")
     .action((id: string, dir: string, o: EditOptions) => finish(freezeCommand(id, dir, o, io)))
+
+  program
+    .command("waive")
+    .description("Record that a hypothesis is researched without an established innovation")
+    .argument("<id>", "hypothesis ID")
+    .argument("[study-dir]", "root of the study", ".")
+    .requiredOption("--by <member>", "member ID of whoever decided it")
+    .requiredOption("--reason <text>", "why the research goes ahead anyway")
+    .option("--json", "print the result as JSON")
+    .action((id: string, dir: string, o: EditOptions) => finish(waiveCommand(id, dir, o, io)))
 
   // `viewer` has a default action (run the viewer) and subcommands that manage the image. A study folder that is named like a subcommand is written ./update.
   const viewer = program

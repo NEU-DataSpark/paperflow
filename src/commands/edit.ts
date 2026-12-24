@@ -7,7 +7,7 @@ import { addToList, editYaml, insertAfter, listAt, locate, removeFromList, type 
 import { frozenRuleHash, sha256 } from "../hash.ts"
 import { nextId } from "../ids.ts"
 import { hasInnovation, requiresInnovation } from "../innovation.ts"
-import { retiredField } from "../metamodel.ts"
+import { isRetired, retiredField } from "../metamodel.ts"
 import type { Io } from "../io.ts"
 import { BASIS_ROLES, INNOVATION_TYPES, memberId } from "../schema.ts"
 import { loadStudy, registeredObjects, type Study } from "../study.ts"
@@ -36,6 +36,45 @@ const readDoc = (study: Study) => (file: string) => parseDocument(readFileSync(j
 const usage = (io: Io, message: string): ExitCode => {
   io.err(`paperflow: ${message}\n`)
   return EXIT.USAGE
+}
+
+// ---------------------------------------------------------------- waive
+
+const waiverOf = (by: string, reason: string) => ({ by, date: today(), reason })
+
+/**
+ * Records `innovation_waiver` in a hypothesis: the research goes ahead without an established innovation on purpose.
+ * Unlike `freeze --without-innovation` it needs no decision rule, so the choice can be recorded when it is made.
+ * A recorded waiver is never overwritten: it says who decided, when and why.
+ */
+export function waiveCommand(id: string, dir: string, options: EditOptions, io: Io): ExitCode {
+  const by = String(options.by ?? "").trim()
+  if (by === "") return usage(io, "--by <member> is required: record the member ID of whoever decided to waive the innovation")
+  const reason = String(options.reason ?? "").trim()
+  if (reason === "") return usage(io, "--reason <text> is required: why this research goes ahead without an innovation")
+  const study = openStudy(dir, io)
+  if (!study) return EXIT.FAILED
+  const notMember = actorRefusal(study, by)
+  if (notMember) return usage(io, notMember)
+  const h = study.hypotheses.find((x) => x.id === id)
+  if (!h) return usage(io, `there is no hypothesis '${id}' in this study`)
+  if (isRetired("hypothesis", h)) return usage(io, `${id} is retired, so there is nothing to waive`)
+  if (hasInnovation(study, id)) return usage(io, `${id} has an established innovation, so there is nothing to waive`)
+
+  const recorded = h.data.innovation_waiver
+  if (recorded && (recorded.by !== by || recorded.reason !== reason)) {
+    io.err(`paperflow: ${id} was already waived by ${recorded.by} on ${recorded.date}; a recorded waiver is not overwritten\n`)
+    return EXIT.FAILED
+  }
+  const waiver = recorded ?? waiverOf(by, reason)
+  if (!recorded)
+    editYaml(study.root, h.file, (doc) => {
+      doc.set("innovation_waiver", doc.createNode(waiver))
+      return true
+    })
+  if (options.json) json(io, { id, innovation_waiver: { by: waiver.by, date: waiver.date, reason: waiver.reason }, changed: !recorded })
+  else io.out(recorded ? `${id} is already waived\n` : `waived the innovation of ${id}\n`)
+  return EXIT.OK
 }
 
 // ---------------------------------------------------------------- freeze
@@ -110,10 +149,10 @@ export function freezeCommand(id: string, dir: string, options: EditOptions, io:
     const needed = recorded === undefined || (changed && requiresInnovation(study))
     if (needed && reason === undefined && !doc.has("innovation_waiver") && !hasInnovation(study, id))
       return refuse(
-        `${id} has no established innovation: look for existing work, record what is new with \`paperflow new innovation --hypothesis ${id}\` and have it assessed (survey-innovation Skill), or force past it with --without-innovation "<reason>"`,
+        `${id} has no established innovation: look for existing work, record what is new with \`paperflow new innovation --hypothesis ${id}\` and have it assessed (survey-innovation Skill), or, when a person decides to go ahead anyway, record why with \`paperflow waive ${id}\` or --without-innovation "<reason>"`,
       )
     if (waive) {
-      doc.set("innovation_waiver", doc.createNode({ by, date: today(), reason }))
+      doc.set("innovation_waiver", doc.createNode(waiverOf(by, reason!)))
       changed = true
     }
 

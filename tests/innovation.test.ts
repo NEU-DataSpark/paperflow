@@ -6,6 +6,8 @@ import { describe, expect, it } from "vite-plus/test"
 import { EXIT } from "../src/exit-codes.ts"
 import { addInnovation, copyFixture, exec, issuesOf } from "./helpers.ts"
 
+const json = (args: string[]) => JSON.parse(exec([...args, "--json"]).out)
+
 const HYPOTHESIS = "hypotheses/H-001.yaml"
 const read = (dir: string, file: string) => readFileSync(join(dir, file), "utf8")
 const edit = (dir: string, file: string, change: (text: string) => string) => writeFileSync(join(dir, file), change(read(dir, file)))
@@ -83,10 +85,43 @@ describe("the innovation gate", () => {
     expect(issuesOf(dir).find((i) => i.code === "W-INNOVATION-WAIVED")?.message).toContain("A replication.")
   })
 
+  it("can be waived before there is a decision rule, and the record is not overwritten", () => {
+    const dir = copyFixture("valid-minimal")
+    requiring(dir)
+    edit(dir, HYPOTHESIS, (t) => t.replace(/^decision_rule:\n(?:[ \t].*\n)+/m, ""))
+    expect(read(dir, HYPOTHESIS)).not.toContain("decision_rule")
+    expect(exec(["waive", "H-001", dir, "--by", "alice", "--reason", "  "]).exit).toBe(EXIT.USAGE)
+    expect(exec(["waive", "H-001", dir, "--by", "nobody", "--reason", "A replication."]).exit).toBe(EXIT.USAGE)
+    expect(json(["waive", "H-001", dir, "--by", "alice", "--reason", "A replication."])).toMatchObject({ changed: true, innovation_waiver: { by: "alice", reason: "A replication." } })
+    expect(issuesOf(dir).find((i) => i.code === "W-INNOVATION-WAIVED")?.message).toContain("A replication.")
+    const written = read(dir, HYPOTHESIS)
+    expect(json(["waive", "H-001", dir, "--by", "alice", "--reason", "A replication."]).changed).toBe(false)
+    expect(exec(["waive", "H-001", dir, "--by", "alice", "--reason", "Something else."]).exit).toBe(EXIT.FAILED)
+    expect(read(dir, HYPOTHESIS)).toBe(written)
+  })
+
+  it("lets a waived rule be frozen", () => {
+    const dir = copyFixture("valid-minimal")
+    requiring(dir)
+    unfrozen(dir)
+    expect(exec(["waive", "H-001", dir, "--by", "alice", "--reason", "A replication."]).exit).toBe(EXIT.OK)
+    expect(exec(["freeze", "H-001", dir, "--by", "alice"]).exit).toBe(EXIT.OK)
+    expect(found(dir)).toEqual(["W-INNOVATION-WAIVED"])
+  })
+
+  it("can be waived after the rule was frozen, which keeps the frozen hash valid", () => {
+    const dir = copyFixture("valid-minimal")
+    requiring(dir)
+    expect(found(dir)).toEqual(["E-NO-INNOVATION"])
+    expect(exec(["waive", "H-001", dir, "--by", "alice", "--reason", "A replication."]).exit).toBe(EXIT.OK)
+    expect(found(dir)).toEqual(["W-INNOVATION-WAIVED"])
+  })
+
   it("refuses a waiver when there is nothing to waive", () => {
     const dir = copyFixture("valid-minimal")
     addInnovation(dir)
     expect(exec(["freeze", "H-001", dir, "--by", "alice", "--without-innovation", "x"]).exit).toBe(EXIT.USAGE)
+    expect(exec(["waive", "H-001", dir, "--by", "alice", "--reason", "x"]).exit).toBe(EXIT.USAGE)
   })
 
   it("reports an assessment that does not say who judged and why, and a judge who is not a member", () => {

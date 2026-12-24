@@ -75,7 +75,7 @@ verdict: {status: supported, judged_by: bob, judged_at: 2026-12-20, evidence: [P
 
 Roles in `basis`: `motivates`, `defines_method`, `provides_threshold`, `baseline`, `counterexample`, `context`. Test operators: `not_null`, `>`, `>=`, `<`, `<=`, `==`, `!=`, `in`, `between`.
 
-`innovation_waiver: {by: alice, date: 2026-12-20, reason: "..."}` records that the research goes ahead without an established innovation (`paperflow freeze --without-innovation`). It is always reported.
+`innovation_waiver: {by: alice, date: 2026-12-20, reason: "..."}` records that the research goes ahead without an established innovation (`paperflow waive`, or `paperflow freeze --without-innovation`). It is always reported.
 
 ## Innovation (`innovations/I-001.yaml`)
 

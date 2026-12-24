@@ -91,7 +91,7 @@ export const HypothesisSchema = z.looseObject({
     .default([]),
   expects: z.array(z.string()).default([]),
   report_slot: z.string().optional(),
-  /** The research was started without an established innovation on purpose. Written by `freeze --without-innovation`; it is always reported. */
+  /** The research was started without an established innovation on purpose. Written by `waive` or `freeze --without-innovation`; it is always reported. */
   innovation_waiver: z.looseObject({ by: z.string().min(1), date: date, reason: z.string().min(1) }).optional(),
   decision_rule: z
     .looseObject({
