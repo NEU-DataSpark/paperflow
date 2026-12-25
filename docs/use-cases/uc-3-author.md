@@ -100,7 +100,7 @@ The index is a manifest of locations, not of content. It lists, in a fixed order
 - the location of each cited source's record, which holds its bibliography data;
 - the locations of the dataset manifests, rules and verdicts for an appendix, and the declared deviations from frozen rules, which are read from the `changes` of the rule and hypothesis records.
 
-Paths are relative to the paper's root and every file has its hash, so the tool can tell that a file is not the one in the snapshot. Markers in text (`{{cell:...}}`, `{{cite:...}}`, `{{literal:...}}`) are left as they are: the tool parses them (the grammar is documented in `skills/paperflow/references/study-layout.md`) and gets a cell's value from the product's data file or from `paperflow trace --json`. Output is sorted by ID and has no timestamps.
+Paths are relative to the paper's root and every file has its hash, so the tool can tell that a file is not the one in the snapshot. Markers in text (`{{cell:...}}`, `{{cite:...}}`, `{{literal:...}}`) are left as they are: the tool parses them (the grammar is documented in `skills/paperflow/references/study-layout.md`) and gets a cell's value from the product's data file or from `paperflow trace --json`. Sections are listed in the order of the outline, everything else is sorted by ID, and there are no timestamps.
 
 ## Keeping it honest when things change
 

@@ -98,4 +98,4 @@ items:
 
 ## Export index (`paperflow paper export`)
 
-JSON with `paper`, `sections`, `revisions` (only when the paper has revisions: each one with a snapshot, and its `public` items that are done, with `reason`, `comments` and `changes` as `{ref, class}`) and `appendix`. It holds paths relative to the paper root and SHA-256 hashes, in a fixed order. It holds no section text and resolves no marker. The typesetting tool reads the files it names.
+JSON with `paper`, `sections`, `revisions` (only when the paper has revisions: each one with a snapshot, and its `public` items that are done, with `reason`, `comments` and `changes` as `{ref, class}`) and `appendix`. It holds paths relative to the paper root and SHA-256 hashes, in a fixed order: `sections` follow the outline, which need not be the order of their IDs. It holds no section text and resolves no marker. The typesetting tool reads the files it names.

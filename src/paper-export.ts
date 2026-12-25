@@ -148,39 +148,38 @@ export function buildIndex(dir: string): Outcome<PaperIndex> {
   }
   if (reasons.length > 0 || !latest || !paper.config) return { ok: false, reasons, issues: v.issues }
 
-  const sections: PaperIndex["sections"] = activeSections(paper)
-    .map((s) => {
-      const refs = [...new Set(sectionRefs(paper, s))].sort(cmp)
-      const products: IndexedProduct[] = []
-      const sources: { ref: string; record: string }[] = []
-      let content: PaperIndex["sections"][number]["content"]
-      const asOf = new Map<string, string>()
-      if (s.from) {
-        const report = resolveRef(paper, s.from) as Resolved
-        const study = report.study.validation.study
-        const section = study.sections.find((x) => x.id === report.ref.id)!
-        for (const b of section.section.blocks) if (b.product && b.as) asOf.set(b.product, b.as)
-        for (const b of section.section.blocks) if (b.product) refs.push(`${report.ref.alias}:${b.product}`)
-        content = {
-          type: "report",
-          ref: s.from,
-          record: pathFromPaper(paper, report.study, report.registered.file),
-          texts: textBlocks(study, section).map((b) => ({ file: pathFromPaper(paper, report.study, b.file), anchor: b.anchor })),
-        }
-      } else {
-        const [file = "", anchor = ""] = s.text!.split("#")
-        const blocks = s.blocks.map((b) => ({ product: b.product, as: b.as, ...(b.chart !== undefined ? { chart: b.chart } : {}) }))
-        content = { type: "own", file, anchor, ...(blocks.length > 0 ? { blocks } : {}) }
+  // Sections stay in the order of the outline: it is the order of the paper, and `--after` puts a later ID ahead of an earlier one.
+  const sections: PaperIndex["sections"] = activeSections(paper).map((s) => {
+    const refs = [...new Set(sectionRefs(paper, s))].sort(cmp)
+    const products: IndexedProduct[] = []
+    const sources: { ref: string; record: string }[] = []
+    let content: PaperIndex["sections"][number]["content"]
+    const asOf = new Map<string, string>()
+    if (s.from) {
+      const report = resolveRef(paper, s.from) as Resolved
+      const study = report.study.validation.study
+      const section = study.sections.find((x) => x.id === report.ref.id)!
+      for (const b of section.section.blocks) if (b.product && b.as) asOf.set(b.product, b.as)
+      for (const b of section.section.blocks) if (b.product) refs.push(`${report.ref.alias}:${b.product}`)
+      content = {
+        type: "report",
+        ref: s.from,
+        record: pathFromPaper(paper, report.study, report.registered.file),
+        texts: textBlocks(study, section).map((b) => ({ file: pathFromPaper(paper, report.study, b.file), anchor: b.anchor })),
       }
-      for (const ref of [...new Set(refs)].sort(cmp)) {
-        const resolved = resolveRef(paper, ref)
-        if (!isResolved(resolved)) continue
-        if (resolved.ref.kind === "product") products.push(indexedProduct(paper, resolved, asOf.get(resolved.ref.id)))
-        if (resolved.ref.kind === "source") sources.push({ ref, record: pathFromPaper(paper, resolved.study, resolved.registered.file) })
-      }
-      return { id: s.id, title: s.title, kind: s.kind, answers: [...s.answers].sort(cmp), content, ...(s.overrides ? { overrides: s.overrides } : {}), products, sources }
-    })
-    .sort((a, b) => cmp(a.id, b.id))
+    } else {
+      const [file = "", anchor = ""] = s.text!.split("#")
+      const blocks = s.blocks.map((b) => ({ product: b.product, as: b.as, ...(b.chart !== undefined ? { chart: b.chart } : {}) }))
+      content = { type: "own", file, anchor, ...(blocks.length > 0 ? { blocks } : {}) }
+    }
+    for (const ref of [...new Set(refs)].sort(cmp)) {
+      const resolved = resolveRef(paper, ref)
+      if (!isResolved(resolved)) continue
+      if (resolved.ref.kind === "product") products.push(indexedProduct(paper, resolved, asOf.get(resolved.ref.id)))
+      if (resolved.ref.kind === "source") sources.push({ ref, record: pathFromPaper(paper, resolved.study, resolved.registered.file) })
+    }
+    return { id: s.id, title: s.title, kind: s.kind, answers: [...s.answers].sort(cmp), content, ...(s.overrides ? { overrides: s.overrides } : {}), products, sources }
+  })
 
   const appendix: PaperIndex["appendix"] = { datasets: [], rules: [], verdicts: [] }
   for (const ref of usedRefs(paper)) {

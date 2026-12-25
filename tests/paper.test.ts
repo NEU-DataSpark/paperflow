@@ -342,6 +342,10 @@ describe("new section", () => {
     expect(b.pf("new", "section", b.paper, "--title", "Checks", "--kind", "results", "--from", "s:R-1", "--after", "PS-1").exit).toBe(EXIT.OK)
     const outline = parse(readFileSync(join(b.paper, "outline.yaml"), "utf8")) as { sections: { id: string }[] }
     expect(outline.sections.map((s) => s.id)).toEqual(["PS-1", "PS-1.1", "PS-3", "PS-2"])
+    // The export index, which the typesetter follows, keeps that order instead of sorting by ID.
+    b.pf("snapshot", b.paper)
+    const index = JSON.parse(b.pf("export", b.paper).out) as { sections: { id: string }[] }
+    expect(index.sections.map((s) => s.id)).toEqual(["PS-1", "PS-1.1", "PS-3", "PS-2"])
     expect(b.pf("new", "section", b.paper, "--title", "x", "--after", "PS-9").exit).toBe(EXIT.USAGE)
     expect(b.pf("new", "section", b.paper, "--title", "x", "--parent", "PS-1", "--after", "PS-2").exit).toBe(EXIT.USAGE)
   })
