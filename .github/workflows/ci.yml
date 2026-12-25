@@ -28,6 +28,8 @@ jobs:
         with:
           repository: paperflow-org/paperflow-demo
           path: paperflow-demo
+          # The demo's paper snapshots record the commits they were taken at, which a shallow clone does not have.
+          fetch-depth: 0
 
       - uses: pnpm/action-setup@v6
         with:
